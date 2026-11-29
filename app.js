@@ -328,7 +328,7 @@
   // MEMASTIKAN versi mana yang sedang berjalan di HP -- bukan menebak. Kalau angka
   // ini tidak berubah setelah upload, berarti berkasnya belum sampai atau browser
   // masih memakai salinan lama.
-  var VERSI_APP = '2026.11.30-b';
+  var VERSI_APP = '2026.11.30-c';
   var root = document.getElementById('absensi-app');
   var STATE = { user: null, pengaturan: {NamaPesantren:'Pondok Pesantren', LogoURL:'', WarnaTema:'#0d9488'} };
 
@@ -5921,9 +5921,9 @@
     var D = null, jenis = 'sabaq', pilihK = '', cari = '', saran = {}, saranKelas = {}, buka = '';
     try { jenis = localStorage.getItem('ujt-jenis') === 'manzil' ? 'manzil' : 'sabaq'; pilihK = localStorage.getItem('ujt-kelas') || ''; } catch(e){}
     apiPrm('ujianTahfidzDaftar', {}).then(function(r){
-      if (!r.ok) { c.innerHTML = '<div class="card"><h3 style="margin-top:0">&#128214; Ujian Tahfidz</h3>'+errBox(/tidak dikenal|unknown/i.test(r.error||'') ? 'Fitur ini belum aktif di server. Admin perlu memperbarui Code.gs ke versi 2026.11.30-b.' : r.error)+'</div>'; return; }
+      if (!r.ok) { c.innerHTML = '<div class="card"><h3 style="margin-top:0">&#128214; Ujian Tahfidz</h3>'+errBox(/tidak dikenal|unknown/i.test(r.error||'') ? 'Fitur ini belum aktif di server. Admin perlu memperbarui Code.gs ke versi 2026.11.30-c.' : r.error)+'</div>'; return; }
       D = r.data;
-      if (!Array.isArray(D.santri)) { c.innerHTML = '<div class="card"><h3 style="margin-top:0">&#128214; Ujian Tahfidz</h3>'+warnBox('Server masih versi lama. Admin perlu memperbarui Code.gs ke versi 2026.11.30-b agar ujian Sabaq dan Manzil bisa diisi.')+'</div>'; return; }
+      if (!Array.isArray(D.santri) || D.atur.jumlahSoal == null) { c.innerHTML = '<div class="card"><h3 style="margin-top:0">&#128214; Ujian Tahfidz</h3>'+warnBox('Server masih versi lama. Admin perlu memperbarui Code.gs ke versi 2026.11.30-c agar ujian 5 soal (Sabaq dan Manzil) bisa diisi.')+'</div>'; return; }
       if (!D.santri.length) { c.innerHTML = '<div class="card"><h3 style="margin-top:0">&#128214; Ujian Tahfidz</h3>'+warnBox(D.staf ? 'Belum ada santri aktif yang terdaftar di kelas atau halaqoh semester ini.' : 'Antum belum terdaftar sebagai pengampu halaqoh di semester ini (Data Master &rarr; Halaqoh), jadi belum ada santri yang bisa dinilai.')+'</div>'; return; }
       if (daftarKelas().indexOf(pilihK) < 0) pilihK = daftarKelas()[0];
       gambar(); muatSaran();
@@ -5978,7 +5978,7 @@
         return '<button class="small'+(on ? '' : ' secondary')+' ujtK" data-k="'+esc(k)+'">Kelas '+esc(k)+' <span style="opacity:.8;font-weight:400">'+n+'/'+ss.length+(beres ? ' &#10003;' : '')+'</span></button>'; };
       c.innerHTML = '<div class="card"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center"><h3 style="margin:0">&#128214; Ujian Tahfidz</h3>' +
           (D.staf ? '<button class="small secondary" id="ujtAtur">&#9881;&#65039; Pengaturan</button>' : '') + '</div>' +
-        '<p class="muted" style="font-size:12.5px;margin:4px 0 8px">'+esc(A.judul)+' '+esc(ks.semester)+' &middot; Tahun Ajaran '+esc(ks.tahun)+'. Penilaian sama untuk kedua ujian: Tajwid '+A.maks.tajwid+' + Kelancaran '+A.maks.kelancaran+' + Makhraj '+A.maks.makhraj+'.' +
+        '<p class="muted" style="font-size:12.5px;margin:4px 0 8px">'+esc(A.judul)+' '+esc(ks.semester)+' &middot; Tahun Ajaran '+esc(ks.tahun)+'. Setiap ujian '+jmlSoal()+' soal dengan nilai Tajwid '+A.maks.tajwid+' + Kelancaran '+A.maks.kelancaran+' + Makhraj '+A.maks.makhraj+'; nilai akhir = rata-rata '+jmlSoal()+' soal.' +
           (D.staf ? '' : ' Santri yang tampil adalah santri dari halaqoh yang Antum ampu, dikelompokkan per kelas.') + (A.terkunci ? ' <b style="color:#b91c1c">Penilaian sudah dikunci Admin.</b>' : '')+'</p>' +
         '<div style="display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 4px">' + tJenis('sabaq') + tJenis('manzil') + '</div>' +
         '<div style="display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 8px">' + kelasList.map(tKelas).join('') + '</div>' +
@@ -5998,10 +5998,20 @@
       document.getElementById('ujtExcel').onclick = excelUjian;
       if (buka) pasangForm(tampil.filter(function(s){ return s.nisn === buka; })[0], tampil);
     }
+    function jmlSoal(){ return Math.max(1, Math.min(10, Number(D.atur.jumlahSoal) || 5)); }
+    // Rincian soal tersimpan; nilai lama (sebelum ada soal) dianggap soal 1
+    function soalDari(v){
+      if (!v) return [];
+      if (v.soal && v.soal.length) return v.soal;
+      if (v.tajwid != null || v.kelancaran != null || v.makhraj != null) return [{tajwid: v.tajwid, kelancaran: v.kelancaran, makhraj: v.makhraj, total: v.total}];
+      return [];
+    }
+    function soalLengkap(v){ return soalDari(v).filter(function(x){ return x.total != null; }).length; }
     function lencana(v, kecil){
+      var pad = kecil ? '1px 8px;font-size:11px' : '3px 10px;font-size:12px';
       if (v && v.total != null) return '<span style="background:#dcfce7;color:#166534;border-radius:999px;padding:'+(kecil ? '1px 8px;font-size:11.5px' : '3px 10px;font-size:13px')+';font-weight:700">'+ujtAngka(v.total)+'</span>';
-      if (v && (v.tajwid != null || v.kelancaran != null || v.makhraj != null)) return '<span style="background:#fef3c7;color:#92400e;border-radius:999px;padding:'+(kecil ? '1px 8px;font-size:11px' : '3px 10px;font-size:12px')+'">belum lengkap</span>';
-      return '<span style="background:#f1f5f9;color:#64748b;border-radius:999px;padding:'+(kecil ? '1px 8px;font-size:11px' : '3px 10px;font-size:12px')+'">belum</span>';
+      if (soalDari(v).length) return '<span style="background:#fef3c7;color:#92400e;border-radius:999px;padding:'+pad+'">'+soalLengkap(v)+'/'+jmlSoal()+' soal</span>';
+      return '<span style="background:#f1f5f9;color:#64748b;border-radius:999px;padding:'+pad+'">belum</span>';
     }
     function kartu(s, i){
       var v = nilaiDari(s), lain = jenis === 'sabaq' ? 'manzil' : 'sabaq', vl = nilaiDari(s, lain), sudah = v && v.total != null;
@@ -6015,43 +6025,67 @@
       return h;
     }
     function form(s, v){
-      var A = D.atur; v = v || {};
-      var kolom = function(id, label, maks, nilai){ return '<div><label style="font-size:12.5px">'+label+' <span class="muted">(0&ndash;'+maks+')</span></label><input id="'+id+'" type="text" inputmode="decimal" autocomplete="off" maxlength="6" placeholder="0&ndash;'+maks+'" value="'+(nilai == null ? '' : ujtAngka(nilai))+'" style="font-size:20px;text-align:center;font-weight:700"></div>'; };
+      var A = D.atur, N = jmlSoal(), sl = soalDari(v); v = v || {};
+      var sel = function(id, nilai, maks){ return '<input id="'+id+'" class="ujtIn" type="text" inputmode="decimal" autocomplete="off" maxlength="5" placeholder="0&ndash;'+maks+'" value="'+(nilai == null ? '' : ujtAngka(nilai))+'" style="font-size:17px;text-align:center;font-weight:700;padding:8px 2px;margin:0">'; };
+      var kol = 'display:grid;grid-template-columns:46px 1fr 1fr 1fr 48px;gap:6px;align-items:center';
+      var baris = '';
+      for (var i = 0; i < N; i++) {
+        var x = sl[i] || {};
+        baris += '<div style="'+kol+';margin-bottom:6px"><div style="font-size:12.5px;font-weight:700;color:#0f766e">Soal '+(i+1)+'</div>' +
+          sel('ujtS'+i+'T', x.tajwid, A.maks.tajwid) + sel('ujtS'+i+'K', x.kelancaran, A.maks.kelancaran) + sel('ujtS'+i+'M', x.makhraj, A.maks.makhraj) +
+          '<div id="ujtS'+i+'Tot" style="text-align:center;font-size:13.5px;font-weight:700;color:#334155"></div></div>';
+      }
       return '<div class="card" id="ujtForm" style="margin:-2px 0 10px;border:2px solid #0f766e;border-top:0;background:#f8fffe">' +
-        '<div style="font-size:12.5px;font-weight:700;color:#0f766e;margin-bottom:4px">'+UJT_JENIS[jenis].judul+'</div>' +
+        '<div style="font-size:12.5px;font-weight:700;color:#0f766e;margin-bottom:4px">'+UJT_JENIS[jenis].judul+' &middot; '+N+' soal</div>' +
         '<label style="font-size:12.5px">Hafalan yang diuji</label><input id="ujtHaf" placeholder="'+(jenis === 'sabaq' ? 'contoh: An-Naba\' 1 &ndash; An-Nazi\'at 46' : 'contoh: Juz 29&ndash;30')+'" value="'+esc(v.hafalan || '')+'">' +
-        '<div id="ujtSaran" style="display:flex;gap:4px;flex-wrap:wrap;margin:4px 0 8px">'+chipSaran(s.nisn)+'</div>' +
-        '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;align-items:end">' + kolom('ujtTj', 'Tajwid', A.maks.tajwid, v.tajwid) + kolom('ujtKl', 'Kelancaran', A.maks.kelancaran, v.kelancaran) + kolom('ujtMk', 'Makhraj', A.maks.makhraj, v.makhraj) + '</div>' +
+        '<div id="ujtSaran" style="display:flex;gap:4px;flex-wrap:wrap;margin:4px 0 10px">'+chipSaran(s.nisn)+'</div>' +
+        '<div style="'+kol+';font-size:11.5px;color:#475569;text-align:center;margin-bottom:4px"><div></div><div>Tajwid<br><b>'+A.maks.tajwid+'</b></div><div>Kelancaran<br><b>'+A.maks.kelancaran+'</b></div><div>Makhraj<br><b>'+A.maks.makhraj+'</b></div><div>Total</div></div>' +
+        baris +
         '<div id="ujtTot" style="text-align:center;margin:10px 0;font-size:15px"></div>' +
-        '<label style="font-size:12.5px">Catatan (opsional)</label><input id="ujtCat" placeholder="mis. perlu memperbaiki mad, lancar sampai ayat 20" value="'+esc(v.catatan || '')+'">' +
+        '<label style="font-size:12.5px">Catatan (opsional)</label><input id="ujtCat" placeholder="mis. perlu memperbaiki mad, soal 3 tersendat" value="'+esc(v.catatan || '')+'">' +
         '<div id="ujtPesan"></div>' +
         '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px"><button id="ujtSimpanLanjut">&#128190; Simpan &amp; berikutnya</button><button class="secondary" id="ujtSimpan">Simpan</button>' +
-        (v.total != null || v.tajwid != null ? '<button class="secondary" id="ujtHapus" style="color:#b91c1c">Hapus nilai</button>' : '') + '</div></div>';
+        (v.total != null || sl.length ? '<button class="secondary" id="ujtHapus" style="color:#b91c1c">Hapus nilai</button>' : '') + '</div></div>';
     }
     function pasangForm(s, tampil){
       if (!s) return;
-      var A = D.atur, f = document.getElementById('ujtForm'); if (!f) return;
+      var A = D.atur, N = jmlSoal(), f = document.getElementById('ujtForm'); if (!f) return;
       var jenisForm = jenis;
       f.onclick = function(e){ e.stopPropagation(); };
       var kunciDraf = 'ujt-draf-' + jenisForm + '-' + s.nisn;
-      var ids = ['ujtHaf', 'ujtTj', 'ujtKl', 'ujtMk', 'ujtCat'];
+      var ids = ['ujtHaf', 'ujtCat'], maksId = {};
+      for (var i = 0; i < N; i++) { ids.push('ujtS'+i+'T', 'ujtS'+i+'K', 'ujtS'+i+'M'); maksId['ujtS'+i+'T'] = A.maks.tajwid; maksId['ujtS'+i+'K'] = A.maks.kelancaran; maksId['ujtS'+i+'M'] = A.maks.makhraj; }
       try { var dr = JSON.parse(localStorage.getItem(kunciDraf) || 'null'); if (dr) ids.forEach(function(id){ if (dr[id] != null && dr[id] !== '') document.getElementById(id).value = dr[id]; }); } catch(e){}
-      function hitung(){
-        var t = ujtTotal(A, val('ujtTj'), val('ujtKl'), val('ujtMk'));
-        var lebih = [['ujtTj', A.maks.tajwid], ['ujtKl', A.maks.kelancaran], ['ujtMk', A.maks.makhraj]].filter(function(x){ var v = Number(String(val(x[0])).replace(',', '.')); var el = document.getElementById(x[0]); var salah = val(x[0]) !== '' && (isNaN(v) || v < 0 || v > x[1]); el.style.borderColor = salah ? '#dc2626' : ''; return salah; });
-        document.getElementById('ujtTot').innerHTML = lebih.length ? '<span style="color:#b91c1c">Nilai melebihi batas maksimal.</span>' : (t == null ? '<span class="muted">Total muncul setelah tiga nilai diisi.</span>' : 'Total <b style="font-size:24px">'+ujtAngka(t)+'</b> &middot; '+ujtPredikat(t));
-        try { var o = {}, isi = false; ids.forEach(function(id){ o[id] = val(id); if (o[id]) isi = true; }); if (isi) localStorage.setItem(kunciDraf, JSON.stringify(o)); } catch(e){}
-        return !lebih.length;
-      }
       function val(id){ return String(document.getElementById(id).value || '').trim(); }
+      function hitung(){
+        var salah = 0, tot = [];
+        Object.keys(maksId).forEach(function(id){ var x = Number(val(id).replace(',', '.')), el = document.getElementById(id), bad = val(id) !== '' && (isNaN(x) || x < 0 || x > maksId[id]); el.style.borderColor = bad ? '#dc2626' : ''; if (bad) salah++; });
+        for (var i = 0; i < N; i++) {
+          var t = ujtTotal(A, val('ujtS'+i+'T'), val('ujtS'+i+'K'), val('ujtS'+i+'M'));
+          document.getElementById('ujtS'+i+'Tot').innerHTML = t == null ? '<span class="muted" style="font-weight:400">&ndash;</span>' : ujtAngka(t);
+          if (t != null) tot.push(t);
+        }
+        var el = document.getElementById('ujtTot');
+        if (salah) el.innerHTML = '<span style="color:#b91c1c">Ada nilai yang melebihi batas maksimal.</span>';
+        else if (tot.length < N) el.innerHTML = '<span class="muted">'+tot.length+' dari '+N+' soal lengkap. Nilai akhir muncul setelah semua soal diisi.</span>';
+        else { var r = Math.round(tot.reduce(function(a, b){ return a + b; }, 0) / N * 100) / 100; el.innerHTML = 'Nilai akhir (rata-rata '+N+' soal) <b style="font-size:24px">'+ujtAngka(r)+'</b> &middot; '+ujtPredikat(r); }
+        try { var o = {}, isi = false; ids.forEach(function(id){ o[id] = val(id); if (o[id]) isi = true; }); if (isi) localStorage.setItem(kunciDraf, JSON.stringify(o)); } catch(e){}
+        return {ok: !salah, lengkap: tot.length};
+      }
       ids.forEach(function(id){ document.getElementById(id).oninput = hitung; });
+      // lompat otomatis ke kolom berikutnya bila angka sudah pasti (mis. "25" pada Tajwid, "40" pada Kelancaran)
+      var urut = Object.keys(maksId);
+      urut.forEach(function(id, i){ document.getElementById(id).addEventListener('keydown', function(e){ if (e.key === 'Enter') { e.preventDefault(); var n = document.getElementById(urut[i + 1] || 'ujtCat'); if (n) n.focus(); } }); });
       hitung(); pasangChip();
       function simpan(lanjut, hapus){
-        if (!hapus && !hitung()) return;
-        if (!hapus && !val('ujtTj') && !val('ujtKl') && !val('ujtMk')) { document.getElementById('ujtPesan').innerHTML = errBox('Isi nilai Tajwid, Kelancaran, dan Makhraj.'); return; }
+        var h = hitung();
+        if (!hapus && !h.ok) return;
+        var kosong = !hapus && Object.keys(maksId).every(function(id){ return !val(id); });
+        if (kosong) { document.getElementById('ujtPesan').innerHTML = errBox('Isi nilai soal terlebih dahulu.'); return; }
         var tombol = document.getElementById(hapus ? 'ujtHapus' : (lanjut ? 'ujtSimpanLanjut' : 'ujtSimpan')), teks = tombol.innerHTML;
         tombol.disabled = true; tombol.innerText = 'Menyimpan...';
-        var item = {nisn: s.nisn, nama: s.nama, hafalan: val('ujtHaf'), tajwid: val('ujtTj'), kelancaran: val('ujtKl'), makhraj: val('ujtMk'), catatan: val('ujtCat'), hapus: !!hapus};
+        var soal = []; for (var i = 0; i < N; i++) soal.push({tajwid: val('ujtS'+i+'T'), kelancaran: val('ujtS'+i+'K'), makhraj: val('ujtS'+i+'M')});
+        var item = {nisn: s.nisn, nama: s.nama, hafalan: val('ujtHaf'), soal: soal, catatan: val('ujtCat'), hapus: !!hapus};
         apiPrm('ujianTahfidzSimpan', {jenis: jenisForm, data: [item]}).then(function(r){
           tombol.disabled = false; tombol.innerHTML = teks;
           if (!r.ok) { document.getElementById('ujtPesan').innerHTML = errBox(r.error + ' Nilai belum tersimpan; isian Antum tetap ada di layar.'); return; }
@@ -6059,12 +6093,12 @@
           var x = (r.data.simpan || [])[0], kn = rkmKunciNisn(s.nisn) + '|' + jenisForm;
           if (hapus || !x || x.hapus) delete D.nilai[kn]; else D.nilai[kn] = x;
           if (lanjut) {
-            var i = tampil.map(function(t){ return t.nisn; }).indexOf(s.nisn);
-            var berikut = tampil.slice(i + 1).concat(tampil.slice(0, i)).filter(function(t){ return !sudahDinilai(t, jenisForm); })[0];
-            buka = berikut ? berikut.nisn : '';
+            var j = tampil.map(function(t){ return t.nisn; }).indexOf(s.nisn);
+            var berikut = h.lengkap < N ? null : tampil.slice(j + 1).concat(tampil.slice(0, j)).filter(function(t){ return !sudahDinilai(t, jenisForm); })[0];
+            buka = h.lengkap < N ? s.nisn : (berikut ? berikut.nisn : '');
           }
           gambar();
-          if (buka) { var f2 = document.getElementById('ujtForm'); if (f2) { f2.scrollIntoView({block:'center'}); var hf = document.getElementById('ujtHaf'); if (hf) hf.focus(); } }
+          if (buka) { var f2 = document.getElementById('ujtForm'); if (f2) { f2.scrollIntoView({block:'center'}); if (buka === s.nisn && h.lengkap < N) document.getElementById('ujtPesan').innerHTML = warnBox('Tersimpan sementara: '+h.lengkap+' dari '+N+' soal lengkap.'); else { var hf = document.getElementById('ujtHaf'); if (hf) hf.focus(); } } }
         }).catch(function(e){ tombol.disabled = false; tombol.innerHTML = teks; document.getElementById('ujtPesan').innerHTML = errBox('Gagal terhubung ke server. Isian tetap tersimpan di HP ini, coba simpan lagi.'); });
       }
       document.getElementById('ujtSimpanLanjut').onclick = function(){ simpan(true); };
@@ -6072,40 +6106,54 @@
       var bh = document.getElementById('ujtHapus'); if (bh) bh.onclick = function(){ if (confirm('Hapus nilai ' + UJT_JENIS[jenisForm].nama + ' ' + s.nama + '?')) simpan(false, true); };
     }
 
-    // ---- Cetak & Excel: per kelas, per jenis ujian (format lembar penilaian pondok) ----
+    // ---- Cetak & Excel: per kelas, per jenis ujian (format lembar penilaian pondok, A4 mendatar) ----
     function cetakUjian(kosong){
-      var A = D.atur, ks = ujtKonteksSemester(D.semester), J = UJT_JENIS[jenis], daftar = santriKelas(pilihK);
+      var A = D.atur, ks = ujtKonteksSemester(D.semester), J = UJT_JENIS[jenis], daftar = santriKelas(pilihK), N = jmlSoal();
       if (!daftar.length) { alert('Tidak ada santri untuk dicetak.'); return; }
       var pg = STATE.pengaturan || {};
       lagCetak(J.nama + ' Kelas ' + pilihK + ' ' + ks.semester + ' ' + ks.tahun, function(k){
-        var col = D.staf ? '<col style="width:7mm"><col style="width:37mm"><col style="width:27mm"><col style="width:28mm"><col style="width:12mm"><col style="width:18mm"><col style="width:15mm"><col style="width:12mm"><col style="width:18mm">'
-          : '<col style="width:7mm"><col style="width:45mm"><col style="width:42mm"><col style="width:13mm"><col style="width:19mm"><col style="width:16mm"><col style="width:13mm"><col style="width:19mm">';
+        // lebar kertas A4 mendatar sekitar 265 mm
+        var lebarSel = Math.min(10, Math.floor((D.staf ? 150 : 172) / (N * 3) * 10) / 10);
+        var sisa = 255 - 7 - 13 - 19 - lebarSel * N * 3 - (D.staf ? 26 : 0), wNama = Math.round(sisa * 0.55), wHaf = Math.round(sisa - wNama);
+        var col = '<col style="width:7mm"><col style="width:'+wNama+'mm">' + (D.staf ? '<col style="width:26mm">' : '') + '<col style="width:'+wHaf+'mm">';
+        for (var i = 0; i < N * 3; i++) col += '<col style="width:'+lebarSel+'mm">';
+        col += '<col style="width:13mm"><col style="width:19mm">';
+        var kepSoal = '', kepAspek = '';
+        for (var j = 0; j < N; j++) { kepSoal += '<th colspan="3">Soal '+(j+1)+'</th>'; kepAspek += '<th>T<br>'+A.maks.tajwid+'</th><th>K<br>'+A.maks.kelancaran+'</th><th>M<br>'+A.maks.makhraj+'</th>'; }
         var baris = daftar.map(function(s, i){
-          var v = kosong ? null : nilaiDari(s);
-          var isi = function(x){ return v && v[x] != null ? ujtAngka(v[x]) : ''; };
-          return '<tr'+(kosong ? ' style="height:9mm"' : '')+'><td class="c">'+(i+1)+'</td><td>'+esc(s.nama)+'</td>'+(D.staf ? '<td style="font-size:8pt">'+esc(teksPengampu(s, v))+'</td>' : '')+'<td>'+esc(v ? v.hafalan : '')+'</td>' +
-            '<td class="c">'+isi('tajwid')+'</td><td class="c">'+isi('kelancaran')+'</td><td class="c">'+isi('makhraj')+'</td><td class="c"><b>'+isi('total')+'</b></td><td class="c">'+(v && v.total != null ? ujtPredikat(v.total) : '')+'</td></tr>';
+          var v = kosong ? null : nilaiDari(s), sl = soalDari(v), sel = '';
+          for (var j = 0; j < N; j++) { var x = sl[j] || {}; sel += ['tajwid', 'kelancaran', 'makhraj'].map(function(a){ return '<td class="c">'+(x[a] != null ? ujtAngka(x[a]) : '')+'</td>'; }).join(''); }
+          return '<tr'+(kosong ? ' style="height:9mm"' : '')+'><td class="c">'+(i+1)+'</td><td>'+esc(s.nama)+'</td>'+(D.staf ? '<td style="font-size:8pt">'+esc(teksPengampu(s, v))+'</td>' : '')+'<td style="font-size:8.5pt">'+esc(v ? v.hafalan : '')+'</td>' + sel +
+            '<td class="c"><b>'+(v && v.total != null ? ujtAngka(v.total) : '')+'</b></td><td class="c" style="font-size:8.5pt">'+(v && v.total != null ? ujtPredikat(v.total) : '')+'</td></tr>';
         }).join('');
         var tgl = fmtTglIndoSP(todayStr()).replace(/^[^,]+, /, ''), kota = ((k && k.settings) || {}).kota || pg.SPKotaSurat || 'Poso';
         var ttdJab = D.staf ? (pg.SPJabatan || 'Mudir') : 'Pengampu Hafalan', ttdNama = D.staf ? (pg.SPPenandatangan || '') : D.nama;
-        return [lagKop(k) + '<div style="margin:10px 0 2px;font-weight:bold;font-size:12pt">Lembar Penilaian Tahfidzul Qur\'an '+esc(A.judul)+' '+esc(ks.semester)+'</div>' +
-          '<div style="font-weight:bold;font-size:11pt;margin-bottom:8px">'+esc(J.judul)+' &middot; Tahun Ajaran '+esc(ks.tahun)+'</div>' +
-          '<table class="info" style="margin-bottom:8px">'+(D.staf ? '' : '<tr><td>Pengampu Hafalan</td><td>: '+esc(D.nama)+'</td></tr>')+'<tr><td>Kelas</td><td>: '+esc(pilihK)+'</td></tr><tr><td>Jenis Ujian</td><td>: '+esc(J.judul)+'</td></tr></table>' +
-          '<table class="lag" style="table-layout:fixed"><colgroup>'+col+'</colgroup><thead><tr><th rowspan="2">NO</th><th rowspan="2">NAMA</th>'+(D.staf ? '<th rowspan="2">PENGAMPU</th>' : '')+'<th rowspan="2">HAFALAN</th><th colspan="3">NILAI</th><th rowspan="2">TOTAL</th><th rowspan="2">PREDIKAT</th></tr>' +
-          '<tr style="font-size:7.5pt"><th>Tajwid<br>'+A.maks.tajwid+'</th><th>Kelancaran<br>'+A.maks.kelancaran+'</th><th>Makhraj<br>'+A.maks.makhraj+'</th></tr></thead><tbody>' + baris + '</tbody></table>' +
-          '<div style="font-size:8.5pt;margin-top:6px">Predikat: Mumtaz &ge; 90 &middot; Jayyid Jiddan 80&ndash;89 &middot; Jayyid 70&ndash;79 &middot; Maqbul &lt; 70</div>' +
-          '<table style="width:100%;margin-top:16px"><tr><td style="width:55%"></td><td style="text-align:center">'+esc(kota)+', '+(kosong ? '....................' : esc(tgl))+'<br>'+esc(ttdJab)+'<div style="height:58px"></div><b><u>'+(ttdNama ? esc(ttdNama) : '(................................)')+'</u></b></td></tr></table>'];
+        return ['<style>@page{size:A4 landscape;margin:1cm 1.2cm 1.2cm 1.2cm}table.lag td,table.lag th{padding:2px 3px}</style>' + lagKop(k) +
+          '<div style="margin:8px 0 2px;font-weight:bold;font-size:12pt">Lembar Penilaian Tahfidzul Qur\'an '+esc(A.judul)+' '+esc(ks.semester)+'</div>' +
+          '<div style="font-weight:bold;font-size:11pt;margin-bottom:6px">'+esc(J.judul)+' &middot; Tahun Ajaran '+esc(ks.tahun)+'</div>' +
+          '<table class="info" style="margin-bottom:6px">'+(D.staf ? '' : '<tr><td>Pengampu Hafalan</td><td>: '+esc(D.nama)+'</td></tr>')+'<tr><td>Kelas</td><td>: '+esc(pilihK)+'</td></tr><tr><td>Jenis Ujian</td><td>: '+esc(J.judul)+', '+N+' soal</td></tr></table>' +
+          '<table class="lag" style="table-layout:fixed"><colgroup>'+col+'</colgroup><thead><tr><th rowspan="2">NO</th><th rowspan="2">NAMA</th>'+(D.staf ? '<th rowspan="2">PENGAMPU</th>' : '')+'<th rowspan="2">HAFALAN</th>'+kepSoal+'<th rowspan="2">NILAI<br>AKHIR</th><th rowspan="2" style="font-size:8pt">PREDIKAT</th></tr>' +
+          '<tr style="font-size:7pt">'+kepAspek+'</tr></thead><tbody>' + baris + '</tbody></table>' +
+          '<div style="font-size:8.5pt;margin-top:5px">T = Tajwid, K = Kelancaran, M = Makhraj. Nilai akhir = rata-rata total '+N+' soal (skala 100). Predikat: Mumtaz &ge; 90 &middot; Jayyid Jiddan 80&ndash;89 &middot; Jayyid 70&ndash;79 &middot; Maqbul &lt; 70</div>' +
+          '<table style="width:100%;margin-top:10px"><tr><td style="width:65%"></td><td style="text-align:center">'+esc(kota)+', '+(kosong ? '....................' : esc(tgl))+'<br>'+esc(ttdJab)+'<div style="height:52px"></div><b><u>'+(ttdNama ? esc(ttdNama) : '(................................)')+'</u></b></td></tr></table>'];
       });
     }
     function excelUjian(){
       if (typeof XLSX === 'undefined') { alert('Pustaka Excel belum termuat. Periksa koneksi internet lalu muat ulang aplikasi.'); return; }
-      var A = D.atur, ks = ujtKonteksSemester(D.semester), wb = XLSX.utils.book_new(), sudahNama = {};
+      var A = D.atur, ks = ujtKonteksSemester(D.semester), wb = XLSX.utils.book_new(), sudahNama = {}, N = jmlSoal();
       ['sabaq', 'manzil'].forEach(function(j){
         daftarKelas().forEach(function(kls){
-          var aoa = [['Lembar Penilaian Tahfidzul Qur\'an ' + A.judul + ' ' + ks.semester], [UJT_JENIS[j].judul + '  |  Tahun Ajaran ' + ks.tahun], [(D.staf ? '' : 'Pengampu Hafalan: ' + D.nama + '  |  ') + 'Kelas: ' + kls], [],
-            ['NO', 'NAMA', 'HALAQOH', 'PENGAMPU', 'HAFALAN', 'TAJWID: ' + A.maks.tajwid, 'KELANCARAN: ' + A.maks.kelancaran, 'MAKHRAJ: ' + A.maks.makhraj, 'TOTAL', 'PREDIKAT', 'CATATAN']];
-          santriKelas(kls).forEach(function(s, i){ var v = nilaiDari(s, j) || {}; aoa.push([i + 1, s.nama, teksHalaqoh(s), teksPengampu(s, v), v.hafalan || '', v.tajwid, v.kelancaran, v.makhraj, v.total, v.total != null ? ujtPredikat(v.total) : '', v.catatan || '']); });
-          XLSX.utils.book_append_sheet(wb, lagSheet(aoa, [5, 30, 22, 22, 32, 11, 15, 13, 9, 14, 30]), lagNamaSheet(j.toUpperCase() + ' KLS ' + kls, sudahNama));
+          var kep = ['NO', 'NAMA', 'HALAQOH', 'PENGAMPU', 'HAFALAN'], lebar = [5, 30, 22, 22, 30];
+          for (var i = 1; i <= N; i++) { kep.push('S' + i + ' TAJWID', 'S' + i + ' KELANCARAN', 'S' + i + ' MAKHRAJ', 'S' + i + ' TOTAL'); lebar.push(10, 13, 11, 9); }
+          kep.push('RATA TAJWID', 'RATA KELANCARAN', 'RATA MAKHRAJ', 'NILAI AKHIR', 'PREDIKAT', 'CATATAN'); lebar.push(12, 15, 13, 11, 14, 30);
+          var aoa = [['Lembar Penilaian Tahfidzul Qur\'an ' + A.judul + ' ' + ks.semester], [UJT_JENIS[j].judul + ' (' + N + ' soal, nilai akhir = rata-rata)  |  Tahun Ajaran ' + ks.tahun], [(D.staf ? '' : 'Pengampu Hafalan: ' + D.nama + '  |  ') + 'Kelas: ' + kls], [], kep];
+          santriKelas(kls).forEach(function(s, i){
+            var v = nilaiDari(s, j) || {}, sl = soalDari(v), row = [i + 1, s.nama, teksHalaqoh(s), teksPengampu(s, v), v.hafalan || ''];
+            for (var n = 0; n < N; n++) { var x = sl[n] || {}; row.push(x.tajwid, x.kelancaran, x.makhraj, x.total); }
+            row.push(v.total != null ? v.tajwid : null, v.total != null ? v.kelancaran : null, v.total != null ? v.makhraj : null, v.total, v.total != null ? ujtPredikat(v.total) : '', v.catatan || '');
+            aoa.push(row);
+          });
+          XLSX.utils.book_append_sheet(wb, lagSheet(aoa, lebar), lagNamaSheet(j.toUpperCase() + ' KLS ' + kls, sudahNama));
         });
       });
       XLSX.writeFile(wb, lagNamaFile('Ujian Tahfidz Sabaq Manzil ' + ks.semester + ' ' + ks.tahun) + '.xlsx');
@@ -6115,7 +6163,9 @@
       var html = '<div style="display:flex;justify-content:space-between;align-items:center"><b>&#9881;&#65039; Pengaturan Ujian Tahfidz</b><span><button class="small" id="uaSimpan">Simpan</button> <button class="small secondary" data-tutup>Tutup</button></span></div><div id="uaPesan"></div>' +
         '<label>Nama ujian (judul lembar penilaian)</label><input id="uaJudul" value="'+esc(A.judul)+'">' +
         '<div class="grid2" style="grid-template-columns:repeat(3,1fr)"><div><label>Maks. Tajwid</label><input id="uaTj" type="number" value="'+A.maks.tajwid+'"></div><div><label>Maks. Kelancaran</label><input id="uaKl" type="number" value="'+A.maks.kelancaran+'"></div><div><label>Maks. Makhraj</label><input id="uaMk" type="number" value="'+A.maks.makhraj+'"></div></div>' +
-        '<p class="muted" style="font-size:12px">Format nilai ini dipakai untuk Ujian Sabaq dan Ujian Manzil. Total selalu ditampilkan dalam skala 100.</p>' +
+        '<p class="muted" style="font-size:12px">Format nilai ini dipakai untuk setiap soal Ujian Sabaq dan Ujian Manzil. Total selalu ditampilkan dalam skala 100.</p>' +
+        '<label>Jumlah soal per santri</label><input id="uaSoal" type="number" min="1" max="10" value="'+(A.jumlahSoal || 5)+'">' +
+        '<p class="muted" style="font-size:12px">Nilai akhir santri = rata-rata total seluruh soal.</p>' +
         '<label>Porsi Ujian Sabaq dalam nilai ujian (%)</label><input id="uaSabaq" type="number" min="0" max="100" value="'+bs+'">' +
         '<p class="muted" style="font-size:12px" id="uaSabaqKet"></p>' +
         '<label>Porsi nilai ujian dalam nilai Tahfizh rapor (%)</label><input id="uaBobot" type="number" min="0" max="100" value="'+A.bobotRapor+'">' +
@@ -6127,7 +6177,7 @@
       is.oninput = tulisKet; tulisKet();
       m.el.querySelector('#uaSimpan').onclick = function(){
         var btn = this; loadingBtn(btn, 'Menyimpan...');
-        apiPrm('ujianTahfidzAtur', {atur: {judul: m.el.querySelector('#uaJudul').value, bobotRapor: Number(m.el.querySelector('#uaBobot').value), bobotSabaq: Number(is.value), terkunci: m.el.querySelector('#uaKunci').checked,
+        apiPrm('ujianTahfidzAtur', {atur: {judul: m.el.querySelector('#uaJudul').value, bobotRapor: Number(m.el.querySelector('#uaBobot').value), bobotSabaq: Number(is.value), jumlahSoal: Number(m.el.querySelector('#uaSoal').value), terkunci: m.el.querySelector('#uaKunci').checked,
           maks: {tajwid: Number(m.el.querySelector('#uaTj').value), kelancaran: Number(m.el.querySelector('#uaKl').value), makhraj: Number(m.el.querySelector('#uaMk').value)}}}).then(function(r){
           resetBtn(btn, 'Simpan');
           if (!r.ok) { m.el.querySelector('#uaPesan').innerHTML = errBox(r.error); return; }

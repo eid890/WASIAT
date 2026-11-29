@@ -220,7 +220,7 @@ function barisUjian(u){
   var satu = function(label, x){
     if (!x || x.total == null) return '';
     return '<tr class="tot"><td colspan="2">' + esc(label) + '</td><td class="cp">' + esc(angka(x.total)) + ' (' + esc(x.predikat || '') + ')</td><td style="font-weight:normal">' +
-      esc(x.hafalan || '') + '<span class="kc">Tajwid ' + esc(angka(x.tajwid)) + ' · Kelancaran ' + esc(angka(x.kelancaran)) + ' · Makhraj ' + esc(angka(x.makhraj)) + '</span></td></tr>';
+      esc(x.hafalan || '') + '<span class="kc">Tajwid ' + esc(angka(x.tajwid)) + ' · Kelancaran ' + esc(angka(x.kelancaran)) + ' · Makhraj ' + esc(angka(x.makhraj)) + (x.soal && x.soal.length > 1 ? ' (rata-rata ' + x.soal.length + ' soal)' : '') + '</span></td></tr>';
   };
   if (!u.sabaq && !u.manzil) return satu('Nilai Ujian Tahfidz', u); // server lama (satu jenis ujian)
   var h = satu('Ujian Sabaq (hafalan baru)', u.sabaq) + satu('Ujian Manzil (hafalan lama)', u.manzil);
