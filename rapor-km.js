@@ -213,6 +213,21 @@ function cssHafalan(){
   '.hf-k13 .hf-pad{position:absolute;left:0;top:0;right:0;bottom:0;padding:12mm 15mm 16mm 18mm}' +
   '.hf-k13 .hf-kaki{position:absolute;left:18mm;right:15mm;bottom:8mm;display:flex;justify-content:space-between;font-size:7.5pt;font-family:Arial}';
 }
+// Baris nilai ujian tahfidz: Ujian Sabaq (hafalan baru), Ujian Manzil (hafalan lama), dan nilai gabungan
+function barisUjian(u){
+  if (!u || u.total == null) return '';
+  var angka = function(v){ return v == null || v === '' ? '' : String(v).replace('.', ','); };
+  var satu = function(label, x){
+    if (!x || x.total == null) return '';
+    return '<tr class="tot"><td colspan="2">' + esc(label) + '</td><td class="cp">' + esc(angka(x.total)) + ' (' + esc(x.predikat || '') + ')</td><td style="font-weight:normal">' +
+      esc(x.hafalan || '') + '<span class="kc">Tajwid ' + esc(angka(x.tajwid)) + ' · Kelancaran ' + esc(angka(x.kelancaran)) + ' · Makhraj ' + esc(angka(x.makhraj)) + '</span></td></tr>';
+  };
+  if (!u.sabaq && !u.manzil) return satu('Nilai Ujian Tahfidz', u); // server lama (satu jenis ujian)
+  var h = satu('Ujian Sabaq (hafalan baru)', u.sabaq) + satu('Ujian Manzil (hafalan lama)', u.manzil);
+  if (u.sabaq && u.sabaq.total != null && u.manzil && u.manzil.total != null)
+    h += '<tr class="tot"><td colspan="2">Nilai Ujian Tahfidz</td><td class="cp">' + esc(angka(u.total)) + ' (' + esc(u.predikat || '') + ')</td><td style="font-weight:normal"><span class="kc">Gabungan Ujian Sabaq dan Ujian Manzil</span></td></tr>';
+  return h;
+}
 function isiHafalan(cfg, s){
   var h = s.hafalan || {}, p = cfg.periode || {}, L = cfg.lembaga || {};
   var bln = h.bulan || [];
@@ -228,8 +243,7 @@ function isiHafalan(cfg, s){
     '<table class="ht"><tr><th style="width:9mm">No</th><th>Bulan</th><th>Capaian Hafalan Baru</th><th>Surah dan Ayat yang Dihafal</th></tr>' + baris +
       '<tr class="tot"><td colspan="2">Hafalan baru semester ini</td><td class="cp">' + esc(h.totalSemesterTeks || '–') + '</td><td></td></tr>' +
       '<tr class="tot"><td colspan="2">Jumlah Hafalan</td><td class="cp">' + esc(h.jumlahRingkas || '–') + '</td><td>' + (h.jumlah && h.jumlah !== '–' ? '<span class="kc">' + esc(h.jumlah) + '</span>' : '') + '</td></tr>' +
-      (h.ujian && h.ujian.total != null ? '<tr class="tot"><td colspan="2">Nilai Ujian Tahfidz</td><td class="cp">' + esc(String(h.ujian.total).replace('.', ',')) + ' (' + esc(h.ujian.predikat || '') + ')</td><td style="font-weight:normal">' +
-        esc(h.ujian.hafalan || '') + '<span class="kc">Tajwid ' + esc(h.ujian.tajwid) + ' · Kelancaran ' + esc(h.ujian.kelancaran) + ' · Makhraj ' + esc(h.ujian.makhraj) + '</span></td></tr>' : '') +
+      barisUjian(h.ujian) +
       '</table>' +
     '<div class="hk">Keterangan: 1 lembar = 2 halaman mushaf. Hafalan baru dihitung dari setoran Sabaq; halaman yang disetor ulang tidak dihitung dua kali. ' +
       'Jumlah Hafalan = seluruh hafalan sejak masuk pondok (termasuk semester sebelumnya).</div>' +
