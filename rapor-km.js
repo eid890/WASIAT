@@ -227,7 +227,10 @@ function isiHafalan(cfg, s){
        ['Kelas', s.kelasLabel || p.kelas], ['Halaqoh', h.halaqoh]].map(function(r){ return '<tr><td class="l">' + esc(r[0]) + '</td><td class="s">:</td><td>' + esc(r[1] || '') + '</td></tr>'; }).join('') + '</table>' +
     '<table class="ht"><tr><th style="width:9mm">No</th><th>Bulan</th><th>Capaian Hafalan Baru</th><th>Surah dan Ayat yang Dihafal</th></tr>' + baris +
       '<tr class="tot"><td colspan="2">Hafalan baru semester ini</td><td class="cp">' + esc(h.totalSemesterTeks || '–') + '</td><td></td></tr>' +
-      '<tr class="tot"><td colspan="2">Jumlah Hafalan</td><td class="cp">' + esc(h.jumlahRingkas || '–') + '</td><td>' + (h.jumlah && h.jumlah !== '–' ? '<span class="kc">' + esc(h.jumlah) + '</span>' : '') + '</td></tr></table>' +
+      '<tr class="tot"><td colspan="2">Jumlah Hafalan</td><td class="cp">' + esc(h.jumlahRingkas || '–') + '</td><td>' + (h.jumlah && h.jumlah !== '–' ? '<span class="kc">' + esc(h.jumlah) + '</span>' : '') + '</td></tr>' +
+      (h.ujian && h.ujian.total != null ? '<tr class="tot"><td colspan="2">Nilai Ujian Tahfidz</td><td class="cp">' + esc(String(h.ujian.total).replace('.', ',')) + ' (' + esc(h.ujian.predikat || '') + ')</td><td style="font-weight:normal">' +
+        esc(h.ujian.hafalan || '') + '<span class="kc">Tajwid ' + esc(h.ujian.tajwid) + ' · Kelancaran ' + esc(h.ujian.kelancaran) + ' · Makhraj ' + esc(h.ujian.makhraj) + '</span></td></tr>' : '') +
+      '</table>' +
     '<div class="hk">Keterangan: 1 lembar = 2 halaman mushaf. Hafalan baru dihitung dari setoran Sabaq; halaman yang disetor ulang tidak dihitung dua kali. ' +
       'Jumlah Hafalan = seluruh hafalan sejak masuk pondok (termasuk semester sebelumnya).</div>' +
     '<table class="httd"><tr><td style="width:55%"></td><td>' + esc(cfg.kota || 'Poso') + ', ' + esc(tglIndo(cfg.tglRapor)) + '<br>Pengampu Hafalan<div class="sp"></div><span class="nm">' + esc(h.pengampu || '') + '</span></td></tr></table>';
