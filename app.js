@@ -328,7 +328,7 @@
   // MEMASTIKAN versi mana yang sedang berjalan di HP -- bukan menebak. Kalau angka
   // ini tidak berubah setelah upload, berarti berkasnya belum sampai atau browser
   // masih memakai salinan lama.
-  var VERSI_APP = '2026.11.30-c';
+  var VERSI_APP = '2026.11.30-d';
   var root = document.getElementById('absensi-app');
   var STATE = { user: null, pengaturan: {NamaPesantren:'Pondok Pesantren', LogoURL:'', WarnaTema:'#0d9488'} };
 
@@ -5053,33 +5053,63 @@
     var adm=punyaPeranKeu(['Admin','Mudir']);
     c.innerHTML='<div class="card"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center"><h3 style="margin:0">&#128221; PPDB Online</h3><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="small secondary" id="ppXls">&#11015;&#65039; Excel pendaftar</button><a href="/spmb.html" target="_blank" rel="noopener"><button class="small secondary">&#128279; Buka formulir SPMB</button></a></div></div>' +
       '<div id="ppIsi" style="margin-top:10px"><p class="muted">Memuat...</p></div></div>';
-    var semua=[], filter='';
+    var semua=[], filter='', taPilih='';
     function muat(){
       apiPrm('ppdbDaftarPendaftar',{}).then(function(r){
         var box=document.getElementById('ppIsi'); if(!box) return;
         if(!r.ok){ box.innerHTML=errBox(r.error); return; }
         var d=r.data, a=d.aturan; semua=d.data;
-        box.innerHTML='<div style="padding:8px 12px;border-radius:10px;font-size:13px;margin-bottom:10px;background:'+(a.buka?'#f0fdf4;border:1px solid #bbf7d0':'#f8fafc;border:1px solid #e2e8f0')+'">Pendaftaran <b>'+(a.buka?'DIBUKA':'DITUTUP')+'</b> · Tahun ajaran '+esc(a.tahun)+(a.kuota?' · kuota '+a.kuota:'')+' · formulir: <b>'+esc(location.origin)+'/spmb.html</b></div>' +
+        // daftar tahun ajaran yang ada di data pendaftar (untuk memilah pendaftar per tahun ajaran)
+        var daftarTA=[]; semua.forEach(function(x){ if(x.tahunAjaran && daftarTA.indexOf(x.tahunAjaran)<0) daftarTA.push(x.tahunAjaran); });
+        if(daftarTA.indexOf(a.tahun)<0) daftarTA.push(a.tahun);
+        daftarTA.sort().reverse();
+        if(!taPilih || daftarTA.indexOf(taPilih)<0) taPilih=a.tahun;
+        var y=new Date().getFullYear(), opsiTA=[]; for(var t=y-1;t<=y+3;t++) opsiTA.push(t+'/'+(t+1));
+        if(opsiTA.indexOf(a.tahun)<0) opsiTA.push(a.tahun); opsiTA.sort();
+        var manual=a.tahunManual!==false;
+        box.innerHTML='<div style="padding:8px 12px;border-radius:10px;font-size:13px;margin-bottom:10px;background:'+(a.buka?'#f0fdf4;border:1px solid #bbf7d0':'#f8fafc;border:1px solid #e2e8f0')+'">Pendaftaran <b>'+(a.buka?'DIBUKA':'DITUTUP')+'</b> · Tahun ajaran <b>'+esc(a.tahun)+'</b>'+(a.kuota?' · kuota '+a.kuota:'')+' · formulir: <b>'+esc(location.origin)+'/spmb.html</b></div>' +
+          (adm?'<div style="border:1px solid '+(manual?'#cbd5e1':'#f59e0b')+';background:'+(manual?'#fff':'#fffbeb')+';border-radius:12px;padding:10px 12px;margin-bottom:10px">' +
+            '<div style="font-weight:700;font-size:13.5px;margin-bottom:4px">&#128197; Tahun ajaran di formulir pendaftaran</div>' +
+            (manual?'':'<div style="font-size:12.5px;color:#92400e;margin-bottom:6px">Belum diatur Admin. Formulir sementara menampilkan <b>'+esc(a.tahun)+'</b>. Pilih tahun ajaran lalu tekan Simpan.</div>') +
+            '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><select id="paTahun" style="flex:1;min-width:150px;margin:0">'+opsiTA.map(function(t){ return '<option value="'+esc(t)+'"'+(t===a.tahun?' selected':'')+'>Tahun Ajaran '+esc(t)+'</option>'; }).join('')+'</select>' +
+            '<button class="small" id="paTahunSimpan">Simpan</button></div>' +
+            '<div class="muted" style="font-size:12px;margin-top:6px">Tahun ini tampil di judul formulir, bukti pendaftaran, pesan WhatsApp, nomor pendaftaran (PPDB-'+esc(String(a.tahun).slice(0,4))+'-0001), dan pilihan tahun lulus. Tidak berubah otomatis; ganti di sini saat membuka pendaftaran tahun ajaran berikutnya.</div><div id="paTahunPesan"></div></div>':'') +
           (adm?'<details style="margin-bottom:10px"><summary style="cursor:pointer;font-weight:600;font-size:13px">&#9881;&#65039; Pengaturan pendaftaran</summary><div style="margin-top:8px">' +
             '<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="paBuka" '+(a.buka?'checked':'')+' style="width:auto"> Buka pendaftaran</label>' +
-            '<div class="grid2"><div><label>Tahun ajaran</label><input id="paTahun" value="'+esc(a.tahun)+'"></div><div><label>Kuota santri (0 = tanpa batas)</label><input id="paKuota" type="number" value="'+(a.kuota||0)+'"></div></div>' +
+            '<label>Kuota santri (0 = tanpa batas)</label><input id="paKuota" type="number" value="'+(a.kuota||0)+'">' +
             '<label>Jenjang (satu per baris)</label><textarea id="paJenjang" rows="2">'+esc(a.jenjang.join('\n'))+'</textarea>' +
             '<label>Berkas yang diminta (satu per baris, maks 6)</label><textarea id="paBerkas" rows="3">'+esc(a.berkas.join('\n'))+'</textarea>' +
             '<label>Kontak panitia</label><input id="paKontak" value="'+esc(a.kontak)+'" placeholder="contoh: Ust. Fulan 0812xxxx">' +
             '<label>Informasi untuk calon wali (biaya, jadwal tes, dll.)</label><textarea id="paInfo" rows="4">'+esc(a.info)+'</textarea>' +
             '<button class="small" id="paSimpan" style="margin-top:6px">Simpan pengaturan</button></div></details>':'') +
-          '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px"><button class="small ppF" data-s="">Semua ('+semua.length+')</button>'+d.status.filter(function(s){ return d.rekap[s]; }).map(function(s){ return '<button class="small secondary ppF" data-s="'+esc(s)+'">'+esc(s)+' ('+d.rekap[s]+')</button>'; }).join('')+'</div>' +
+          (daftarTA.length>1?'<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px;align-items:center"><span class="muted" style="font-size:12px">Pendaftar tahun ajaran:</span>'+daftarTA.map(function(t){ return '<button class="small'+(t===taPilih?'':' secondary')+' ppTA" data-t="'+esc(t)+'">'+esc(t)+' ('+semua.filter(function(x){ return x.tahunAjaran===t; }).length+')</button>'; }).join('')+'</div>':'') +
+          '<div id="ppFilter"></div>' +
           '<div id="ppList"></div>';
-        var bx=document.getElementById('ppXls'); if(bx) bx.onclick=function(){ unduhExcelPpdb(semua, a); };
-        box.querySelectorAll('.ppF').forEach(function(b){ b.onclick=function(){ filter=b.dataset.s; box.querySelectorAll('.ppF').forEach(function(x){ x.classList.toggle('secondary', x!==b); }); gambar(); }; });
+        function diTA(){ return semua.filter(function(x){ return daftarTA.length<2 || x.tahunAjaran===taPilih; }); }
+        function tombolStatus(){
+          var l=diTA(), rk={}; l.forEach(function(x){ rk[x.status]=(rk[x.status]||0)+1; });
+          document.getElementById('ppFilter').innerHTML='<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px"><button class="small'+(filter?' secondary':'')+' ppF" data-s="">Semua ('+l.length+')</button>'+d.status.filter(function(s){ return rk[s]; }).map(function(s){ return '<button class="small'+(filter===s?'':' secondary')+' ppF" data-s="'+esc(s)+'">'+esc(s)+' ('+rk[s]+')</button>'; }).join('')+'</div>';
+          box.querySelectorAll('.ppF').forEach(function(b){ b.onclick=function(){ filter=b.dataset.s; tombolStatus(); gambar(); }; });
+        }
+        tombolStatus();
+        box.querySelectorAll('.ppTA').forEach(function(b){ b.onclick=function(){ taPilih=b.dataset.t; filter=''; box.querySelectorAll('.ppTA').forEach(function(x){ x.classList.toggle('secondary', x!==b); }); tombolStatus(); gambar(); }; });
+        var bx=document.getElementById('ppXls'); if(bx) bx.onclick=function(){ unduhExcelPpdb(diTA(), Object.assign({}, a, {tahun: daftarTA.length>1 ? taPilih : a.tahun})); };
+        var st=document.getElementById('paTahunSimpan'); if(st) st.onclick=function(){
+          var nilai=document.getElementById('paTahun').value;
+          if(nilai!==a.tahun && !confirm('Ganti tahun ajaran formulir pendaftaran menjadi '+nilai+'?\n\nPendaftar baru akan tercatat di tahun ajaran '+nilai+' dengan nomor PPDB-'+nilai.slice(0,4)+'-....')) return;
+          loadingBtn(st,'Menyimpan...');
+          apiPrm('ppdbAturTahun',{tahun:nilai}).then(function(x){ resetBtn(st,'Simpan');
+            if(!x.ok){ document.getElementById('paTahunPesan').innerHTML=errBox(/tidak dikenal|unknown/i.test(x.error||'')?'Server belum diperbarui. Admin perlu memperbarui Code.gs ke versi 2026.11.30-d.':x.error); return; }
+            taPilih=x.data.tahun; muat(); });
+        };
         var sv=document.getElementById('paSimpan'); if(sv) sv.onclick=function(){
           loadingBtn(sv,'Menyimpan...');
-          apiPrm('ppdbAtur',{buka:document.getElementById('paBuka').checked, tahun:document.getElementById('paTahun').value, kuota:document.getElementById('paKuota').value, jenjang:document.getElementById('paJenjang').value,
+          apiPrm('ppdbAtur',{buka:document.getElementById('paBuka').checked, tahun:a.tahun, kuota:document.getElementById('paKuota').value, jenjang:document.getElementById('paJenjang').value,
             berkas:document.getElementById('paBerkas').value, kontak:document.getElementById('paKontak').value, info:document.getElementById('paInfo').value}).then(function(x){ resetBtn(sv,'Simpan pengaturan'); if(!x.ok) alert(x.error); else muat(); });
         };
         gambar();
         function gambar(){
-          var l=semua.filter(function(x){ return !filter || x.status===filter; });
+          var l=diTA().filter(function(x){ return !filter || x.status===filter; });
           document.getElementById('ppList').innerHTML = l.length ? l.map(function(x){
             return '<div style="border:1px solid #e2e8f0;border-left:5px solid '+(WARNA_PPDB[x.status]||'#94a3b8')+';border-radius:10px;padding:10px 12px;margin-bottom:8px">' +
               '<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><div><b>'+esc(x.nama)+'</b> <span class="muted" style="font-size:12px">'+esc(x.noDaftar)+' · '+esc(x.jenjang)+'</span>'+(x.jalur?' <span style="background:#e0f2fe;color:#075985;font-size:11px;font-weight:700;padding:1px 8px;border-radius:10px">'+esc(x.jalur)+'</span>':'')+'</div><b style="color:'+(WARNA_PPDB[x.status]||'#334155')+';font-size:12.5px">'+esc(x.status)+'</b></div>' +
@@ -5107,7 +5137,7 @@
     }
     function jadikan(x){
       var m=keuModal('<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><b>Masukkan '+esc(x.nama)+' ke Data Santri</b><button class="secondary small" data-tutup>Batal</button></div>' +
-        '<label>NISN</label><input id="pjNisn" inputmode="numeric" value="'+esc((x.detail && x.detail.nisn) || '')+'"><div class="grid2"><div><label>Tahun masuk</label><input id="pjTahun" value="'+new Date().getFullYear()+'"></div><div><label>Kelas <span class="muted">(opsional)</span></label><input id="pjKelas" placeholder="contoh 7A"></div></div>' +
+        '<label>NISN</label><input id="pjNisn" inputmode="numeric" value="'+esc((x.detail && x.detail.nisn) || '')+'"><div class="grid2"><div><label>Tahun masuk</label><input id="pjTahun" value="'+esc(String(x.tahunAjaran||'').slice(0,4)||new Date().getFullYear())+'"></div><div><label>Kelas <span class="muted">(opsional)</span></label><input id="pjKelas" placeholder="contoh 7A"></div></div>' +
         '<button id="pjOk" style="margin-top:8px">Masukkan</button><div id="pjPesan"></div>', 460);
       m.el.querySelector('#pjOk').onclick=function(){ var b=this; loadingBtn(b,'Menyimpan...');
         apiPrm('ppdbJadikanSantri',{id:x.id, nisn:m.el.querySelector('#pjNisn').value.trim(), tahunMasuk:m.el.querySelector('#pjTahun').value.trim(), kelas:m.el.querySelector('#pjKelas').value.trim()}).then(function(r){
