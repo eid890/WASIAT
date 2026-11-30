@@ -80,13 +80,13 @@ label{display:block;font-weight:700;font-size:14px;margin:14px 0 6px}
   <header class="top"><div class="wrap"><img src="/icon-192.png" alt=""><div><small>UJIAN ONLINE (CBT)</small><h1>Pondok Pesantren Wihdatul Ummah Poso</h1></div></div></header>
   <main class="wrap"><div class="card angkat">
     <form id="fMasuk" autocomplete="off">
-      <label for="iNisn">NISN</label><input class="in" id="iNisn" inputmode="numeric" autocomplete="username" placeholder="Nomor NISN di kartu peserta" required>
-      <label for="iPin">PIN</label><input class="in" id="iPin" type="password" inputmode="numeric" maxlength="6" autocomplete="current-password" placeholder="6 angka di kartu peserta" required>
+      <label for="iNisn">NISN</label><input class="in" id="iNisn" inputmode="numeric" autocomplete="username" placeholder="Nomor NISN" required>
+      <label for="iPin">PIN</label><input class="in" id="iPin" type="password" inputmode="numeric" maxlength="12" autocomplete="current-password" placeholder="PIN belanja kantin (min. 3 angka)" required>
       <label for="iToken">Token ujian</label><input class="in" id="iToken" maxlength="10" placeholder="Dari pengawas" style="text-transform:uppercase;letter-spacing:4px;font-weight:800" required>
       <div id="eMasuk" class="err" hidden></div>
       <button class="btn" id="bMasuk" type="submit">Masuk</button>
     </form>
-    <p class="mute" style="margin:14px 0 0">Lupa PIN atau kartu hilang? Minta kepada pengawas atau wali kelas.</p>
+    <p class="mute" style="margin:14px 0 0">PIN sama dengan <b>PIN belanja di kantin</b>. Lupa PIN? Minta bantuan Admin atau wali kelas.</p>
   </div></main>
 </section>
 
@@ -162,7 +162,6 @@ label{display:block;font-weight:700;font-size:14px;margin:14px 0 6px}
   // ---------- masuk ----------
   try { var ingat = JSON.parse(localStorage.getItem('cbt-nisn') || 'null'); if (ingat) $('#iNisn').value = ingat; } catch(e){}
   $('#iToken').addEventListener('input', function(){ this.value = this.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); });
-  $('#iPin').addEventListener('input', function(){ this.value = this.value.replace(/\D/g, '').slice(0, 6); });
   $('#fMasuk').onsubmit = function(e){ e.preventDefault(); masuk({nisn: $('#iNisn').value.trim(), pin: $('#iPin').value.trim(), token: $('#iToken').value.trim()}, true); };
   function masuk(kred, tampilkanSiap){
     var b = $('#bMasuk'), er = $('#eMasuk'); er.hidden = true;

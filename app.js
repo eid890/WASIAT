@@ -328,7 +328,7 @@
   // MEMASTIKAN versi mana yang sedang berjalan di HP -- bukan menebak. Kalau angka
   // ini tidak berubah setelah upload, berarti berkasnya belum sampai atau browser
   // masih memakai salinan lama.
-  var VERSI_APP = '2026.12.01-a';
+  var VERSI_APP = '2026.12.01-b';
   var root = document.getElementById('absensi-app');
   var STATE = { user: null, pengaturan: {NamaPesantren:'Pondok Pesantren', LogoURL:'', WarnaTema:'#0d9488'} };
 
@@ -6297,7 +6297,7 @@
     c.innerHTML = '<div class="card"><h3 style="margin-top:0">&#128187; CBT Ujian Online</h3><p class="muted">Memuat...</p></div>';
     function muat(){
       return apiPrm('cbtDaftar', {}).then(function(r){
-        if (!r.ok) { c.innerHTML = '<div class="card"><h3 style="margin-top:0">&#128187; CBT Ujian Online</h3>'+errBox(/tidak dikenal|unknown/i.test(r.error||'') ? 'Fitur ini belum aktif di server. Admin perlu memperbarui Code.gs ke versi 2026.12.01-a.' : r.error)+'</div>'; return; }
+        if (!r.ok) { c.innerHTML = '<div class="card"><h3 style="margin-top:0">&#128187; CBT Ujian Online</h3>'+errBox(/tidak dikenal|unknown/i.test(r.error||'') ? 'Fitur ini belum aktif di server. Admin perlu memperbarui Code.gs ke versi 2026.12.01-b.' : r.error)+'</div>'; return; }
         D = r.data; daftar();
       }).catch(function(e){ c.innerHTML = '<div class="card">'+errBox(e && e.message || 'Gagal memuat.')+'</div>'; });
     }
@@ -6321,7 +6321,7 @@
       }).join('');
       c.innerHTML = '<div class="card"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center"><h3 style="margin:0">&#128187; CBT Ujian Online</h3>' +
           '<div style="display:flex;gap:6px;flex-wrap:wrap"><button class="small" id="cbtBaru">&#10133; Buat ujian</button><button class="small secondary" id="cbtKartu">&#129706; Kartu peserta</button></div></div>' +
-        '<p class="muted" style="font-size:12.5px;margin:6px 0 0">Ujian online sebagai pilihan selain ujian kertas. Santri membuka <b>'+esc(cbtAlamat())+'</b>, masuk dengan NISN + PIN (kartu peserta) + token dari pengawas. ' +
+        '<p class="muted" style="font-size:12.5px;margin:6px 0 0">Ujian online sebagai pilihan selain ujian kertas. Santri membuka <b>'+esc(cbtAlamat())+'</b>, masuk dengan NISN + PIN belanja kantin (PIN Transaksi) + token dari pengawas. ' +
           'Nilai (benar &divide; jumlah soal &times; 100) langsung masuk <b>Nilai UAS/UTS</b> semester '+esc(D.semester.nama || 'aktif')+', sama seperti input nilai manual.</p></div>' +
         (kartu || '<div class="card"><p class="muted" style="margin:0">Belum ada ujian. Tekan <b>Buat ujian</b> untuk mulai.</p></div>');
       document.getElementById('cbtBaru').onclick = function(){ editor(null); };
@@ -6548,7 +6548,7 @@
       var kelas = []; D.pilihan.forEach(function(p){ if (kelas.indexOf(p.kelas) < 0) kelas.push(p.kelas); });
       kelas.sort(function(a, b){ return String(a).localeCompare(String(b), 'id', {numeric: true}); });
       var m = keuModal('<div style="display:flex;justify-content:space-between;align-items:center"><b>&#129706; Kartu peserta CBT</b><button class="small secondary" data-tutup>Tutup</button></div>' +
-        '<p class="muted" style="font-size:12.5px">Setiap santri punya PIN tetap untuk semua ujian online. Cetak sekali, bagikan ke santri, dan simpan cadangannya di wali kelas.</p>' +
+        '<p class="muted" style="font-size:12.5px">Kartu berisi NISN dan alamat ujian. PIN yang dipakai adalah <b>PIN belanja kantin</b> (PIN Transaksi) santri, jadi tidak dicetak di kartu. Santri yang belum punya PIN ditandai merah; minta Admin mengaturnya di Data Santri.</p>' +
         '<label>Kelas</label><select id="kpKelas">'+kelas.map(function(k){ return '<option>'+esc(k)+'</option>'; }).join('')+'</select><div id="kpPesan"></div>' +
         '<button id="kpCetak" style="margin-top:8px">&#128424;&#65039; Cetak kartu</button>', 460);
       m.el.querySelector('#kpCetak').onclick = function(){
@@ -6557,14 +6557,16 @@
           resetBtn(b, '&#128424;&#65039; Cetak kartu');
           if (!r.ok) { m.el.querySelector('#kpPesan').innerHTML = errBox(r.error); return; }
           if (!r.data.santri.length) { m.el.querySelector('#kpPesan').innerHTML = errBox('Belum ada santri di rombel kelas ' + k + '.'); return; }
+          var tanpa = r.data.santri.filter(function(s){ return !s.punyaPin; });
+          m.el.querySelector('#kpPesan').innerHTML = tanpa.length ? errBox(tanpa.length + ' santri belum punya PIN Transaksi (minimal 3 angka): ' + tanpa.map(function(s){ return s.nama; }).join(', ') + '. Mereka belum bisa masuk ujian online.') : '';
           var alamat = cbtAlamat();
           lagCetak('Kartu Peserta CBT Kelas ' + k, function(){
             var kartu = r.data.santri.map(function(s){
               return '<div style="border:1.5px solid #0b3a66;border-radius:8px;padding:8px 10px;page-break-inside:avoid;font-family:Arial,sans-serif">' +
                 '<div style="background:#0b3a66;color:#fff;margin:-8px -10px 6px;padding:5px 10px;border-radius:6px 6px 0 0;font-size:9pt;font-weight:bold">KARTU PESERTA UJIAN ONLINE (CBT)<div style="font-weight:normal;font-size:8pt">'+esc(r.data.lembaga)+'</div></div>' +
                 '<table style="font-size:9.5pt;width:100%"><tr><td style="width:52px">Nama</td><td>: <b>'+esc(s.nama)+'</b></td></tr><tr><td>Kelas</td><td>: '+esc(k)+'</td></tr><tr><td>NISN</td><td>: <b style="font-family:monospace;font-size:11pt">'+esc(s.nisn)+'</b></td></tr>' +
-                '<tr><td>PIN</td><td>: <b style="font-family:monospace;font-size:13pt;letter-spacing:2px">'+esc(s.pin)+'</b></td></tr></table>' +
-                '<div style="font-size:8pt;margin-top:4px;border-top:1px dashed #999;padding-top:3px">Buka <b>'+esc(alamat)+'</b>. Token ujian diberikan pengawas saat ujian. Jaga PIN ini, jangan dipinjamkan.</div></div>';
+                '<tr><td>PIN</td><td>: '+(s.punyaPin ? 'PIN belanja kantin' : '<b style="color:#b91c1c">belum ada, hubungi Admin</b>')+'</td></tr></table>' +
+                '<div style="font-size:8pt;margin-top:4px;border-top:1px dashed #999;padding-top:3px">Buka <b>'+esc(alamat)+'</b>. Masuk dengan NISN + PIN belanja kantin + token dari pengawas. Jangan beri tahu PIN kepada siapa pun.</div></div>';
             });
             var hal = [];
             for (var i = 0; i < kartu.length; i += 10) hal.push('<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">' + kartu.slice(i, i + 10).join('') + '</div>');
