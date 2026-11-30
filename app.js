@@ -328,7 +328,7 @@
   // MEMASTIKAN versi mana yang sedang berjalan di HP -- bukan menebak. Kalau angka
   // ini tidak berubah setelah upload, berarti berkasnya belum sampai atau browser
   // masih memakai salinan lama.
-  var VERSI_APP = '2026.12.01-b';
+  var VERSI_APP = '2026.12.01-c';
   var root = document.getElementById('absensi-app');
   var STATE = { user: null, pengaturan: {NamaPesantren:'Pondok Pesantren', LogoURL:'', WarnaTema:'#0d9488'} };
 
@@ -6297,7 +6297,7 @@
     c.innerHTML = '<div class="card"><h3 style="margin-top:0">&#128187; CBT Ujian Online</h3><p class="muted">Memuat...</p></div>';
     function muat(){
       return apiPrm('cbtDaftar', {}).then(function(r){
-        if (!r.ok) { c.innerHTML = '<div class="card"><h3 style="margin-top:0">&#128187; CBT Ujian Online</h3>'+errBox(/tidak dikenal|unknown/i.test(r.error||'') ? 'Fitur ini belum aktif di server. Admin perlu memperbarui Code.gs ke versi 2026.12.01-b.' : r.error)+'</div>'; return; }
+        if (!r.ok) { c.innerHTML = '<div class="card"><h3 style="margin-top:0">&#128187; CBT Ujian Online</h3>'+errBox(/tidak dikenal|unknown/i.test(r.error||'') ? 'Fitur ini belum aktif di server. Admin perlu memperbarui Code.gs ke versi 2026.12.01-c.' : r.error)+'</div>'; return; }
         D = r.data; daftar();
       }).catch(function(e){ c.innerHTML = '<div class="card">'+errBox(e && e.message || 'Gagal memuat.')+'</div>'; });
     }
@@ -6507,6 +6507,7 @@
               return '<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:6px 4px"><div style="font-size:18px;font-weight:800">'+x[1]+'</div><div class="muted" style="font-size:11.5px">'+x[0]+'</div></div>'; }).join('') + '</div>' +
           '<div style="display:flex;gap:6px;flex-wrap:wrap"><button class="small secondary" id="chMuat">&#128260; Muat ulang</button><button class="small secondary" id="chKirim">&#128228; Kirim ulang nilai</button><button class="small secondary" id="chXls">&#11015;&#65039; Excel</button>' +
             (u.status === 'Aktif' ? '<button class="small" id="chTutup" style="background:#b91c1c">&#9209;&#65039; Tutup ujian</button>' : '') + '</div></div>' +
+          (H.jumlahRombel === 0 ? '<div class="card">'+errBox('Rombel kelas ' + u.kelas + ' di tahun ajaran aktif masih kosong, jadi belum ada santri yang bisa masuk ujian ini. Periksa menu Kelola Rombel: nama kelasnya harus sama persis dengan kelas di Mata Pelajaran.')+'</div>' : '') +
           '<div class="card" style="overflow-x:auto"><table id="chTabel" style="width:100%;border-collapse:collapse;font-size:13px"><thead><tr style="text-align:left;border-bottom:2px solid #e2e8f0"><th style="padding:6px 4px">Nama</th><th>Status</th><th style="text-align:center">Dijawab</th><th style="text-align:center">Benar</th><th style="text-align:center">Nilai</th><th></th></tr></thead><tbody>' +
           ps.map(function(p){
             return '<tr style="border-bottom:1px solid #f1f5f9"><td style="padding:6px 4px"><b>'+esc(p.nama)+'</b><div class="muted" style="font-size:11px">'+esc(p.nisn)+(p.keluar ? ' &middot; <span title="Berapa kali santri meninggalkan layar ujian" style="color:#b45309">keluar layar '+p.keluar+'x</span>' : '')+(p.status === 'Selesai' && !p.terkirim ? ' &middot; <span style="color:#b91c1c">nilai belum terkirim</span>' : '')+'</div></td>' +
