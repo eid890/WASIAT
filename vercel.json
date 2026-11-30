@@ -110,6 +110,15 @@
           "value": "public, max-age=3600"
         }
       ]
+    },
+    {
+      "source": "/cbt.html",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache, must-revalidate"
+        }
+      ]
     }
   ],
   "rewrites": [
@@ -136,6 +145,18 @@
     {
       "source": "/apk",
       "destination": "/unduh.html"
+    },
+    {
+      "source": "/cbt",
+      "destination": "/cbt.html"
+    },
+    {
+      "source": "/cbt/",
+      "destination": "/cbt.html"
+    },
+    {
+      "source": "/ujian",
+      "destination": "/cbt.html"
     }
   ]
 }
