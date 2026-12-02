@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Verifikasi Dokumen</title>
+<meta name="theme-color" content="#0b3a66">
+<meta name="robots" content="noindex">
+<link rel="icon" href="/favicon-32.png">
+<style>
+:root{--g:#0b3a66;--bg:#eef4fa;--ink:#10304f;--mute:#5d7389;--line:#d9e4ef}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+.top{background:var(--g);color:#fff;padding:18px 16px 56px}.wrap{max-width:620px;margin:0 auto;padding:0 16px}
+.top .wrap{display:flex;gap:12px;align-items:center}.top img{width:48px;height:48px;border-radius:12px;background:#fff;padding:3px}
+.top small{display:block;color:#9fdcfb;font-weight:700;font-size:12px;letter-spacing:.5px}.top h1{margin:2px 0 0;font-size:20px}
+.card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:18px;margin-top:-38px;box-shadow:0 2px 10px rgba(11,58,102,.06)}
+.status{border-radius:12px;padding:14px;font-weight:800;font-size:18px;display:flex;gap:10px;align-items:center}
+.sah{background:#ecfdf3;color:#065f46;border:1px solid #a7f3d0}.tidak{background:#fdecea;color:#b42318;border:1px solid #f5c2bd}
+dl{display:grid;grid-template-columns:auto 1fr;gap:8px 14px;margin:16px 0 0;font-size:15px}dt{color:var(--mute)}dd{margin:0;font-weight:600}
+input{width:100%;padding:12px;border:1.5px solid var(--line);border-radius:12px;font-size:18px;letter-spacing:2px;text-transform:uppercase}
+button{width:100%;padding:13px;border:0;border-radius:12px;background:var(--g);color:#fff;font-weight:800;font-size:16px;margin-top:10px;cursor:pointer}
+.mute{color:var(--mute);font-size:13.5px}
+</style>
+</head>
+<body>
+<script src="/config.js"></script>
+<header class="top"><div class="wrap"><img src="/icon-192.png" alt=""><div><small>VERIFIKASI DOKUMEN</small><h1 id="lembaga">Pondok Pesantren Wihdatul Ummah Poso</h1></div></div></header>
+<main class="wrap"><div class="card" id="isi">
+  <form id="f"><label for="k" style="font-weight:700">Kode verifikasi</label><input id="k" placeholder="mis. JABC-D123-45" autocomplete="off"><button>Periksa</button></form>
+  <p class="mute">Kode tercetak di samping QR pada kwitansi, rapor, atau laporan resmi pondok.</p>
+</div></main>
+<script>
+(function(){
+  var URL_GAS=(window.WASIAT_CONFIG&&window.WASIAT_CONFIG.webAppUrl)||'', isi=document.getElementById('isi');
+  function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
+  function rupiah(n){ return 'Rp'+(Number(n)||0).toLocaleString('id-ID'); }
+  function periksa(kode){
+    isi.innerHTML='<p class="mute">Memeriksa kode '+esc(kode)+'...</p>';
+    fetch(URL_GAS,{method:'POST',body:JSON.stringify({modul:'keuangan',action:'verifikasi',payload:{kode:kode}})}).then(function(r){return r.json();}).then(function(r){
+      var d=(r&&r.data)||{}; if(d.lembaga) document.getElementById('lembaga').textContent=d.lembaga;
+      if(!r.ok||!d.ditemukan){ isi.innerHTML='<div class="status tidak">&#10060; Dokumen tidak ditemukan</div><p>Kode <b>'+esc(kode)+'</b> tidak terdaftar di sistem pondok. Dokumen ini kemungkinan bukan dokumen resmi, atau kodenya salah ketik.</p><a href="?"><button type="button">Periksa kode lain</button></a>'; return; }
+      var baris=[['Jenis dokumen',d.jenisDokumen],['Nomor',d.nomor],['Tanggal',d.tanggal],['Keterangan',d.jenis],['Perihal',d.perihal],['Nominal',d.nominal!=null&&d.nominal!==''?rupiah(d.nominal):''],['Dari',d.diterimaDari],['Penandatangan',d.penandatangan]].filter(function(x){return x[1];});
+      isi.innerHTML=(d.sah?'<div class="status sah">&#9989; Dokumen ASLI dan berlaku</div>':'<div class="status tidak">&#9888;&#65039; Dokumen terdaftar, tetapi TIDAK BERLAKU (dibatalkan / belum disahkan)</div>')+
+        '<dl>'+baris.map(function(x){return '<dt>'+esc(x[0])+'</dt><dd>'+esc(x[1])+'</dd>';}).join('')+'</dl>'+
+        '<p class="mute" style="margin-top:16px">Pastikan isi dokumen yang Anda pegang sama persis dengan data di atas.</p>';
+    }).catch(function(){ isi.innerHTML='<div class="status tidak">Tidak dapat terhubung ke server</div><p class="mute">Periksa koneksi internet lalu muat ulang halaman.</p>'; });
+  }
+  var k=(new URLSearchParams(location.search).get('k')||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+  if(k) periksa(k);
+  else document.getElementById('f').onsubmit=function(e){ e.preventDefault(); var v=document.getElementById('k').value.toUpperCase().replace(/[^A-Z0-9]/g,''); if(v) location.search='?k='+v; };
+})();
+</script>
+</body>
+</html>
