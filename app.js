@@ -328,7 +328,7 @@
   // MEMASTIKAN versi mana yang sedang berjalan di HP -- bukan menebak. Kalau angka
   // ini tidak berubah setelah upload, berarti berkasnya belum sampai atau browser
   // masih memakai salinan lama.
-  var VERSI_APP = '2026.12.02-a';
+  var VERSI_APP = '2026.12.02-b';
   var root = document.getElementById('absensi-app');
   var STATE = { user: null, pengaturan: {NamaPesantren:'Pondok Pesantren', LogoURL:'', WarnaTema:'#0d9488'} };
 
@@ -3427,10 +3427,16 @@
     return apiSurat('getSettings').then(function(r){
       if (r && r.ok && r.data) { hasil.settings = r.data.settings || {}; hasil.images = r.data.images || {}; }
       if (hasil.images.logo) return null;
-      return fetch('/surat/aset/logo.png').then(function(x){ return x.ok ? x.blob() : null; }).then(function(b){
-        if (!b) return null;
-        return new Promise(function(res){ var fr=new FileReader(); fr.onload=function(){ hasil.images.logo=fr.result; res(); }; fr.onerror=function(){ res(); }; fr.readAsDataURL(b); });
-      }).catch(function(){});
+      // Logo pondok untuk kwitansi/laporan resmi: logo di Pengaturan Persuratan -> logo di Pengaturan WASIAT
+      // (dijadikan data URI supaya ikut tercetak di PDF) -> logo bawaan pondok -> ikon situs.
+      var pg = STATE.pengaturan || {}, ambil = function(url){
+        return fetch(url).then(function(x){ return x.ok ? x.blob() : null; }).then(function(b){
+          if (!b || !/^image\//.test(b.type)) return null;
+          return new Promise(function(res){ var fr=new FileReader(); fr.onload=function(){ res(fr.result); }; fr.onerror=function(){ res(null); }; fr.readAsDataURL(b); });
+        }).catch(function(){ return null; });
+      };
+      var awal = /^data:image\//.test(pg.LogoURL || '') ? Promise.resolve(pg.LogoURL) : (pg.LogoURL ? ambil(pg.LogoURL) : Promise.resolve(null));
+      return awal.then(function(d){ return d || pg.LogoDataUriDefault || ambil('/icon-512.png'); }).then(function(d){ if (d) hasil.images.logo = d; });
     }).then(function(){
       var s = hasil.settings;
       if (!s.kopKiri) s.kopKiri = 'PONDOK PESANTREN SALAFIYAH\nWIHDATUL UMMAH\nPOSO SULAWESI TENGAH';
@@ -4388,7 +4394,9 @@
   function bendArsipKwitansi(){
     var c=getContentEl(); if(!cekSesiKeu(c)) return;
     var bt=bulanTahunSaatIni();
-    c.innerHTML='<div class="card"><h3>&#128451; Arsip Kwitansi Resmi</h3>' +
+    c.innerHTML='<div class="card"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center"><h3 style="margin:0">&#128451; Arsip Kwitansi Resmi</h3>' +
+      '<button class="small secondary" id="akPerbarui" title="Buat ulang berkas PDF kwitansi yang tampil, lengkap dengan logo pondok dan QR verifikasi">&#128444;&#65039; Perbarui berkas (logo &amp; QR)</button></div>' +
+      '<div id="akProses"></div>' +
       '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">' +
       '<select id="akBulan"><option value="">Semua bulan</option>'+BULAN_KEU.map(function(b,i){ return '<option value="'+(i+1)+'" '+(i+1===bt.bulan?'selected':'')+'>'+b+'</option>'; }).join('')+'</select>' +
       '<select id="akTahun">'+[bt.tahun-1,bt.tahun].map(function(t){ return '<option '+(t===bt.tahun?'selected':'')+'>'+t+'</option>'; }).join('')+'</select>' +
@@ -4399,6 +4407,7 @@
       apiKeu('listKwitansi',{bulan:document.getElementById('akBulan').value, tahun:document.getElementById('akTahun').value, q:document.getElementById('akCari').value.trim()}).then(function(r){
         if(!r.ok){ box.innerHTML=errBox(r.error); return; }
         if(!r.data.length){ box.innerHTML='<p class="muted">Belum ada kwitansi resmi pada periode ini. Kwitansi dibuat dari menu Terima Pembayaran atau tombol Kwitansi Resmi di Catat Transaksi.</p>'; return; }
+        daftarTampil = r.data;
         var total=r.data.filter(function(k){ return k.status==='Sah'; }).reduce(function(s,k){ return s+k.nominal; },0);
         box.innerHTML='<p style="font-size:13px;margin:0 0 8px"><b>'+r.data.length+'</b> kwitansi · total sah <b>'+rupiah(total)+'</b></p><div style="overflow-x:auto"><table><tr><th>Nomor</th><th>Tanggal</th><th>Diterima dari</th><th>Untuk</th><th>Nominal</th><th>Status</th><th>Aksi</th></tr>' +
           r.data.map(function(k){
@@ -4417,6 +4426,26 @@
         }; });
       });
     }
+    var daftarTampil = [];
+    // Kwitansi yang sudah terbit dibuat ulang PDF-nya dengan kop + logo pondok + QR (nomor, kode, dan data tidak berubah)
+    document.getElementById('akPerbarui').onclick=function(){
+      var b=this, sah=daftarTampil.filter(function(k){ return k.status==='Sah'; }), pr=document.getElementById('akProses');
+      if(!sah.length){ alert('Tidak ada kwitansi sah pada daftar yang tampil.'); return; }
+      if(!confirm('Buat ulang berkas PDF '+sah.length+' kwitansi yang tampil, lengkap dengan logo pondok dan QR verifikasi?\n\nNomor, tanggal, dan nominal tidak berubah. Wali santri langsung melihat berkas yang baru.')) return;
+      b.disabled=true; _kopKeu=null;
+      var ok=0, gagal=[];
+      Promise.all([muatKopKeu(), muatQrKeu()]).then(function(h){
+        var kop=h[0], adaQr=h[1], i=0;
+        if(!(kop.images||{}).logo) pr.innerHTML=warnBox('Logo pondok tidak ditemukan. Unggah logo di Pengaturan, lalu ulangi.');
+        (function lanjut(){
+          if(i>=sah.length){ b.disabled=false; pr.innerHTML='<div style="font-size:13px;margin-top:8px;color:'+(gagal.length?'#b45309':'#166534')+'">&#10003; '+ok+' berkas kwitansi diperbarui'+(gagal.length?'; gagal: '+esc(gagal.join(', ')):'')+'.</div>'; muat(); return; }
+          var k=sah[i++], kodeTampil=String(k.kode||'').replace(/^(.{4})(.{4})(.*)$/,'$1-$2-$3');
+          pr.innerHTML='<div class="muted" style="font-size:13px;margin-top:8px">Memperbarui '+i+' dari '+sah.length+': '+esc(k.nomor)+'...</div>';
+          var html=htmlKwitansiKeu({nomor:k.nomor, tanggal:k.tanggal, diterimaDari:k.diterimaDari, untuk:k.untuk, nominal:k.nominal, metode:k.metode, penerima:k.penerima}, kop, adaQr && k.kode ? qrKeu(k.kode) : '', kodeTampil);
+          apiKeu('gantiFileKwitansi',{id:k.id, html:html}).then(function(r){ if(r.ok) ok++; else gagal.push(k.nomor+' ('+r.error+')'); lanjut(); });
+        })();
+      });
+    };
     document.getElementById('akMuat').onclick=muat;
     document.getElementById('akCari').onkeydown=function(e){ if(e.key==='Enter') muat(); };
     muat();
