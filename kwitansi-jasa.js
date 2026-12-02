@@ -35,7 +35,7 @@
    *      ttdBendahara, ttdPenerima, status, ditandatanganiPada, kode, urlVerifikasi} -> Promise<dataURL PNG> */
   function gambarKwitansi(d) {
     var kop = d.kop || {};
-    return Promise.all([gambar(d.logo || '/surat/aset/logo.png'), gambar(d.ttdBendahara), gambar(d.ttdPenerima), muatQr()]).then(function (h) {
+    return Promise.all([gambar(d.logo || '/icon-512.png'), gambar(d.ttdBendahara), gambar(d.ttdPenerima), muatQr()]).then(function (h) {
       var logo = h[0], tB = h[1], tP = h[2];
       var qrSrc = h[3] && d.kode ? (function () { try { return G.QR.dataUrl(d.urlVerifikasi || (location.origin + '/surat/verifikasi.html?k=' + d.kode), 300, 1); } catch (e) { return ''; } })() : '';
       return gambar(qrSrc).then(function (qr) {

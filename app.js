@@ -3567,7 +3567,7 @@
         if (!h[0]) throw new Error('Penggambar kwitansi gagal dimuat. Periksa koneksi internet.');
         if (!h[1].ok) throw new Error(h[1].error);
         var d = h[1].data, k = h[2] || {};
-        return KwitansiJasa.gambar(Object.assign({}, d, {logo: (k.images || {}).logo || '/surat/aset/logo.png', urlVerifikasi: kjAlamat() + '/surat/verifikasi.html?k=' + d.kode}));
+        return KwitansiJasa.gambar(Object.assign({}, d, {logo: (k.images || {}).logo || '/icon-512.png', urlVerifikasi: kjAlamat() + '/surat/verifikasi.html?k=' + d.kode}));
       });
     }
     // PNG final disimpan di Drive (dipakai kirim WA); dibuat sekali di perangkat ini

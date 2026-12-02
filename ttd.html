@@ -83,7 +83,7 @@ label.setuju input{width:22px;height:22px;flex:none;margin-top:2px}
   }
   function tampil(id){ ['vMuat','vTtd','vSelesai','vGagal'].forEach(function(v){ $('#'+v).hidden = v !== id; }); }
   function gagal(pesan){ $('#tGagal').textContent = pesan; tampil('vGagal'); }
-  function dataGambar(d){ return Object.assign({}, d, {logo:'/surat/aset/logo.png', urlVerifikasi: location.origin + '/surat/verifikasi.html?k=' + d.kode}); }
+  function dataGambar(d){ return Object.assign({}, d, {logo:'/icon-512.png', urlVerifikasi: location.origin + '/surat/verifikasi.html?k=' + d.kode}); }
   function selesai(d){
     D = d;
     $('#tSelesai').innerHTML = '&#9989; Kwitansi No. ' + d.nomor.replace(/[<>&]/g,'') + ' sudah ditandatangani' + (d.ditandatanganiPada ? ' pada ' + KwitansiJasa.waktuPanjang(d.ditandatanganiPada) : '') + '. Jazakumullahu khairan.';
