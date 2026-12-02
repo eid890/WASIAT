@@ -119,6 +119,15 @@
           "value": "no-cache, must-revalidate"
         }
       ]
+    },
+    {
+      "source": "/ttd.html",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache, must-revalidate"
+        }
+      ]
     }
   ],
   "rewrites": [
@@ -157,6 +166,10 @@
     {
       "source": "/ujian",
       "destination": "/cbt.html"
+    },
+    {
+      "source": "/ttd",
+      "destination": "/ttd.html"
     }
   ]
 }

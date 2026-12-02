@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Tanda Tangan Kwitansi</title>
+<meta name="theme-color" content="#0b3a66">
+<meta name="robots" content="noindex">
+<link rel="icon" href="/favicon-32.png">
+<style>
+:root{--g:#0b3a66;--g2:#1462a8;--bg:#eef4fa;--ink:#10304f;--mute:#5d7389;--line:#d9e4ef;--ok:#0f7a52;--red:#b42318}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+button{font:inherit;cursor:pointer;border:0;border-radius:12px}
+.wrap{max-width:720px;margin:0 auto;padding:0 16px}
+.top{background:var(--g);color:#fff;padding:18px 16px 56px}
+.top .wrap{display:flex;gap:12px;align-items:center}
+.top img{width:48px;height:48px;border-radius:12px;background:#fff;padding:3px;flex:none}
+.top small{display:block;color:#9fdcfb;font-weight:700;font-size:12px;letter-spacing:.5px}
+.top h1{margin:2px 0 0;font-size:20px;line-height:1.2}
+.card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px;box-shadow:0 2px 10px rgba(11,58,102,.06);margin-bottom:14px}
+.angkat{margin-top:-38px}
+.ring{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;font-size:15px}
+.ring dt{color:var(--mute)}.ring dd{margin:0;font-weight:700}
+.nominal{font-size:30px;font-weight:900;color:var(--g);margin:10px 0 2px}
+.pratinjau{width:100%;border:1px solid var(--line);border-radius:10px;display:block;background:#fff}
+.pad{width:100%;height:220px;border:2px dashed #94a3b8;border-radius:14px;background:#fff;display:block}
+.btn{display:block;width:100%;padding:14px 16px;background:var(--g);color:#fff;font-weight:800;font-size:17px;margin-top:12px}
+.btn:disabled{opacity:.55}
+.btn.sek{background:#fff;color:var(--g);border:1.5px solid var(--g)}
+.kecil{background:#fff;border:1.5px solid var(--line);color:var(--ink);padding:7px 12px;font-weight:700;font-size:14px}
+.err{background:#fdecea;color:var(--red);border:1px solid #f5c2bd;border-radius:12px;padding:10px 12px;margin-top:12px;font-size:14.5px}
+.ok{background:#ecfdf3;color:#065f46;border:1px solid #a7f3d0;border-radius:12px;padding:12px;font-size:15px}
+.mute{color:var(--mute);font-size:13.5px}
+label.setuju{display:flex;gap:10px;align-items:flex-start;font-size:15px;margin-top:12px;cursor:pointer}
+label.setuju input{width:22px;height:22px;flex:none;margin-top:2px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<script src="/config.js"></script>
+<script src="/kwitansi-jasa.js"></script>
+<header class="top"><div class="wrap"><img src="/icon-192.png" alt=""><div><small>KWITANSI ELEKTRONIK</small><h1>Pondok Pesantren Wihdatul Ummah Poso</h1></div></div></header>
+<main class="wrap">
+  <div class="card angkat" id="vMuat"><p class="mute" style="margin:0">Memuat kwitansi...</p></div>
+
+  <div id="vTtd" hidden>
+    <div class="card angkat">
+      <div style="font-size:15px">Assalamu'alaikum, <b id="tNama"></b></div>
+      <div class="nominal" id="tNominal"></div>
+      <div class="mute" id="tTerbilang" style="font-style:italic"></div>
+      <dl class="ring" style="margin-top:12px"><dt>Untuk</dt><dd id="tUntuk"></dd><dt>No. kwitansi</dt><dd id="tNomor"></dd><dt>Tanggal</dt><dd id="tTgl"></dd><dt>Dibayar oleh</dt><dd id="tBend"></dd></dl>
+    </div>
+    <div class="card">
+      <b>Tanda tangan Anda</b>
+      <p class="mute" style="margin:4px 0 10px">Tanda tangani di kotak di bawah ini dengan jari atau pena.</p>
+      <canvas class="pad" id="pad"></canvas>
+      <div style="display:flex;justify-content:flex-end;margin-top:6px"><button class="kecil" id="bHapus" type="button">Hapus &amp; ulangi</button></div>
+      <label class="setuju"><input type="checkbox" id="cSetuju"><span id="tPernyataan"></span></label>
+      <div id="eTtd" class="err" hidden></div>
+      <button class="btn" id="bKirim" type="button" disabled>Tanda tangani kwitansi</button>
+    </div>
+    <div class="card"><b>Pratinjau kwitansi</b><p class="mute" style="margin:4px 0 8px">Tanda tangan bendahara sudah terpasang.</p><img class="pratinjau" id="iPratinjau" alt="Pratinjau kwitansi"></div>
+  </div>
+
+  <div id="vSelesai" hidden>
+    <div class="card angkat"><div class="ok" id="tSelesai">&#9989; Kwitansi sudah ditandatangani. Jazakumullahu khairan.</div>
+      <img class="pratinjau" id="iAkhir" alt="Kwitansi" style="margin-top:12px">
+      <a id="aUnduh" download="kwitansi.png"><button class="btn" type="button">Unduh kwitansi (PNG)</button></a>
+    </div>
+  </div>
+
+  <div id="vGagal" class="card angkat" hidden><div class="err" id="tGagal" style="margin:0"></div></div>
+</main>
+<script>
+(function(){
+  var URL_GAS = (window.WASIAT_CONFIG && window.WASIAT_CONFIG.webAppUrl) || '';
+  var $ = function(s){ return document.querySelector(s); };
+  var t = (new URLSearchParams(location.search).get('t') || '').replace(/[^a-fA-F0-9]/g, '');
+  var D = null, pad = null;
+  function panggil(action, payload){
+    return fetch(URL_GAS, {method:'POST', body: JSON.stringify({modul:'keuangan', action:action, payload:payload})}).then(function(r){ return r.json(); });
+  }
+  function tampil(id){ ['vMuat','vTtd','vSelesai','vGagal'].forEach(function(v){ $('#'+v).hidden = v !== id; }); }
+  function gagal(pesan){ $('#tGagal').textContent = pesan; tampil('vGagal'); }
+  function dataGambar(d){ return Object.assign({}, d, {logo:'/surat/aset/logo.png', urlVerifikasi: location.origin + '/surat/verifikasi.html?k=' + d.kode}); }
+  function selesai(d){
+    D = d;
+    $('#tSelesai').innerHTML = '&#9989; Kwitansi No. ' + d.nomor.replace(/[<>&]/g,'') + ' sudah ditandatangani' + (d.ditandatanganiPada ? ' pada ' + KwitansiJasa.waktuPanjang(d.ditandatanganiPada) : '') + '. Jazakumullahu khairan.';
+    tampil('vSelesai');
+    KwitansiJasa.gambar(dataGambar(d)).then(function(png){ $('#iAkhir').src = png; var a = $('#aUnduh'); a.href = png; a.download = 'Kwitansi ' + d.nomor.replace(/\//g, '-') + ' - ' + d.penerima + '.png'; });
+  }
+  if (!t || !URL_GAS) { gagal('Tautan tanda tangan tidak lengkap. Mohon buka tautan dari pesan WhatsApp bendahara secara utuh.'); return; }
+  panggil('kjInfo', {t: t}).then(function(r){
+    if (!r.ok) return gagal(r.error || 'Gagal memuat kwitansi.');
+    var d = r.data;
+    if (!d.ditemukan) return gagal('Kwitansi tidak ditemukan. Tautan mungkin salah atau sudah tidak berlaku.');
+    if (d.status === 'Dibatalkan') return gagal('Kwitansi No. ' + d.nomor + ' sudah dibatalkan oleh bendahara, sehingga tidak perlu ditandatangani.');
+    if (d.status === 'Sah') return selesai(d);
+    D = d;
+    $('#tNama').textContent = d.penerima; $('#tNominal').textContent = KwitansiJasa.rupiah(d.nominal); $('#tTerbilang').textContent = d.terbilang;
+    $('#tUntuk').textContent = d.untuk; $('#tNomor').textContent = d.nomor; $('#tTgl').textContent = KwitansiJasa.tglPanjang(d.tanggal); $('#tBend').textContent = 'Bendahara, ' + d.bendahara;
+    $('#tPernyataan').textContent = 'Saya, ' + d.penerima + ', menyatakan telah menerima uang sebesar ' + KwitansiJasa.rupiah(d.nominal) + ' dari Bendahara untuk ' + d.untuk + '.';
+    tampil('vTtd');
+    pad = KwitansiJasa.bantalan($('#pad'), {berubah: cekTombol});
+    KwitansiJasa.gambar(dataGambar(d)).then(function(png){ $('#iPratinjau').src = png; });
+  }).catch(function(){ gagal('Tidak dapat terhubung ke server. Periksa internet lalu muat ulang halaman ini.'); });
+  function cekTombol(){ $('#bKirim').disabled = !pad || pad.kosong() || !$('#cSetuju').checked; }
+  $('#cSetuju').onchange = cekTombol;
+  $('#bHapus').onclick = function(){ if (pad) pad.hapus(); };
+  $('#bKirim').onclick = function(){
+    var b = this, er = $('#eTtd'); er.hidden = true;
+    if (pad.kosong()) { er.hidden = false; er.textContent = 'Tanda tangan masih kosong.'; return; }
+    b.disabled = true; b.textContent = 'Mengirim...';
+    panggil('kjTandatangani', {t: t, ttd: pad.png(), setuju: $('#cSetuju').checked, perangkat: navigator.userAgent}).then(function(r){
+      b.textContent = 'Tanda tangani kwitansi';
+      if (!r.ok) { b.disabled = false; er.hidden = false; er.textContent = r.error || 'Gagal menyimpan tanda tangan.'; return; }
+      selesai(r.data);
+    }).catch(function(){ b.disabled = false; b.textContent = 'Coba kirim lagi'; er.hidden = false; er.textContent = 'Tidak dapat terhubung. Periksa internet lalu tekan tombol lagi.'; });
+  };
+})();
+</script>
+</body>
+</html>

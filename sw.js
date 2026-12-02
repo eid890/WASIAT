@@ -10,7 +10,7 @@
 //
 // CACHE_VERSION diisi otomatis saat build — ubah ini kalau mau paksa re-cache semua.
 
-const CACHE_VERSION = 'wasiat-offline-v82'; // diupdate otomatis tiap build
+const CACHE_VERSION = 'wasiat-offline-v83'; // diupdate otomatis tiap build
 const CACHE_NAME = CACHE_VERSION;
 // Cache foto (produk kantin, galeri, logo) SENGAJA tidak diberi nomor versi aplikasi.
 // Kalau ikut versi, setiap kali aplikasi diperbarui semua foto akan terhapus dan
@@ -131,6 +131,8 @@ self.addEventListener('fetch', function(e) {
     url.pathname.indexOf('/unduh') === 0 ||
     // Ujian online santri (CBT) selalu langsung dari jaringan
     url.pathname.indexOf('/cbt') === 0 ||
+    // Halaman tanda tangan kwitansi (penerima jasa) selalu dari jaringan
+    url.pathname.indexOf('/ttd') === 0 ||
     req.method !== 'GET'
   ) return;
 

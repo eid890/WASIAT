@@ -328,7 +328,7 @@
   // MEMASTIKAN versi mana yang sedang berjalan di HP -- bukan menebak. Kalau angka
   // ini tidak berubah setelah upload, berarti berkasnya belum sampai atau browser
   // masih memakai salinan lama.
-  var VERSI_APP = '2026.12.01-c';
+  var VERSI_APP = '2026.12.02-a';
   var root = document.getElementById('absensi-app');
   var STATE = { user: null, pengaturan: {NamaPesantren:'Pondok Pesantren', LogoURL:'', WarnaTema:'#0d9488'} };
 
@@ -3202,6 +3202,7 @@
       {key:'kartusantri',     label:'Kartu Santri QR',      icon:'&#129706;'},
       {key:'transaksi',       label:'Catat Transaksi',      icon:'&#128221;'},
       {key:'kwitansi',        label:'Arsip Kwitansi',       icon:'&#128451;'},
+      {key:'kwitansijasa',    label:'Kwitansi Pembayaran Jasa', icon:'&#9997;&#65039;'},
       {key:'tambahsaldo',     label:'Tambah Saldo Santri',  icon:'&#128176;'},
       {key:'tarikkasir',      label:'Tarik Saldo Santri',   icon:'&#128717;'},
       {key:'tarikpemilik',    label:'Tarik Saldo Pemilik',  icon:'&#127974;'},
@@ -3320,7 +3321,7 @@
       riwayatmutasi:bendRiwayatMutasiSaldo,
       bku:bendBKU, laporan:bendLaporan, pendapatan:bendPendapatanPondok,
       anggaran:bendAnggaran,
-      terimabayar:bendTerimaPembayaran, konfirmasitf:bendKonfirmasiTransfer, kwitansi:bendArsipKwitansi, laporanresmi:bendLaporanResmi,
+      terimabayar:bendTerimaPembayaran, konfirmasitf:bendKonfirmasiTransfer, kwitansi:bendArsipKwitansi, kwitansijasa:bendKwitansiJasa, laporanresmi:bendLaporanResmi,
       pengajuandana:halPengajuanDana, persetujuankeu:halPersetujuanKeuangan,
       spp:function(){ renderSppSantri(STATE._contentId||'db-content'); },
       persetujuan:function(){ renderPersetujuanSaldo(STATE._contentId||'db-content'); },
@@ -3490,6 +3491,241 @@
       var qr = h[1] ? qrKeu(kode) : '';
       return {kode:kode, html: htmlKwitansiKeu(Object.assign({}, d, {nomor:'{{NOMOR}}'}), h[0], qr, '{{KODE}}')};
     });
+  }
+
+  // =====================================================================
+  // KWITANSI PEMBAYARAN JASA (Bendahara) -- penerima menandatangani secara elektronik
+  // lewat tautan /ttd?t=...; tanda tangan bendahara terpasang otomatis. Gambar PNG
+  // dibuat di perangkat ini dan disimpan di Drive, siap diunduh / dikirim ke WA.
+  // =====================================================================
+  var _kjJanji = null;
+  function muatKJ(){
+    if (window.KwitansiJasa) return Promise.resolve(true);
+    if (_kjJanji) return _kjJanji;
+    _kjJanji = new Promise(function(res){ var s = document.createElement('script'); s.src = '/kwitansi-jasa.js?v=' + VERSI_APP; s.onload = function(){ res(!!window.KwitansiJasa); }; s.onerror = function(){ _kjJanji = null; res(false); }; document.head.appendChild(s); });
+    return _kjJanji;
+  }
+  function kjAlamat(){ return /wasiat\.vercel\.app$/.test(location.host) ? 'https://www.wihdatulummah.online' : location.origin; }
+  function kjNomorWa(n){ var d = String(n || '').replace(/\D/g, ''); if (d.indexOf('0') === 0) d = '62' + d.slice(1); else if (d.indexOf('8') === 0) d = '62' + d; return d; }
+  function kjLencana(st){
+    var w = {'Menunggu Tanda Tangan': ['#fef3c7', '#92400e', 'Menunggu tanda tangan'], 'Sah': ['#dcfce7', '#166534', 'Sudah ditandatangani'], 'Dibatalkan': ['#fee2e2', '#991b1b', 'Dibatalkan']}[st] || ['#f1f5f9', '#475569', st];
+    return '<span style="background:'+w[0]+';color:'+w[1]+';border-radius:999px;padding:2px 10px;font-size:12px;font-weight:700;white-space:nowrap">'+esc(w[2])+'</span>';
+  }
+  function kjNamaFile(o){ return ('Kwitansi ' + o.nomor + ' - ' + o.penerima).replace(/[\/\\:*?"<>|]+/g, '-') + '.png'; }
+  function unduhDataUrl(url, nama){ var a = document.createElement('a'); a.href = url; a.download = nama; document.body.appendChild(a); a.click(); setTimeout(function(){ a.remove(); }, 500); }
+
+  function bendKwitansiJasa(){
+    var c = getContentEl(), semua = [], bend = {}, cari = '', filter = '', pngCache = {};
+    c.innerHTML = '<div class="card"><h3 style="margin-top:0">&#9997;&#65039; Kwitansi Pembayaran Jasa</h3><p class="muted">Memuat...</p></div>';
+    muatKJ();
+    function muat(){
+      return apiKeu('kjList', {}).then(function(r){
+        if (!r.ok) { c.innerHTML = '<div class="card"><h3 style="margin-top:0">&#9997;&#65039; Kwitansi Pembayaran Jasa</h3>'+errBox(/tidak dikenal/i.test(r.error||'') ? 'Fitur ini belum aktif di server. Admin perlu memperbarui Code.gs ke versi 2026.12.02-a.' : r.error)+'</div>'; return; }
+        semua = r.data.data; bend = r.data.bendahara; gambar(); siapkanPngLatar();
+      });
+    }
+    muat();
+    function gambar(){
+      var q = cari.toLowerCase();
+      var l = semua.filter(function(o){ return (!filter || o.status === filter) && (!q || [o.nomor, o.penerima, o.untuk, o.keterangan, o.kategori].join(' ').toLowerCase().indexOf(q) >= 0); });
+      var hit = function(st){ return semua.filter(function(o){ return o.status === st; }).length; };
+      var total = l.filter(function(o){ return o.status !== 'Dibatalkan'; }).reduce(function(a, o){ return a + o.nominal; }, 0);
+      c.innerHTML = '<div class="card"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center"><h3 style="margin:0">&#9997;&#65039; Kwitansi Pembayaran Jasa</h3>' +
+          '<div style="display:flex;gap:6px;flex-wrap:wrap"><button class="small" id="kjBaru">&#10133; Buat kwitansi</button><button class="small secondary" id="kjAturTtd">&#10002;&#65039; Tanda tangan bendahara</button><button class="small secondary" id="kjXls">&#11015;&#65039; Excel</button></div></div>' +
+        '<p class="muted" style="font-size:12.5px;margin:6px 0 0">Untuk uang yang dibayarkan kepada seseorang atas jasanya. Penerima menandatangani kwitansi lewat tautan di HP-nya; tanda tangan bendahara terpasang otomatis. Kwitansi yang sudah ditandatangani bisa diunduh sebagai gambar PNG dan dikirim ke WhatsApp kapan saja.</p>' +
+        (!bend.adaTtd ? '<div style="margin-top:8px">'+warnBox('Tanda tangan bendahara belum diatur. Tekan "Tanda tangan bendahara" lalu tanda tangani sekali; setelah itu terpasang otomatis di setiap kwitansi.')+'</div>' : '') +
+        '<input id="kjCari" placeholder="Cari nama penerima, nomor, atau keperluan..." value="'+esc(cari)+'" style="margin:10px 0 6px">' +
+        '<div style="display:flex;gap:6px;flex-wrap:wrap">' + [['', 'Semua (' + semua.length + ')'], ['Menunggu Tanda Tangan', 'Menunggu (' + hit('Menunggu Tanda Tangan') + ')'], ['Sah', 'Sudah ditandatangani (' + hit('Sah') + ')'], ['Dibatalkan', 'Dibatalkan (' + hit('Dibatalkan') + ')']].map(function(x){
+          return '<button class="small'+(filter === x[0] ? '' : ' secondary')+' kjF" data-f="'+esc(x[0])+'">'+x[1]+'</button>'; }).join('') + '</div>' +
+        '<div class="muted" style="font-size:12.5px;margin-top:6px">'+l.length+' kwitansi &middot; total '+rupiah(total)+' (tanpa yang dibatalkan)</div></div>' +
+        '<div id="kjList">' + (l.length ? l.map(kartu).join('') : '<div class="card"><p class="muted" style="margin:0">Belum ada kwitansi.</p></div>') + '</div>';
+      document.getElementById('kjBaru').onclick = formBaru;
+      document.getElementById('kjAturTtd').onclick = function(){ aturTtd(); };
+      document.getElementById('kjXls').onclick = function(){ excel(l); };
+      var ic = document.getElementById('kjCari'); ic.oninput = function(){ cari = ic.value; var pos = ic.selectionStart; gambar(); var x = document.getElementById('kjCari'); x.focus(); try { x.setSelectionRange(pos, pos); } catch(e){} };
+      c.querySelectorAll('.kjF').forEach(function(b){ b.onclick = function(){ filter = b.dataset.f; gambar(); }; });
+      c.querySelectorAll('[data-kj]').forEach(function(b){ b.onclick = function(){ var o = semua.find(function(x){ return x.id === b.dataset.id; }); if (o) aksi[b.dataset.kj](o, b); }; });
+    }
+    function kartu(o){
+      var tombol = '';
+      if (o.status === 'Menunggu Tanda Tangan') tombol = '<button class="small" data-kj="link" data-id="'+esc(o.id)+'">&#128279; Kirim tautan tanda tangan</button><button class="small secondary" data-kj="lihat" data-id="'+esc(o.id)+'">&#128065;&#65039; Pratinjau</button><button class="small secondary" data-kj="batal" data-id="'+esc(o.id)+'" style="color:#b91c1c">Batalkan</button>';
+      else if (o.status === 'Sah') tombol = '<button class="small" data-kj="unduh" data-id="'+esc(o.id)+'">&#11015;&#65039; Unduh PNG</button><button class="small secondary" data-kj="wa" data-id="'+esc(o.id)+'">&#128241; Kirim ke WA</button><button class="small secondary" data-kj="lihat" data-id="'+esc(o.id)+'">&#128065;&#65039; Lihat</button><button class="small secondary" data-kj="batal" data-id="'+esc(o.id)+'" style="color:#b91c1c">Batalkan</button>';
+      return '<div class="card" style="margin:8px 0;padding:12px 14px"><div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><div style="min-width:0">' +
+        '<b>'+esc(o.penerima)+'</b>'+(o.keterangan ? ' <span class="muted" style="font-size:12.5px">&middot; '+esc(o.keterangan)+'</span>' : '') +
+        '<div style="font-size:13.5px">'+esc(o.untuk)+'</div>' +
+        '<div class="muted" style="font-size:12px">No. '+esc(o.nomor)+' &middot; '+esc(tglPanjangKeu(o.tanggal))+(o.kategori ? ' &middot; '+esc(o.kategori) : '')+(o.noRef ? ' &middot; BKU '+esc(o.noRef) : '')+'</div>' +
+        (o.status === 'Sah' && o.ditandatanganiPada ? '<div class="muted" style="font-size:12px">Ditandatangani '+esc(String(o.ditandatanganiPada).slice(0, 16))+'</div>' : '') +
+        (o.status === 'Dibatalkan' ? '<div style="font-size:12px;color:#991b1b">'+esc(o.alasanBatal)+'</div>' : '') +
+        (o.riwayatWa ? '<details style="font-size:12px;margin-top:2px"><summary class="muted">Riwayat kirim WA</summary><div style="white-space:pre-line" class="muted">'+esc(o.riwayatWa)+'</div></details>' : '') +
+        '</div><div style="text-align:right"><div style="font-weight:800;font-size:16px;white-space:nowrap">'+rupiah(o.nominal)+'</div><div style="margin-top:4px">'+kjLencana(o.status)+'</div></div></div>' +
+        (tombol ? '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">'+tombol+'</div>' : '') + '</div>';
+    }
+
+    // ---------- gambar PNG ----------
+    function render(o){
+      return Promise.all([muatKJ(), apiKeu('kjData', {id: o.id}), muatKopKeu()]).then(function(h){
+        if (!h[0]) throw new Error('Penggambar kwitansi gagal dimuat. Periksa koneksi internet.');
+        if (!h[1].ok) throw new Error(h[1].error);
+        var d = h[1].data, k = h[2] || {};
+        return KwitansiJasa.gambar(Object.assign({}, d, {logo: (k.images || {}).logo || '/surat/aset/logo.png', urlVerifikasi: kjAlamat() + '/surat/verifikasi.html?k=' + d.kode}));
+      });
+    }
+    // PNG final disimpan di Drive (dipakai kirim WA); dibuat sekali di perangkat ini
+    function pastikanPng(o){
+      if (pngCache[o.id]) return Promise.resolve(pngCache[o.id]);
+      if (o.adaPng) return apiKeu('kjFile', {id: o.id}).then(function(r){ if (!r.ok) throw new Error(r.error); return (pngCache[o.id] = 'data:' + r.data.mime + ';base64,' + r.data.base64); });
+      return render(o).then(function(png){
+        return apiKeu('kjSimpanPng', {id: o.id, png: png}).then(function(r){ if (!r.ok) throw new Error(r.error); o.adaPng = true; return (pngCache[o.id] = png); });
+      });
+    }
+    function siapkanPngLatar(){
+      var antre = semua.filter(function(o){ return o.status === 'Sah' && !o.adaPng; }).slice(0, 5);
+      (function lanjut(){ var o = antre.shift(); if (!o) return; pastikanPng(o).catch(function(){}).then(lanjut); })();
+    }
+
+    var aksi = {
+      lihat: function(o){
+        var m = keuModal('<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>'+esc(o.nomor)+'</b><button class="small secondary" data-tutup>Tutup</button></div><div id="kjLihat" style="margin-top:10px"><p class="muted">Menyiapkan gambar...</p></div>', 760);
+        (o.status === 'Sah' ? pastikanPng(o) : render(o)).then(function(png){ var el = m.el.querySelector('#kjLihat'); if (el) el.innerHTML = '<img src="'+png+'" style="width:100%;border:1px solid #e2e8f0;border-radius:8px">'; })
+          .catch(function(e){ var el = m.el.querySelector('#kjLihat'); if (el) el.innerHTML = errBox(e.message); });
+      },
+      unduh: function(o, b){
+        var t = b.innerHTML; b.disabled = true; b.innerText = 'Menyiapkan...';
+        pastikanPng(o).then(function(png){ b.disabled = false; b.innerHTML = t; unduhDataUrl(png, kjNamaFile(o)); gambar(); })
+          .catch(function(e){ b.disabled = false; b.innerHTML = t; alert(e.message); });
+      },
+      wa: function(o){
+        var m = keuModal('<div style="display:flex;justify-content:space-between;align-items:center"><b>&#128241; Kirim kwitansi ke WhatsApp</b><button class="small secondary" data-tutup>Tutup</button></div>' +
+          '<p class="muted" style="font-size:12.5px">Gambar kwitansi No. '+esc(o.nomor)+' dikirim lewat WhatsApp pondok.</p>' +
+          '<label>Nomor WhatsApp tujuan</label><input id="kwNo" inputmode="tel" value="'+esc(o.noWa)+'" placeholder="08...">' +
+          '<label>Keterangan (opsional)</label><textarea id="kwKet" rows="3" placeholder="Kosongkan untuk keterangan otomatis"></textarea><div id="kwPesan"></div>' +
+          '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px"><button id="kwKirim">Kirim gambar</button><button class="secondary" id="kwUnduh">Unduh untuk dikirim manual</button></div>', 480);
+        m.el.querySelector('#kwUnduh').onclick = function(){ aksi.unduh(o, this); };
+        m.el.querySelector('#kwKirim').onclick = function(){
+          var b = this, no = m.el.querySelector('#kwNo').value.trim(), ps = m.el.querySelector('#kwPesan');
+          if (kjNomorWa(no).length < 10) { ps.innerHTML = errBox('Tulis nomor WhatsApp yang benar.'); return; }
+          loadingBtn(b, 'Mengirim...');
+          pastikanPng(o).then(function(){ return apiKeu('kjKirimWa', {id: o.id, noWa: no, keterangan: m.el.querySelector('#kwKet').value.trim()}); }).then(function(r){
+            resetBtn(b, 'Kirim gambar');
+            if (!r.ok) { ps.innerHTML = errBox(r.error); return; }
+            if (!r.data.ok) { ps.innerHTML = errBox('Gagal mengirim: ' + (r.data.error || 'WhatsApp pondok belum diatur') + '. Gunakan tombol unduh lalu kirim manual.'); return; }
+            ps.innerHTML = '<div style="color:#166534;font-size:13px;margin-top:6px">&#10003; '+(r.data.gambar ? 'Gambar kwitansi terkirim ke ' : 'Terkirim sebagai teks (penyedia WA menolak gambar) ke ')+esc(no)+'.</div>';
+            muat();
+          }).catch(function(e){ resetBtn(b, 'Kirim gambar'); ps.innerHTML = errBox(e.message); });
+        };
+      },
+      link: function(o){
+        apiKeu('kjLink', {id: o.id, alamat: kjAlamat()}).then(function(r){ if (!r.ok) { alert(r.error); return; } bagikanLink(o, r.data); });
+      },
+      batal: function(o){
+        var m = keuModal('<div style="display:flex;justify-content:space-between;align-items:center"><b>Batalkan kwitansi '+esc(o.nomor)+'</b><button class="small secondary" data-tutup>Tutup</button></div>' +
+          '<label>Alasan pembatalan</label><input id="kbAlasan" placeholder="mis. salah nominal, jasa tidak jadi">' +
+          (o.noRef ? '<label style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="kbKas" style="width:auto" checked> Hapus juga pengeluaran '+esc(o.noRef)+' dari Buku Kas Umum (uang tidak jadi dibayarkan)</label>' : '') +
+          '<div id="kbPesan"></div><button id="kbYa" style="margin-top:10px;background:#b91c1c">Batalkan kwitansi</button>', 460);
+        m.el.querySelector('#kbYa').onclick = function(){
+          var b = this, al = m.el.querySelector('#kbAlasan').value.trim(), kas = m.el.querySelector('#kbKas');
+          if (!al) { m.el.querySelector('#kbPesan').innerHTML = errBox('Tulis alasan pembatalan.'); return; }
+          loadingBtn(b, 'Membatalkan...');
+          apiKeu('kjBatal', {id: o.id, alasan: al, hapusKas: !!(kas && kas.checked)}).then(function(r){ resetBtn(b, 'Batalkan kwitansi'); if (!r.ok) { m.el.querySelector('#kbPesan').innerHTML = errBox(r.error); return; } m.tutup(); muat(); });
+        };
+      }
+    };
+
+    function bagikanLink(o, d, catatan){
+      var noWa = kjNomorWa(o.noWa);
+      var m = keuModal('<div style="display:flex;justify-content:space-between;align-items:center"><b>&#128279; Tautan tanda tangan</b><button class="small secondary" data-tutup>Tutup</button></div>' +
+        (catatan || '') +
+        '<p class="muted" style="font-size:12.5px;margin:6px 0">Kirim tautan ini ke <b>'+esc(o.penerima)+'</b>. Penerima membuka tautan, menandatangani dengan jari, lalu kwitansi otomatis sah.</p>' +
+        '<input id="blLink" readonly value="'+esc(d.link)+'" style="font-size:12.5px">' +
+        '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><button id="blSalin">&#128203; Salin tautan</button>' +
+          '<a id="blWa" target="_blank" rel="noopener" href="https://wa.me/'+(noWa || '')+'?text='+encodeURIComponent(d.pesan)+'"><button class="secondary" type="button">&#128172; Buka WhatsApp</button></a>' +
+          '<button class="secondary" id="blServer">&#128228; Kirim lewat WA pondok</button></div>' +
+        '<div id="blPesan"></div>', 520);
+      m.el.querySelector('#blSalin').onclick = function(){ var i = m.el.querySelector('#blLink'); i.select(); try { navigator.clipboard.writeText(d.pesan); } catch(e){ document.execCommand('copy'); } this.innerText = '✓ Tersalin (beserta pesan)'; };
+      m.el.querySelector('#blServer').onclick = function(){
+        var b = this, no = o.noWa || prompt('Nomor WhatsApp ' + o.penerima + ':', '');
+        if (!no) return;
+        loadingBtn(b, 'Mengirim...');
+        apiKeu('kjLink', {id: o.id, alamat: kjAlamat(), kirimWa: true, noWa: no}).then(function(r){
+          resetBtn(b, '&#128228; Kirim lewat WA pondok');
+          m.el.querySelector('#blPesan').innerHTML = !r.ok ? errBox(r.error) : (r.data.wa === 'terkirim' ? '<div style="color:#166534;font-size:13px;margin-top:6px">&#10003; Tautan terkirim ke '+esc(no)+'.</div>' : errBox('Belum terkirim: ' + r.data.wa + '. Gunakan tombol Buka WhatsApp.'));
+          if (r.ok) muat();
+        });
+      };
+    }
+
+    function formBaru(){
+      if (!bend.adaTtd) { aturTtd(formBaru); return; }
+      var m = keuModal('<div style="display:flex;justify-content:space-between;align-items:center"><b>&#10133; Kwitansi pembayaran jasa</b><button class="small secondary" data-tutup>Tutup</button></div>' +
+        '<div class="grid2"><div><label>Nama penerima uang</label><input id="fbNama" placeholder="mis. Pak Rahmat"></div><div><label>Keterangan penerima (opsional)</label><input id="fbKet" placeholder="mis. Tukang listrik"></div></div>' +
+        '<label>Untuk pembayaran</label><input id="fbUntuk" placeholder="mis. Jasa perbaikan instalasi listrik asrama putra">' +
+        '<div class="grid2"><div><label>Nominal (Rp)</label><input id="fbNominal" inputmode="numeric" placeholder="350000"><div class="muted" id="fbTerbilang" style="font-size:12px;font-style:italic"></div></div>' +
+          '<div><label>Tanggal</label><input id="fbTgl" type="date" value="'+todayStr()+'"></div></div>' +
+        '<div class="grid2"><div><label>Cara bayar</label><select id="fbMetode"><option>Tunai</option><option>Transfer</option></select></div><div><label>No. WhatsApp penerima</label><input id="fbWa" inputmode="tel" placeholder="08..."></div></div>' +
+        '<label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="fbKas" style="width:auto" checked> Catat sebagai pengeluaran di Buku Kas Umum</label>' +
+        '<div id="fbKatWrap"><label>Kategori pengeluaran</label><select id="fbKat"><option value="">Memuat...</option></select></div>' +
+        '<label style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="fbKirim" style="width:auto" checked> Kirim tautan tanda tangan ke WA penerima sekarang</label>' +
+        '<div id="fbPesan"></div><button id="fbSimpan" style="margin-top:10px">Buat kwitansi</button>', 560);
+      var el = function(s){ return m.el.querySelector(s); };
+      api('getKategoriKasList', {}).then(function(r){ var kat = (r.ok ? r.data : []).filter(function(k){ return k.jenis === 'Pengeluaran'; }); el('#fbKat').innerHTML = kat.length ? kat.map(function(k){ return '<option'+(/jasa|honor|upah|tenaga/i.test(k.nama) ? ' selected' : '')+'>'+esc(k.nama)+'</option>'; }).join('') : '<option value="">Belum ada kategori pengeluaran</option>'; });
+      el('#fbNominal').oninput = function(){ var n = Number(this.value.replace(/\D/g, '')) || 0; el('#fbTerbilang').textContent = n ? rupiah(n) + ' · ' + terbilangKeu(n) : ''; };
+      el('#fbKas').onchange = function(){ el('#fbKatWrap').style.display = this.checked ? '' : 'none'; };
+      el('#fbSimpan').onclick = function(){
+        var b = this, ps = el('#fbPesan');
+        var data = {penerima: el('#fbNama').value.trim(), keterangan: el('#fbKet').value.trim(), untuk: el('#fbUntuk').value.trim(), nominal: el('#fbNominal').value, tanggal: el('#fbTgl').value,
+          metode: el('#fbMetode').value, noWa: el('#fbWa').value.trim(), catatKas: el('#fbKas').checked, kategori: el('#fbKat').value, kirimWa: el('#fbKirim').checked && !!el('#fbWa').value.trim(), alamat: kjAlamat()};
+        if (!data.penerima || !data.untuk || !(Number(String(data.nominal).replace(/\D/g, '')) > 0)) { ps.innerHTML = errBox('Isi nama penerima, keperluan, dan nominal.'); return; }
+        if (data.catatKas && !data.kategori) { ps.innerHTML = errBox('Pilih kategori pengeluaran, atau hilangkan centang catat di Buku Kas Umum.'); return; }
+        loadingBtn(b, 'Membuat...');
+        apiKeu('kjBuat', data).then(function(r){
+          resetBtn(b, 'Buat kwitansi');
+          if (!r.ok) { ps.innerHTML = errBox(r.error); return; }
+          m.tutup(); muat();
+          var o = r.data, info = o.wa === 'terkirim' ? '<div style="color:#166534;font-size:13px;margin-top:6px">&#10003; Kwitansi '+esc(o.nomor)+' dibuat dan tautan sudah dikirim ke WA '+esc(o.noWa)+'.</div>'
+            : '<div style="font-size:13px;margin-top:6px">&#10003; Kwitansi <b>'+esc(o.nomor)+'</b> dibuat.'+(o.wa ? ' <span style="color:#b91c1c">WA otomatis gagal: '+esc(o.wa)+'.</span>' : '')+'</div>';
+          bagikanLink(o, {link: o.link, pesan: o.pesan}, info);
+        }).catch(function(){ resetBtn(b, 'Buat kwitansi'); ps.innerHTML = errBox('Gagal terhubung ke server.'); });
+      };
+      setTimeout(function(){ el('#fbNama').focus(); }, 50);
+    }
+
+    function aturTtd(lanjut){
+      var m = keuModal('<div style="display:flex;justify-content:space-between;align-items:center"><b>&#10002;&#65039; Tanda tangan bendahara</b><button class="small secondary" data-tutup>Tutup</button></div><div id="atIsi"><p class="muted">Memuat...</p></div>', 520);
+      Promise.all([apiKeu('kjAtur', {}), muatKJ()]).then(function(h){
+        var box = m.el.querySelector('#atIsi'); if (!box) return;
+        if (!h[0].ok) { box.innerHTML = errBox(h[0].error); return; }
+        var d = h[0].data, baru = '';
+        box.innerHTML = '<p class="muted" style="font-size:12.5px">Cukup diatur sekali. Tanda tangan ini otomatis terpasang di bagian "Yang menyerahkan, Bendahara" pada setiap kwitansi pembayaran jasa.</p>' +
+          '<label>Nama bendahara (tercetak di kwitansi)</label><input id="atNama" value="'+esc(d.nama)+'">' +
+          (d.ttd ? '<label>Tanda tangan saat ini</label><img src="'+d.ttd+'" style="max-height:110px;max-width:100%;display:block;border:1px solid #e2e8f0;border-radius:8px;background:#fff;padding:4px">' : '') +
+          '<label>'+(d.ttd ? 'Ganti tanda tangan' : 'Tanda tangani di kotak ini')+'</label><canvas id="atPad" style="width:100%;height:190px;border:2px dashed #94a3b8;border-radius:12px;background:#fff;display:block"></canvas>' +
+          '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><button class="small secondary" id="atHapus" type="button">Hapus coretan</button><label class="small secondary" style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;margin:0;padding:6px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px">&#128247; Pakai foto tanda tangan<input type="file" accept="image/*" id="atFoto" style="display:none"></label></div>' +
+          '<img id="atFotoPrev" style="display:none;max-height:110px;max-width:100%;margin-top:6px;border:1px solid #e2e8f0;border-radius:8px">' +
+          '<div id="atPesan"></div><button id="atSimpan" style="margin-top:10px">Simpan</button>';
+        var pad = KwitansiJasa.bantalan(box.querySelector('#atPad'), {berubah: function(){ baru = ''; box.querySelector('#atFotoPrev').style.display = 'none'; }});
+        box.querySelector('#atHapus').onclick = function(){ pad.hapus(); };
+        box.querySelector('#atFoto').onchange = function(){ var f = this.files[0]; if (!f) return; KwitansiJasa.kecilkanGambar(f).then(function(png){ baru = png; var p = box.querySelector('#atFotoPrev'); p.src = png; p.style.display = 'block'; }).catch(function(e){ box.querySelector('#atPesan').innerHTML = errBox(e.message); }); };
+        box.querySelector('#atSimpan').onclick = function(){
+          var b = this, ttd = baru || (pad.kosong() ? '' : pad.png()), nama = box.querySelector('#atNama').value.trim();
+          if (!nama) { box.querySelector('#atPesan').innerHTML = errBox('Tulis nama bendahara.'); return; }
+          if (!ttd && !d.ttd) { box.querySelector('#atPesan').innerHTML = errBox('Tanda tangani dulu di kotak, atau pilih foto tanda tangan.'); return; }
+          loadingBtn(b, 'Menyimpan...');
+          apiKeu('kjSimpanAtur', {nama: nama, ttd: ttd}).then(function(r){
+            resetBtn(b, 'Simpan');
+            if (!r.ok) { box.querySelector('#atPesan').innerHTML = errBox(r.error); return; }
+            bend = {nama: r.data.nama, adaTtd: r.data.adaTtd}; pngCache = {}; m.tutup(); gambar(); if (typeof lanjut === 'function') lanjut();
+          });
+        };
+      });
+    }
+
+    function excel(l){
+      if (typeof XLSX === 'undefined') { alert('Pustaka Excel belum termuat. Periksa koneksi internet lalu muat ulang aplikasi.'); return; }
+      var aoa = [['Daftar Kwitansi Pembayaran Jasa'], [], ['No', 'No. Kwitansi', 'Tanggal', 'Penerima', 'Keterangan', 'Untuk Pembayaran', 'Kategori', 'Cara Bayar', 'Nominal', 'Status', 'Ditandatangani', 'Ref BKU', 'Dibuat Oleh']];
+      l.forEach(function(o, i){ aoa.push([i + 1, o.nomor, o.tanggal, o.penerima, o.keterangan, o.untuk, o.kategori, o.metode, o.nominal, o.status, o.ditandatanganiPada || '', o.noRef, o.dibuatOleh]); });
+      var wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, lagSheet(aoa, [5, 26, 12, 24, 18, 40, 18, 11, 13, 22, 18, 18, 18]), 'Kwitansi Jasa');
+      XLSX.writeFile(wb, lagNamaFile('Kwitansi Pembayaran Jasa ' + todayStr()) + '.xlsx');
+    }
   }
 
   // ---- penampil berkas (PDF/gambar dari Drive yang tetap privat) ----
@@ -13570,6 +13806,7 @@
       {key:'kartusantri',  label:'Kartu Santri QR',       icon:'&#129706;'},
       {key:'transaksi',    label:'Catat Transaksi',       icon:'&#128221;'},
       {key:'kwitansi',     label:'Arsip Kwitansi',        icon:'&#128451;'},
+      {key:'kwitansijasa', label:'Kwitansi Pembayaran Jasa', icon:'&#9997;&#65039;'},
       {key:'tambahsaldo',  label:'Tambah Saldo Santri',   icon:'&#128176;'},
       {key:'tarikkasir',   label:'Tarik Saldo Santri',    icon:'&#128717;'},
       {key:'tarikpemilik', label:'Tarik Saldo Pemilik',   icon:'&#127974;'},
@@ -13593,7 +13830,7 @@
       riwayatmutasi:bendRiwayatMutasiSaldo,
       bku:bendBKU, laporan:bendLaporan, pendapatan:bendPendapatanPondok,
       anggaran:bendAnggaran,
-      terimabayar:bendTerimaPembayaran, konfirmasitf:bendKonfirmasiTransfer, kwitansi:bendArsipKwitansi, laporanresmi:bendLaporanResmi, pengajuandana:halPengajuanDana,
+      terimabayar:bendTerimaPembayaran, konfirmasitf:bendKonfirmasiTransfer, kwitansi:bendArsipKwitansi, kwitansijasa:bendKwitansiJasa, laporanresmi:bendLaporanResmi, pengajuandana:halPengajuanDana,
       otomatis:halOtomatisasi, kartusantri:halKartuSantri,
       spp:function(){ renderSppSantri('db-content'); },
       persetujuan:function(){ renderPersetujuanSaldo('db-content'); },
