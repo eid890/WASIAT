@@ -328,7 +328,7 @@
   // MEMASTIKAN versi mana yang sedang berjalan di HP -- bukan menebak. Kalau angka
   // ini tidak berubah setelah upload, berarti berkasnya belum sampai atau browser
   // masih memakai salinan lama.
-  var VERSI_APP = '2026.12.02-b';
+  var VERSI_APP = '2026.12.05-a';
   var root = document.getElementById('absensi-app');
   var STATE = { user: null, pengaturan: {NamaPesantren:'Pondok Pesantren', LogoURL:'', WarnaTema:'#0d9488'} };
 
@@ -3820,7 +3820,11 @@
             '<div style="min-width:200px;flex:1"><b>'+esc(s.nama)+'</b> <span class="muted" style="font-size:12px">'+esc(s.kelas||'')+'</span>' +
             '<div style="font-size:12.5px;color:#b45309">'+s.jumlahBulan+' bulan &middot; '+rupiah(s.total)+'</div>' +
             (t ? '<div class="muted" style="font-size:11.5px">&#9993;&#65039; Undangan terakhir '+esc(tglPanjangKeu(t.tanggal))+' (No. '+esc(t.nomor)+')'+(t.pertemuan?' &middot; pertemuan '+esc(tglPanjangKeu(t.pertemuan)):'')+'</div>' : '') +
-            '</div><div style="display:flex;gap:6px;flex-wrap:wrap">' + (t && t.id ? '<button class="small secondary kpsUnduh" data-i="'+i+'" title="Unduh surat No. '+esc(t.nomor)+'">&#11015;&#65039; Unduh PNG</button>' : '<button class="small secondary kpsBuatUnduh" data-i="'+i+'" title="Belum ada surat: buat surat lalu unduh PNG">&#11015;&#65039; Buat &amp; Unduh PNG</button>') +
+            '</div><div style="display:flex;gap:6px;flex-wrap:wrap">' +
+            // Tombol "Buat & Unduh PNG" selalu ada (juga bila sudah pernah dibuat surat), supaya Kabag
+            // putra/putri sama-sama bisa membuat surat baru; "Unduh PNG" mengunduh surat terakhir.
+            (t && t.id ? '<button class="small secondary kpsUnduh" data-i="'+i+'" title="Unduh surat terakhir No. '+esc(t.nomor)+'">&#11015;&#65039; Unduh PNG</button>' : '') +
+            '<button class="small secondary kpsBuatUnduh" data-i="'+i+'" title="'+(t ? 'Buat surat baru lalu unduh PNG' : 'Belum ada surat: buat surat lalu unduh PNG')+'">&#11015;&#65039; Buat &amp; Unduh PNG</button>' +
             '<button class="small kpsKirim" data-i="'+i+'">&#9993;&#65039; Kirim Surat Undangan</button></div></div>';
         }).join('') + '</div>';
       }
