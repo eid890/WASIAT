@@ -1,0 +1,38 @@
+{
+  "name": "wasiat-ujian",
+  "productName": "WASIAT Ujian",
+  "version": "1.0.0",
+  "description": "Aplikasi ujian CBT WASIAT yang mengunci komputer selama ujian - Pondok Pesantren Wihdatul Ummah Poso",
+  "main": "main.js",
+  "author": "Pondok Pesantren Wihdatul Ummah Poso",
+  "license": "UNLICENSED",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis --x64 --publish never"
+  },
+  "devDependencies": {
+    "electron": "33.2.1",
+    "electron-builder": "25.1.8"
+  },
+  "build": {
+    "appId": "id.ponpeswu.wasiat.ujian",
+    "productName": "WASIAT Ujian",
+    "copyright": "Pondok Pesantren Wihdatul Ummah Poso",
+    "directories": { "output": "dist" },
+    "files": ["main.js", "preload.js", "icon.png", "package.json"],
+    "win": {
+      "target": [{ "target": "nsis", "arch": ["x64"] }],
+      "icon": "icon.png",
+      "artifactName": "WASIAT-Ujian-Setup.${ext}"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "createDesktopShortcut": "always",
+      "createStartMenuShortcut": true,
+      "shortcutName": "WASIAT Ujian",
+      "runAfterFinish": false
+    }
+  }
+}
