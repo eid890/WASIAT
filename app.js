@@ -328,7 +328,7 @@
   // MEMASTIKAN versi mana yang sedang berjalan di HP -- bukan menebak. Kalau angka
   // ini tidak berubah setelah upload, berarti berkasnya belum sampai atau browser
   // masih memakai salinan lama.
-  var VERSI_APP = '2026.12.05-a';
+  var VERSI_APP = '2026.12.06-a';
   var root = document.getElementById('absensi-app');
   var STATE = { user: null, pengaturan: {NamaPesantren:'Pondok Pesantren', LogoURL:'', WarnaTema:'#0d9488'} };
 
@@ -12441,22 +12441,54 @@
         '<button id="btnMuatRekap">Tampilkan Rekap</button>'+
         '<button class="secondary" id="btnCetakRekap">&#128424; Cetak</button>'+
         '<button class="secondary" id="btnExcelRekap">&#128196; Excel</button>'+
+        '<button id="btnEditRekap" style="background:#b45309" title="Isi atau ubah nilai Tugas, UTS, UAS, dan Keterampilan langsung di tabel">&#9999;&#65039; Edit / Input Nilai</button>'+
         '</div></div></div>'+
         '<div id="rekapNilaiContent" style="margin-top:10px;overflow-x:auto"></div>';
 
       var mapelList = res.data;
       var lastData = null;
+      var modeEdit = false, editor = null;
+      var idxTerpilih = document.getElementById('rnMapelKelas').value;
 
       function muat(){
         var idx = Number(document.getElementById('rnMapelKelas').value);
         var m = mapelList[idx];
+        idxTerpilih = String(idx);
         document.getElementById('rekapNilaiContent').innerHTML='<p>Memuat rekap nilai...</p>';
-        api('getRekapNilaiRapor',{mapel:m.mapel, kelas:m.kelas, pengampu:STATE.user.nama}).then(function(r){
+        return api('getRekapNilaiRapor',{mapel:m.mapel, kelas:m.kelas, pengampu:STATE.user.nama}).then(function(r){
           if(!r.ok){document.getElementById('rekapNilaiContent').innerHTML=errBox(r.error);return;}
           lastData={mapel:m.mapel, kelas:m.kelas, data:r.data};
-          renderTabelRekap(r.data, m.mapel, m.kelas);
+          tampilkan();
         });
       }
+      function tampilkan(){
+        if (!lastData) return;
+        if (modeEdit) editor = editorNilaiRapor(document.getElementById('rekapNilaiContent'), lastData, {
+          simpan: function(){ return muat(); },
+          tutup: function(){ modeEdit = false; editor = null; aturTombolEdit(); tampilkan(); }
+        });
+        else { editor = null; renderTabelRekap(lastData.data, lastData.mapel, lastData.kelas); }
+        aturTombolEdit();
+      }
+      function aturTombolEdit(){
+        var b = document.getElementById('btnEditRekap'); if (!b) return;
+        b.innerHTML = modeEdit ? '&#128065;&#65039; Selesai Edit' : '&#9999;&#65039; Edit / Input Nilai';
+        b.style.background = modeEdit ? '#475569' : '#b45309';
+      }
+      // Perubahan yang belum disimpan jangan hilang tanpa sengaja
+      function bolehTinggalkan(){
+        if (!editor || !editor.adaPerubahan()) return true;
+        return confirm('Ada ' + editor.adaPerubahan() + ' perubahan nilai yang BELUM disimpan. Buang perubahan itu?');
+      }
+      document.getElementById('btnEditRekap').onclick = function(){
+        if (modeEdit) { if (!bolehTinggalkan()) return; modeEdit = false; tampilkan(); return; }
+        modeEdit = true;
+        if (lastData) tampilkan(); else muat();
+      };
+      document.getElementById('rnMapelKelas').onchange = function(){
+        if (!bolehTinggalkan()) { this.value = idxTerpilih; return; }
+        muat();
+      };
 
       function renderTabelRekap(data, mapel, kelas){
         if(!data.length){document.getElementById('rekapNilaiContent').innerHTML='<div class="card"><p class="muted">Belum ada data nilai.</p></div>';return;}
@@ -12534,16 +12566,207 @@
 
         // Tombol cetak dan excel
         document.getElementById('btnCetakRekap').onclick=function(){
+          if (modeEdit) { alert('Tekan "Selesai Edit" dulu, lalu cetak.'); return; }
           if(lastData) cetakRaporNilai(lastData.data, lastData.mapel, lastData.kelas, maxT, maxK);
         };
         document.getElementById('btnExcelRekap').onclick=function(){
+          if (modeEdit) { alert('Tekan "Selesai Edit" dulu, lalu unduh Excel.'); return; }
           if(lastData) excelRaporNilai(lastData.data, lastData.mapel, lastData.kelas, maxT, maxK);
         };
       }
 
-      document.getElementById('btnMuatRekap').onclick=muat;
+      document.getElementById('btnMuatRekap').onclick=function(){ if (bolehTinggalkan()) muat(); };
       muat(); // langsung muat yang pertama
     });
+  }
+
+  // =====================================================================
+  // EDITOR NILAI LANGSUNG DI TABEL REKAP NILAI RAPOR
+  // Guru mengetik nilai Tugas (T), UTS, UAS, dan Keterampilan (K) langsung di tabel.
+  // Kotak yang dikosongkan = nilai itu dihapus. Kolom paling kanan T/K = nilai baru.
+  // Rata-rata, Nilai Pengetahuan Rapor, dan NKR ikut dihitung ulang saat mengetik.
+  // =====================================================================
+  function editorNilaiRapor(wadah, info, aksi){
+    var data = info.data || [];
+    if (!data.length) { wadah.innerHTML = '<div class="card"><p class="muted">Belum ada santri di rombel kelas ini.</p></div>'; return {adaPerubahan: function(){ return 0; }}; }
+    if (data[0].barisTugas === undefined) {
+      wadah.innerHTML = '<div class="card">' + warnBox('Server belum mendukung edit nilai langsung. Minta Admin menempel Code.gs versi terbaru (2026.12.06-a) lalu Deploy versi baru.') + '</div>';
+      return {adaPerubahan: function(){ return 0; }};
+    }
+    var MAKS_T = 11, MAKS_K = 5;
+    var adaT = 0, adaK = 0;
+    data.forEach(function(d){ adaT = Math.max(adaT, (d.tugas || []).length); adaK = Math.max(adaK, (d.keterampilan || []).length); });
+    var nT = Math.min(MAKS_T, adaT + 1), nK = Math.min(MAKS_K, adaK + 1);
+    function angkaTeks(v){ return (v === null || v === undefined || v === '') ? '' : String(v); }
+    // Nilai awal tiap kotak (untuk tahu mana yang berubah)
+    function awal(d, j, k){
+      if (j === 't') return k < (d.barisTugas || []).length ? angkaTeks(d.tugas[k]) : '';
+      if (j === 'k') return k < (d.barisKeterampilan || []).length ? angkaTeks(d.keterampilan[k]) : '';
+      if (j === 'uts') return d.barisUts ? angkaTeks(d.uts) : '';
+      if (j === 'uas') return d.barisUas ? angkaTeks(d.uas) : '';
+      return '';
+    }
+    function barisSheet(d, j, k){
+      if (j === 't') return (d.barisTugas || [])[k] || null;
+      if (j === 'k') return (d.barisKeterampilan || [])[k] || null;
+      if (j === 'uts') return d.barisUts || null;
+      if (j === 'uas') return d.barisUas || null;
+      return null;
+    }
+    var thS = 'border:1px solid #1d4ed8;padding:4px;text-align:center';
+    function kotak(i, j, k, judul){
+      var d = data[i], v = awal(d, j, k), baru = !barisSheet(d, j, k);
+      return '<td style="border:1px solid #e5e7eb;padding:2px;text-align:center'+(baru?';background:#f8fafc':'')+'">' +
+        '<input class="rnIn" data-r="'+i+'" data-j="'+j+'" data-k="'+k+'" value="'+esc(v)+'" data-awal="'+esc(v)+'" inputmode="decimal" autocomplete="off" ' +
+        'aria-label="'+esc(judul+' '+d.nama)+'" style="width:46px;padding:4px 2px;text-align:center;font-size:12.5px;margin:0;border:1px solid #cbd5e1;border-radius:6px'+(baru?';border-style:dashed':'')+'"></td>';
+    }
+    function tombolIsi(j, k, judul){
+      return '<td style="border:1px solid #e5e7eb;padding:2px;text-align:center"><button type="button" class="small secondary rnIsi" data-j="'+j+'" data-k="'+k+'" title="Isi semua kotak '+esc(judul)+' yang masih kosong dengan nilai yang sama" style="padding:2px 6px;font-size:11px;margin:0">&#11015; isi</button></td>';
+    }
+    var stickyNama = 'position:sticky;left:0;z-index:1;';
+    var html = '<div class="card" style="padding:10px 10px 0">' +
+      '<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center">' +
+        '<div><b>&#9999;&#65039; Edit / Input Nilai</b> &middot; '+esc(info.mapel)+' &middot; '+esc(info.kelas)+'</div>' +
+        '<span class="muted" style="font-size:12px">'+data.length+' santri</span></div>' +
+      '<div class="muted" style="font-size:12px;margin:4px 0 8px;line-height:1.5">Ketik nilai 0&ndash;100 lalu tekan <b>Simpan</b>. <b>Enter</b> pindah ke santri berikutnya. ' +
+        'Kotak bergaris putus-putus = nilai baru. Kosongkan kotak untuk menghapus nilai. Kehadiran &amp; nilai sikap tetap dihitung dari absensi.</div>' +
+      '<div style="overflow-x:auto;max-height:70vh;overflow-y:auto"><table id="tabelEditNilaiRapor" style="font-size:12px;border-collapse:collapse;min-width:720px">' +
+      '<thead style="position:sticky;top:0;z-index:2">' +
+      '<tr style="background:#2563eb;color:#fff;font-weight:700">' +
+        '<th rowspan="2" style="'+thS+'">NO</th><th rowspan="2" style="'+thS+';'+stickyNama+'background:#2563eb;min-width:150px;text-align:left">Nama Santri</th>' +
+        '<th colspan="'+nT+'" style="'+thS+'">Nilai Tugas</th><th rowspan="2" style="'+thS+'">Rata-Rata</th>' +
+        '<th rowspan="2" style="'+thS+'">UTS</th><th rowspan="2" style="'+thS+'">Kehadiran</th><th rowspan="2" style="'+thS+'">UAS</th>' +
+        '<th rowspan="2" style="'+thS+';background:#1e40af">Nilai<br>Pengetahuan</th>' +
+        '<th colspan="'+nK+'" style="'+thS+'">Nilai Keterampilan</th><th rowspan="2" style="'+thS+';background:#b45309">NKR</th></tr>' +
+      '<tr style="background:#3b82f6;color:#fff;font-weight:700">' +
+        Array.from({length:nT}, function(_, k){ return '<th style="'+thS+'">T'+(k+1)+(k >= adaT ? ' <small style="font-weight:400">baru</small>' : '')+'</th>'; }).join('') +
+        Array.from({length:nK}, function(_, k){ return '<th style="'+thS+'">K'+(k+1)+(k >= adaK ? ' <small style="font-weight:400">baru</small>' : '')+'</th>'; }).join('') +
+      '</tr></thead><tbody>' +
+      // Baris bantu: isi satu kolom sekaligus
+      '<tr style="background:#fffbeb"><td style="border:1px solid #e5e7eb"></td><td style="border:1px solid #e5e7eb;padding:3px 6px;font-size:11px;color:#92400e;'+stickyNama+'background:#fffbeb">Isi semua yang kosong &rarr;</td>' +
+        Array.from({length:nT}, function(_, k){ return tombolIsi('t', k, 'T'+(k+1)); }).join('') +
+        '<td style="border:1px solid #e5e7eb"></td>' + tombolIsi('uts', 0, 'UTS') + '<td style="border:1px solid #e5e7eb"></td>' + tombolIsi('uas', 0, 'UAS') + '<td style="border:1px solid #e5e7eb"></td>' +
+        Array.from({length:nK}, function(_, k){ return tombolIsi('k', k, 'K'+(k+1)); }).join('') +
+        '<td style="border:1px solid #e5e7eb"></td></tr>' +
+      data.map(function(d, i){
+        var bg = i % 2 === 0 ? '#fff' : '#f8fafc';
+        var hit = '<td style="border:1px solid #e5e7eb;text-align:center;font-weight:700" ';
+        return '<tr style="background:'+bg+'"><td style="border:1px solid #e5e7eb;text-align:center">'+(i+1)+'</td>' +
+          '<td style="border:1px solid #e5e7eb;padding:3px 6px;'+stickyNama+'background:'+bg+'"><b>'+esc(d.nama)+'</b></td>' +
+          Array.from({length:nT}, function(_, k){ return kotak(i, 't', k, 'T'+(k+1)); }).join('') +
+          hit + 'id="rnRt'+i+'"></td>' + kotak(i, 'uts', 0, 'UTS') +
+          '<td style="border:1px solid #e5e7eb;text-align:center;color:#475569" title="Dari absensi mapel">'+angkaTeks(d.kehadiran)+'</td>' +
+          kotak(i, 'uas', 0, 'UAS') + hit + 'id="rnNpr'+i+'"></td>' +
+          Array.from({length:nK}, function(_, k){ return kotak(i, 'k', k, 'K'+(k+1)); }).join('') +
+          hit + 'id="rnNkr'+i+'"></td></tr>';
+      }).join('') +
+      '</tbody></table></div>' +
+      '<div id="rnBar" style="position:sticky;bottom:0;background:#fff;border-top:1px solid #e2e8f0;padding:10px 0;margin-top:6px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;z-index:3">' +
+        '<button id="rnSimpan" disabled>&#128190; Simpan Perubahan</button>' +
+        '<button class="secondary" id="rnBatal">Batalkan perubahan</button>' +
+        '<span id="rnInfo" class="muted" style="font-size:12.5px">Belum ada perubahan.</span></div>' +
+      '<div id="rnPesan" style="padding-bottom:10px"></div></div>';
+    wadah.innerHTML = html;
+
+    var semua = Array.prototype.slice.call(wadah.querySelectorAll('.rnIn'));
+    function nilaiSah(t){ t = String(t).trim().replace(',', '.'); if (t === '') return {kosong:true}; var n = Number(t); return (isNaN(n) || n < 0 || n > 100) ? {salah:true} : {n:n}; }
+    function rata(a){ return a.length ? Math.round(a.reduce(function(x,y){ return x+y; }, 0) / a.length) : 0; }
+    function hitungBaris(i){
+      var d = data[i], t = [], k = [], uts = 0, uas = 0;
+      semua.forEach(function(el){
+        if (Number(el.dataset.r) !== i) return;
+        var h = nilaiSah(el.value); if (h.n === undefined) return;
+        if (el.dataset.j === 't') t.push(h.n); else if (el.dataset.j === 'k') k.push(h.n);
+        else if (el.dataset.j === 'uts') uts = h.n; else if (el.dataset.j === 'uas') uas = h.n;
+      });
+      // Tugas di luar kolom yang tampil (lebih dari 11) tetap ikut dirata-rata
+      var lebih = Math.max(0, (d.jumlahTugas || 0) - (d.tugas || []).length);
+      var rt = t.length ? rata(t) : 0;
+      if (lebih && d.jumlahTugas) rt = Math.round((rt * t.length + (d.ratatugas * d.jumlahTugas - (d.tugas || []).reduce(function(a,b){ return a+b; }, 0))) / (t.length + lebih));
+      var keh = Number(d.kehadiran) || 0;
+      var npr = Math.round(rt*0.35 + uts*0.25 + uas*0.30 + keh*0.10);
+      var nkr = k.length ? rata(k) : 0;
+      function warna(el, v, tinggi){ el.textContent = v; el.style.background = v < 75 ? '#fee2e2' : (v >= 90 ? '#dcfce7' : tinggi); }
+      warna(document.getElementById('rnRt'+i), rt, '#f1f5f9');
+      warna(document.getElementById('rnNpr'+i), npr, '#dbeafe');
+      warna(document.getElementById('rnNkr'+i), nkr, '#fef9c3');
+    }
+    function tandai(el){
+      var h = nilaiSah(el.value), ubah = el.value.trim() !== el.dataset.awal;
+      el.style.background = h.salah ? '#fecaca' : (ubah ? (h.kosong ? '#fee2e2' : '#fef08a') : '');
+      el.title = h.salah ? 'Nilai harus angka 0-100' : (ubah && h.kosong && el.dataset.awal !== '' ? 'Nilai ini akan DIHAPUS saat disimpan' : '');
+    }
+    function daftarUbah(){ return semua.filter(function(el){ return el.value.trim() !== el.dataset.awal; }); }
+    function perbaruiBar(){
+      var u = daftarUbah(), salah = u.filter(function(el){ return nilaiSah(el.value).salah; }).length;
+      var hapus = u.filter(function(el){ return nilaiSah(el.value).kosong; }).length;
+      var bS = wadah.querySelector('#rnSimpan');
+      bS.disabled = !u.length || salah > 0;
+      bS.innerHTML = '&#128190; Simpan Perubahan' + (u.length ? ' (' + u.length + ')' : '');
+      wadah.querySelector('#rnInfo').innerHTML = !u.length ? 'Belum ada perubahan.' :
+        (salah ? '<span style="color:#b91c1c">' + salah + ' kotak berisi nilai tidak sah (harus 0&ndash;100).</span>' :
+        u.length + ' nilai diubah' + (hapus ? ', <span style="color:#b91c1c">' + hapus + ' akan dihapus</span>' : '') + '. Belum tersimpan.');
+    }
+    semua.forEach(function(el, n){
+      el.addEventListener('focus', function(){ try { el.select(); } catch(e){} });
+      el.addEventListener('input', function(){ tandai(el); hitungBaris(Number(el.dataset.r)); perbaruiBar(); });
+      el.addEventListener('keydown', function(ev){
+        var arah = 0;
+        if (ev.key === 'Enter' || ev.key === 'ArrowDown') arah = ev.shiftKey && ev.key === 'Enter' ? -1 : 1;
+        else if (ev.key === 'ArrowUp') arah = -1;
+        if (!arah) return;
+        ev.preventDefault();
+        var r = Number(el.dataset.r) + arah;
+        var tujuan = wadah.querySelector('.rnIn[data-r="'+r+'"][data-j="'+el.dataset.j+'"][data-k="'+el.dataset.k+'"]');
+        if (tujuan) tujuan.focus();
+      });
+    });
+    wadah.querySelectorAll('.rnIsi').forEach(function(b){ b.onclick = function(){
+      var v = prompt('Isi semua kotak yang masih KOSONG di kolom ini dengan nilai:', '');
+      if (v === null) return;
+      var h = nilaiSah(v); if (h.n === undefined) { alert('Nilai harus angka 0-100.'); return; }
+      var n = 0;
+      semua.forEach(function(el){ if (el.dataset.j === b.dataset.j && el.dataset.k === b.dataset.k && el.value.trim() === '') { el.value = String(h.n); tandai(el); n++; } });
+      data.forEach(function(_, i){ hitungBaris(i); });
+      perbaruiBar();
+      if (!n) alert('Tidak ada kotak kosong di kolom ini.');
+    }; });
+    data.forEach(function(_, i){ hitungBaris(i); });
+
+    wadah.querySelector('#rnBatal').onclick = function(){
+      var u = daftarUbah(); if (!u.length) { aksi.tutup(); return; }
+      if (!confirm('Batalkan ' + u.length + ' perubahan yang belum disimpan?')) return;
+      u.forEach(function(el){ el.value = el.dataset.awal; tandai(el); });
+      data.forEach(function(_, i){ hitungBaris(i); }); perbaruiBar();
+    };
+    wadah.querySelector('#rnSimpan').onclick = function(){
+      var b = this, u = daftarUbah(); if (!u.length) return;
+      var hapus = u.filter(function(el){ return nilaiSah(el.value).kosong; }).length;
+      if (hapus && !confirm(hapus + ' nilai yang dikosongkan akan DIHAPUS. Lanjutkan menyimpan?')) return;
+      var perubahan = u.map(function(el){
+        var d = data[Number(el.dataset.r)], h = nilaiSah(el.value);
+        return {nisn: d.nisn, nama: d.nama, jenis: el.dataset.j, baris: barisSheet(d, el.dataset.j, Number(el.dataset.k)), nilai: h.kosong ? '' : h.n};
+      });
+      // Nilai baru per santri dikirim urut kolom (T1, T2, ...) supaya urutannya terjaga
+      loadingBtn(b, 'Menyimpan...');
+      api('simpanNilaiRapor', {mapel: info.mapel, kelas: info.kelas, perubahan: perubahan}).then(function(r){
+        resetBtn(b, '&#128190; Simpan Perubahan');
+        var elP = wadah.querySelector('#rnPesan');
+        if (!r || !r.ok) {
+          var pesan = (r && r.error) || 'Gagal menyimpan. Periksa koneksi lalu coba lagi.';
+          if (/Aksi tidak dikenal/.test(pesan)) pesan = 'Server belum mendukung fitur ini. Minta Admin menempel Code.gs versi 2026.12.06-a lalu Deploy versi baru.';
+          elP.innerHTML = errBox(pesan); perbaruiBar(); return;
+        }
+        var h = r.data || {};
+        var teks = '&#9989; Tersimpan: ' + [h.diubah ? h.diubah + ' diubah' : '', h.ditambah ? h.ditambah + ' ditambah' : '', h.dihapus ? h.dihapus + ' dihapus' : ''].filter(Boolean).join(', ') + '.';
+        Promise.resolve(aksi.simpan()).then(function(){
+          var p2 = document.getElementById('rnPesan');
+          if (p2) p2.innerHTML = '<div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:8px 10px;color:#166534;font-size:13px">' + teks + '</div>';
+        });
+      }).catch(function(){ resetBtn(b, '&#128190; Simpan Perubahan'); wadah.querySelector('#rnPesan').innerHTML = errBox('Gagal menghubungi server. Coba lagi.'); perbaruiBar(); });
+    };
+    perbaruiBar();
+    return {adaPerubahan: function(){ return document.body.contains(wadah) && wadah.querySelector('#tabelEditNilaiRapor') ? daftarUbah().length : 0; }};
   }
 
   // Cetak rapor nilai (print window)
