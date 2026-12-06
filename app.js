@@ -328,7 +328,7 @@
   // MEMASTIKAN versi mana yang sedang berjalan di HP -- bukan menebak. Kalau angka
   // ini tidak berubah setelah upload, berarti berkasnya belum sampai atau browser
   // masih memakai salinan lama.
-  var VERSI_APP = '2026.12.06-b';
+  var VERSI_APP = '2026.12.07-a';
   var root = document.getElementById('absensi-app');
   var STATE = { user: null, pengaturan: {NamaPesantren:'Pondok Pesantren', LogoURL:'', WarnaTema:'#0d9488'} };
 
@@ -6497,6 +6497,11 @@
   var CBT_HURUF = ['A', 'B', 'C', 'D', 'E'];
   var CBT_JENIS = {UAS: 'UAS (Ujian Akhir Semester)', UTS: 'UTS (Ujian Tengah Semester)'};
   function cbtAlamat(){ return location.host.replace(/^wasiat\.vercel\.app$/, 'www.wihdatulummah.online') + '/cbt'; }
+  // Catatan kunci perangkat dari aplikasi WASIAT Ujian
+  var CBT_LOG = {'keluar-aplikasi': 'keluar aplikasi', 'fokus-hilang': 'layar tertutup jendela lain', 'kunci-dilepas': 'kunci layar dilepas', 'layar-terbagi': 'layar dibagi',
+    'minimize': 'jendela diperkecil', 'tombol-terlarang': 'tombol terlarang (Alt+Tab/Alt+F4)', 'monitor-ganda': 'monitor tambahan', 'tutup-paksa': 'mencoba menutup aplikasi', 'pindah-tab': 'pindah tab/aplikasi (browser)',
+    'pin-lanjut': 'dilanjutkan dengan PIN', 'pin-keluar': 'dikeluarkan dengan PIN', 'pin-salah': 'PIN salah', 'masuk-android': 'masuk dari Android', 'masuk-windows': 'masuk dari Windows', 'masuk-browser': 'masuk dari browser'};
+  function cbtPelanggaran(log){ return (log || []).filter(function(e){ return !/^(pin-|masuk-)/.test(e.j); }).length; }
   function cbtLencana(st){
     var w = {Draf: ['#f1f5f9', '#475569'], Aktif: ['#dcfce7', '#166534'], Selesai: ['#e0e7ff', '#3730a3']}[st] || ['#f1f5f9', '#475569'];
     return '<span style="background:'+w[0]+';color:'+w[1]+';border-radius:999px;padding:2px 10px;font-size:12px;font-weight:700">'+esc(st === 'Aktif' ? 'Sedang dibuka' : st)+'</span>';
@@ -6580,7 +6585,8 @@
           '<div class="muted" style="font-size:12.5px">'+esc(u.mapel)+' &middot; Kelas '+esc(u.kelas)+' &middot; '+esc(u.jenis)+' &middot; '+u.jumlahSoal+' soal &middot; '+u.durasi+' menit</div>' +
           (u.mulai ? '<div class="muted" style="font-size:12px">Jadwal: '+esc(u.mulai.replace('T', ' '))+(u.selesai ? ' s.d. '+esc(u.selesai.replace('T', ' ')) : '')+'</div>' : '') +
           '<div style="font-size:12.5px;margin-top:3px">Selesai <b>'+(p.selesai||0)+'</b> santri'+(p.mengerjakan ? ' &middot; sedang mengerjakan '+p.mengerjakan : '')+'</div></div>' +
-          '<div style="text-align:right">'+cbtLencana(u.status)+(u.status === 'Aktif' ? '<div style="margin-top:6px;font-size:11px" class="muted">Token</div><div style="font-size:22px;font-weight:800;letter-spacing:3px;font-family:monospace">'+esc(u.token)+'</div>' : '')+'</div></div>' +
+          '<div style="text-align:right">'+cbtLencana(u.status)+(u.modeKunci ? ' <span title="Wajib aplikasi WASIAT Ujian (perangkat terkunci)" style="font-size:12px">&#128274;</span>' : '')+(u.status === 'Aktif' ? '<div style="margin-top:6px;font-size:11px" class="muted">Token</div><div style="font-size:22px;font-weight:800;letter-spacing:3px;font-family:monospace">'+esc(u.token)+'</div>' +
+            (u.pinPengawas ? '<div style="font-size:11px;margin-top:2px" class="muted" title="Untuk melanjutkan ujian yang terjeda / mengeluarkan santri dari aplikasi">PIN Pengawas <b style="font-family:monospace;letter-spacing:1px;color:#0f172a">'+esc(u.pinPengawas)+'</b></div>' : '') : '')+'</div></div>' +
           '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">' +
             '<button class="small secondary cbtEdit" data-id="'+esc(u.id)+'">&#9998;&#65039; Soal &amp; pengaturan</button>' +
             '<button class="small secondary cbtHasil" data-id="'+esc(u.id)+'">&#128202; Hasil</button>' +
@@ -6589,12 +6595,24 @@
           '</div></div>';
       }).join('');
       c.innerHTML = '<div class="card"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center"><h3 style="margin:0">&#128187; CBT Ujian Online</h3>' +
-          '<div style="display:flex;gap:6px;flex-wrap:wrap"><button class="small" id="cbtBaru">&#10133; Buat ujian</button><button class="small secondary" id="cbtKartu">&#129706; Kartu peserta</button></div></div>' +
+          '<div style="display:flex;gap:6px;flex-wrap:wrap"><button class="small" id="cbtBaru">&#10133; Buat ujian</button><button class="small secondary" id="cbtKartu">&#129706; Kartu peserta</button>' +
+            (D.staf ? '<button class="small secondary" id="cbtPinAdmin" title="PIN cadangan untuk semua ujian: melanjutkan ujian terjeda / keluar dari aplikasi WASIAT Ujian">&#128273; PIN Admin Ujian'+(D.adaPinAdmin ? ' &#10003;' : '')+'</button>' : '') + '</div></div>' +
         '<p class="muted" style="font-size:12.5px;margin:6px 0 0">Ujian online sebagai pilihan selain ujian kertas. Santri membuka <b>'+esc(cbtAlamat())+'</b>, masuk dengan NISN + PIN belanja kantin (PIN Transaksi) + token dari pengawas. ' +
-          'Nilai (benar &divide; jumlah soal &times; 100) langsung masuk <b>Nilai UAS/UTS</b> semester '+esc(D.semester.nama || 'aktif')+', sama seperti input nilai manual.</p></div>' +
+          'Nilai (benar &divide; jumlah soal &times; 100) langsung masuk <b>Nilai UAS/UTS</b> semester '+esc(D.semester.nama || 'aktif')+', sama seperti input nilai manual.</p>' +
+          '<p class="muted" style="font-size:12.5px;margin:6px 0 0">&#128274; Agar perangkat santri terkunci selama ujian, pakai aplikasi <b>WASIAT Ujian</b> (Android: ikon WASIAT Ujian dari APK WASIAT; Windows: unduh di <a href="/unduh#ujian" target="_blank">halaman Unduh</a>).</p></div>' +
         (kartu || '<div class="card"><p class="muted" style="margin:0">Belum ada ujian. Tekan <b>Buat ujian</b> untuk mulai.</p></div>');
       document.getElementById('cbtBaru').onclick = function(){ editor(null); };
       document.getElementById('cbtKartu').onclick = kartuPeserta;
+      var bpa = document.getElementById('cbtPinAdmin'); if (bpa) bpa.onclick = function(){
+        var v = prompt((D.adaPinAdmin ? 'PIN Admin Ujian sudah diatur. Ketik PIN baru untuk menggantinya (4-8 angka), atau ketik HAPUS untuk menghapusnya.' : 'Atur PIN Admin Ujian (4-8 angka).') + '\n\nPIN ini berlaku untuk SEMUA ujian: melanjutkan ujian santri yang terjeda dan keluar dari aplikasi WASIAT Ujian. Simpan baik-baik.', '');
+        if (v === null) return;
+        var hapus = /^hapus$/i.test(v.trim()), pin = v.replace(/\D/g, '');
+        if (!hapus && (pin.length < 4 || pin.length > 8)) { alert('PIN harus 4 sampai 8 angka.'); return; }
+        apiPrm('cbtAturPinAdmin', hapus ? {hapus: true} : {pin: pin}).then(function(r){
+          if (!r.ok) { alert(/tidak dikenal/i.test(r.error || '') ? 'Server belum mendukung fitur ini. Perbarui Code.gs ke versi 2026.12.07-a.' : r.error); return; }
+          D.adaPinAdmin = r.data.ada; alert(r.data.ada ? 'PIN Admin Ujian tersimpan.' : 'PIN Admin Ujian dihapus.'); daftar();
+        });
+      };
       c.querySelectorAll('.cbtEdit').forEach(function(b){ b.onclick = function(){ b.disabled = true; apiPrm('cbtAmbil', {id: b.dataset.id}).then(function(r){ b.disabled = false; if (!r.ok) { alert(r.error); return; } editor(r.data); }); }; });
       c.querySelectorAll('.cbtHasil').forEach(function(b){ b.onclick = function(){ hasil(b.dataset.id); }; });
       c.querySelectorAll('.cbtSt').forEach(function(b){ b.onclick = function(){ ubahStatus(b.dataset.id, b.dataset.st, b); }; });
@@ -6616,7 +6634,7 @@
     // ---------------- editor ujian & soal ----------------
     function editor(U){
       var baru = !U;
-      U = U || {judul: '', mapel: '', kelas: '', jenis: 'UAS', durasi: 60, mulai: '', selesai: '', token: '', acakSoal: true, acakOpsi: true, tampilkanNilai: true, status: 'Draf', soal: [], adaPeserta: 0};
+      U = U || {judul: '', mapel: '', kelas: '', jenis: 'UAS', durasi: 60, mulai: '', selesai: '', token: '', acakSoal: true, acakOpsi: true, tampilkanNilai: true, status: 'Draf', soal: [], adaPeserta: 0, modeKunci: false, pinPengawas: ''};
       var soal = (U.soal || []).map(function(s){ return {id: s.id, teks: s.teks, opsi: s.opsi.slice(), kunci: s.kunci, gambar: s.gambar || ''}; });
       var terkunci = U.adaPeserta > 0, berubah = false;
       var pil = D.pilihan.slice().sort(function(a, b){ return (a.kelas + a.mapel).localeCompare(b.kelas + b.mapel, 'id', {numeric: true}); });
@@ -6635,6 +6653,13 @@
           '<label style="display:flex;gap:8px;align-items:center;margin:0"><input type="checkbox" id="ceAcakSoal" style="width:auto"'+(U.acakSoal ? ' checked' : '')+'> Acak urutan soal untuk setiap santri</label>' +
           '<label style="display:flex;gap:8px;align-items:center;margin:0"><input type="checkbox" id="ceAcakOpsi" style="width:auto"'+(U.acakOpsi ? ' checked' : '')+'> Acak urutan pilihan jawaban (A&ndash;E) untuk setiap santri</label>' +
           '<label style="display:flex;gap:8px;align-items:center;margin:0"><input type="checkbox" id="ceTampil" style="width:auto"'+(U.tampilkanNilai ? ' checked' : '')+'> Tampilkan nilai kepada santri setelah selesai</label></div>' +
+        '<div style="background:#f0f9ff;border:1px solid #bae6fd;border-radius:10px;padding:10px 12px;margin-top:10px">' +
+          '<b style="font-size:13.5px">&#128274; Kunci perangkat</b>' +
+          '<label style="display:flex;gap:8px;align-items:flex-start;margin:6px 0 0;font-size:13.5px;font-weight:400"><input type="checkbox" id="ceModeKunci" style="width:auto;margin-top:3px"'+(U.modeKunci ? ' checked' : '')+'> <span>Wajib dikerjakan di aplikasi <b>WASIAT Ujian</b> (Android/Windows). Santri yang membuka lewat browser biasa ditolak.</span></label>' +
+          '<div style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;margin-top:8px"><div style="flex:1;min-width:160px"><label style="margin-top:0">PIN Pengawas</label><input id="cePinP" value="'+esc(U.pinPengawas || '')+'" placeholder="otomatis 6 angka" inputmode="numeric" maxlength="8" style="font-family:monospace;letter-spacing:3px;margin:0"></div>' +
+            '<button type="button" class="small secondary" id="cePinBaru" title="Buat PIN baru">&#128260; PIN baru</button></div>' +
+          '<div class="muted" style="font-size:12px;margin-top:6px">Di aplikasi WASIAT Ujian, perangkat santri terkunci selama ujian. Bila santri keluar dari layar, ujiannya dijeda; pengawas memasukkan PIN ini untuk melanjutkan atau mengeluarkan santri dari aplikasi. Berikan hanya kepada pengawas.</div>' +
+        '</div>' +
         '</div>' +
         '<div class="card"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap"><h3 style="margin:0">Soal <span class="muted" id="ceJml" style="font-size:14px;font-weight:400"></span></h3>' +
           (terkunci ? '' : '<div style="display:flex;gap:6px;flex-wrap:wrap"><button class="small" id="ceImpor">&#128203; Tempel dari Word</button><button class="small secondary" id="ceTambah">&#10133; Tambah soal</button></div>') + '</div>' +
@@ -6642,7 +6667,10 @@
         '<div class="card" style="position:sticky;bottom:0;z-index:5;display:flex;gap:6px;flex-wrap:wrap;align-items:center"><div id="cePesan" style="flex-basis:100%"></div>' +
           '<button id="ceSimpan">&#128190; Simpan</button>' + (U.status !== 'Aktif' ? '<button class="secondary" id="ceSimpanBuka">&#9654;&#65039; Simpan &amp; buka ujian</button>' : '') +
           (!baru ? '<button class="secondary" id="ceHapus" style="color:#b91c1c;margin-left:auto">Hapus ujian</button>' : '') + '</div>';
-      document.querySelectorAll('#ceJudul,#ceDurasi,#ceToken,#ceMulai,#ceSelesai,#cePil,#ceJenis').forEach(function(el){ el.addEventListener('input', function(){ berubah = true; }); });
+      document.getElementById('cePinBaru').onclick = function(){ var s = String(1 + Math.floor(Math.random() * 9)); for (var i = 0; i < 5; i++) s += Math.floor(Math.random() * 10); document.getElementById('cePinP').value = s; berubah = true; };
+      document.getElementById('cePinP').addEventListener('input', function(){ this.value = this.value.replace(/\D/g, '').slice(0, 8); });
+      document.getElementById('ceModeKunci').addEventListener('change', function(){ berubah = true; });
+      document.querySelectorAll('#ceJudul,#ceDurasi,#ceToken,#ceMulai,#ceSelesai,#cePil,#ceJenis,#cePinP').forEach(function(el){ el.addEventListener('input', function(){ berubah = true; }); });
       document.getElementById('ceKembali').onclick = function(){ if (berubah && !confirm('Perubahan belum disimpan. Tinggalkan halaman ini?')) return; muat(); };
       document.getElementById('ceTokenBaru').onclick = function(){ var A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', s = ''; for (var i = 0; i < 6; i++) s += A.charAt(Math.floor(Math.random() * A.length)); document.getElementById('ceToken').value = s; berubah = true; };
       if (!terkunci) {
@@ -6732,10 +6760,13 @@
         var kosong = soal.map(function(s, i){ return (!s.teks.trim() || s.opsi.filter(function(o){ return String(o).trim(); }).length < 2) ? i + 1 : 0; }).filter(Boolean);
         if (kosong.length) { pesan.innerHTML = errBox('Soal nomor ' + kosong.join(', ') + ' belum lengkap (pertanyaan dan minimal 2 pilihan).'); return; }
         var tanpaKunci = soal.map(function(s, i){ return s.kunci < 0 ? i + 1 : 0; }).filter(Boolean);
+        var pinIsi = document.getElementById('cePinP').value.trim();
+        if (pinIsi && (pinIsi.length < 4 || pinIsi.length > 8)) { pesan.innerHTML = errBox('PIN Pengawas harus 4 sampai 8 angka (atau kosongkan agar dibuat otomatis).'); return; }
         if (statusBaru === 'Aktif' && tanpaKunci.length) { pesan.innerHTML = errBox('Pilih kunci jawaban untuk soal nomor ' + tanpaKunci.join(', ') + ' sebelum ujian dibuka.'); return; }
         var data = {id: U.id, mapel: p.mapel, kelas: p.kelas, jenis: document.getElementById('ceJenis').value, judul: document.getElementById('ceJudul').value,
           durasi: Number(document.getElementById('ceDurasi').value), token: document.getElementById('ceToken').value, mulai: document.getElementById('ceMulai').value, selesai: document.getElementById('ceSelesai').value,
           acakSoal: document.getElementById('ceAcakSoal').checked, acakOpsi: document.getElementById('ceAcakOpsi').checked, tampilkanNilai: document.getElementById('ceTampil').checked,
+          modeKunci: document.getElementById('ceModeKunci').checked, pinPengawas: document.getElementById('cePinP').value.trim(),
           status: statusBaru || U.status, soal: soal.map(function(s){ return {id: s.id, teks: s.teks.trim(), opsi: s.opsi.map(function(o){ return String(o).trim(); }).filter(Boolean), kunci: s.kunci, gambar: s.gambar}; })};
         if (statusBaru === 'Aktif' && !confirm('Simpan lalu buka ujian sekarang?\n\nSantri kelas ' + p.kelas + ' bisa langsung masuk dengan token yang tampil.')) return;
         var teks = btn.innerHTML; btn.disabled = true; btn.innerText = 'Menyimpan...';
@@ -6747,7 +6778,8 @@
           var lama = U; U = r.data; U.adaPeserta = lama.adaPeserta || r.data.adaPeserta || 0;
           soal = U.soal.map(function(s){ return {id: s.id, teks: s.teks, opsi: s.opsi.slice(), kunci: s.kunci, gambar: s.gambar || ''}; });
           document.getElementById('ceToken').value = U.token; document.getElementById('ceJudul').value = U.judul;
-          pesan.innerHTML = '<div style="color:#166534;font-size:13px">&#10003; Tersimpan'+(tanpaKunci.length ? '. Masih ada '+tanpaKunci.length+' soal tanpa kunci.' : '.')+' Token: <b style="font-family:monospace">'+esc(U.token)+'</b></div>';
+          if (U.pinPengawas) document.getElementById('cePinP').value = U.pinPengawas;
+          pesan.innerHTML = '<div style="color:#166534;font-size:13px">&#10003; Tersimpan'+(tanpaKunci.length ? '. Masih ada '+tanpaKunci.length+' soal tanpa kunci.' : '.')+' Token: <b style="font-family:monospace">'+esc(U.token)+'</b>'+(U.pinPengawas ? ' &middot; PIN Pengawas: <b style="font-family:monospace">'+esc(U.pinPengawas)+'</b>' : '')+'</div>';
           gambarSoal();
         }).catch(function(){ btn.disabled = false; btn.innerHTML = teks; pesan.innerHTML = errBox('Gagal terhubung ke server.'); });
       }
@@ -6770,7 +6802,7 @@
         var rata = nil.length ? nil.reduce(function(a, b){ return a + b; }, 0) / nil.length : null;
         var warna = {'Selesai': '#166534', 'Mengerjakan': '#1d4ed8', 'Waktu habis': '#b45309', 'Belum masuk': '#64748b'};
         c.innerHTML = '<div class="card"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap"><h3 style="margin:0">&#128202; '+esc(u.judul)+'</h3><button class="small secondary" id="chKembali">&larr; Daftar ujian</button></div>' +
-          '<div class="muted" style="font-size:12.5px">'+esc(u.mapel)+' &middot; Kelas '+esc(u.kelas)+' &middot; '+esc(u.jenis)+' &middot; '+cbtLencana(u.status)+(u.status === 'Aktif' ? ' &middot; Token <b style="font-family:monospace;font-size:15px;letter-spacing:2px">'+esc(u.token)+'</b> &middot; diperbarui otomatis' : '')+'</div>' +
+          '<div class="muted" style="font-size:12.5px">'+esc(u.mapel)+' &middot; Kelas '+esc(u.kelas)+' &middot; '+esc(u.jenis)+' &middot; '+cbtLencana(u.status)+(u.status === 'Aktif' ? ' &middot; Token <b style="font-family:monospace;font-size:15px;letter-spacing:2px">'+esc(u.token)+'</b>'+(u.pinPengawas ? ' &middot; PIN Pengawas <b style="font-family:monospace;font-size:15px;letter-spacing:1px">'+esc(u.pinPengawas)+'</b>' : '')+' &middot; diperbarui otomatis' : '')+(u.modeKunci ? ' &middot; &#128274; wajib aplikasi' : '')+'</div>' +
           '<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:10px 0;text-align:center">' +
             [['Selesai', sel.length + '/' + ps.length], ['Rata-rata', rata == null ? '&ndash;' : cbtAngka(rata)], ['Tertinggi', nil.length ? cbtAngka(Math.max.apply(null, nil)) : '&ndash;'], ['Terendah', nil.length ? cbtAngka(Math.min.apply(null, nil)) : '&ndash;']].map(function(x){
               return '<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:6px 4px"><div style="font-size:18px;font-weight:800">'+x[1]+'</div><div class="muted" style="font-size:11.5px">'+x[0]+'</div></div>'; }).join('') + '</div>' +
@@ -6779,7 +6811,10 @@
           (H.jumlahRombel === 0 ? '<div class="card">'+errBox('Rombel kelas ' + u.kelas + ' di tahun ajaran aktif masih kosong, jadi belum ada santri yang bisa masuk ujian ini. Periksa menu Kelola Rombel: nama kelasnya harus sama persis dengan kelas di Mata Pelajaran.')+'</div>' : '') +
           '<div class="card" style="overflow-x:auto"><table id="chTabel" style="width:100%;border-collapse:collapse;font-size:13px"><thead><tr style="text-align:left;border-bottom:2px solid #e2e8f0"><th style="padding:6px 4px">Nama</th><th>Status</th><th style="text-align:center">Dijawab</th><th style="text-align:center">Benar</th><th style="text-align:center">Nilai</th><th></th></tr></thead><tbody>' +
           ps.map(function(p){
-            return '<tr style="border-bottom:1px solid #f1f5f9"><td style="padding:6px 4px"><b>'+esc(p.nama)+'</b><div class="muted" style="font-size:11px">'+esc(p.nisn)+(p.keluar ? ' &middot; <span title="Berapa kali santri meninggalkan layar ujian" style="color:#b45309">keluar layar '+p.keluar+'x</span>' : '')+(p.status === 'Selesai' && !p.terkirim ? ' &middot; <span style="color:#b91c1c">nilai belum terkirim</span>' : '')+'</div></td>' +
+            var nPel = cbtPelanggaran(p.log);
+            return '<tr style="border-bottom:1px solid #f1f5f9"><td style="padding:6px 4px"><b>'+esc(p.nama)+'</b><div class="muted" style="font-size:11px">'+esc(p.nisn)+(p.perangkat ? ' &middot; '+(p.perangkat === 'Browser' ? '&#127760; ' : '&#128274; ')+esc(p.perangkat) : '')+
+              ((p.log && p.log.length) ? ' &middot; <a href="#" class="chLog" data-n="'+esc(p.nisn)+'" style="color:'+(nPel ? '#b45309' : '#475569')+'" title="Lihat catatan kunci perangkat">'+(nPel ? nPel+' pelanggaran' : 'catatan')+'</a>' : (p.keluar ? ' &middot; <span title="Berapa kali santri meninggalkan layar ujian" style="color:#b45309">keluar layar '+p.keluar+'x</span>' : ''))+
+              (p.status === 'Selesai' && !p.terkirim ? ' &middot; <span style="color:#b91c1c">nilai belum terkirim</span>' : '')+'</div></td>' +
               '<td style="color:'+(warna[p.status]||'#334155')+';font-weight:600;font-size:12.5px">'+esc(p.status)+'</td><td style="text-align:center">'+(p.terjawab != null ? p.terjawab + '/' + u.jumlahSoal : '')+'</td>' +
               '<td style="text-align:center">'+(p.benar != null ? p.benar : '')+'</td><td style="text-align:center;font-weight:800">'+(p.nilai != null ? cbtAngka(p.nilai) : '')+'</td>' +
               '<td style="text-align:right;white-space:nowrap">'+((p.status === 'Mengerjakan' || p.status === 'Waktu habis') ? '<button class="small secondary chAkhiri" data-n="'+esc(p.nisn)+'" title="Akhiri & nilai sekarang">Akhiri</button> ' : '')+
@@ -6798,15 +6833,21 @@
         document.getElementById('chKirim').onclick = function(){ var b = this; b.disabled = true; apiPrm('cbtKirimNilai', {id: id}).then(function(r){ b.disabled = false; alert(r.ok ? (r.data.ok ? r.data.dikirim + ' nilai masuk ke Nilai ' + u.jenis + ' kelas ' + u.kelas + '.' : r.data.error) : r.error); ambil(); }); };
         var bt = document.getElementById('chTutup'); if (bt) bt.onclick = function(){ D.ujian = D.ujian.length ? D.ujian : [u]; if (!D.ujian.some(function(x){ return x.id === u.id; })) D.ujian.push(u); ubahStatus(u.id, 'Selesai', bt, function(){ bersih(); hasil(id); }); };
         c.querySelectorAll('.chReset').forEach(function(b){ b.onclick = function(){ if (!confirm('Hapus hasil ' + b.dataset.nm + ' agar bisa mengulang dari awal?\n\nJawaban dan waktunya dihapus. Nilai yang sudah masuk ke Nilai ' + u.jenis + ' tetap ada sampai santri menyelesaikan ujian lagi.')) return; apiPrm('cbtResetPeserta', {id: id, nisn: b.dataset.n}).then(function(r){ if (!r.ok) alert(r.error); ambil(); }); }; });
+        c.querySelectorAll('.chLog').forEach(function(a){ a.onclick = function(e){
+          e.preventDefault();
+          var p = H.peserta.find(function(x){ return x.nisn === a.dataset.n; }); if (!p) return;
+          alert('Catatan kunci perangkat: ' + p.nama + (p.perangkat ? ' (' + p.perangkat + ')' : '') + '\n\n' + (p.log || []).map(function(e){ return e.jam + '  ' + (CBT_LOG[e.j] || e.j); }).join('\n'));
+        }; });
         c.querySelectorAll('.chAkhiri').forEach(function(b){ b.onclick = function(){ if (!confirm('Akhiri ujian santri ini sekarang dan nilai dari jawaban yang tersimpan?')) return; apiPrm('cbtTutupPeserta', {id: id, nisn: b.dataset.n}).then(function(r){ if (!r.ok) alert(r.error); ambil(); }); }; });
       }
     }
     function excel(H){
       if (typeof XLSX === 'undefined') { alert('Pustaka Excel belum termuat. Periksa koneksi internet lalu muat ulang aplikasi.'); return; }
       var u = H.ujian, wb = XLSX.utils.book_new();
-      var aoa = [[u.judul], ['Mata pelajaran: ' + u.mapel + '  |  Kelas: ' + u.kelas + '  |  Jenis nilai: ' + u.jenis + '  |  ' + u.jumlahSoal + ' soal'], [], ['No', 'NISN', 'Nama', 'Status', 'Mulai', 'Selesai', 'Dijawab', 'Benar', 'Nilai', 'Keluar layar']];
-      H.peserta.forEach(function(p, i){ aoa.push([i + 1, p.nisn, p.nama, p.status, p.mulai || '', p.selesai || '', p.terjawab, p.benar, p.nilai, p.keluar || 0]); });
-      XLSX.utils.book_append_sheet(wb, lagSheet(aoa, [5, 14, 30, 13, 17, 17, 9, 8, 8, 12]), 'Hasil');
+      var aoa = [[u.judul], ['Mata pelajaran: ' + u.mapel + '  |  Kelas: ' + u.kelas + '  |  Jenis nilai: ' + u.jenis + '  |  ' + u.jumlahSoal + ' soal'], [], ['No', 'NISN', 'Nama', 'Status', 'Mulai', 'Selesai', 'Dijawab', 'Benar', 'Nilai', 'Keluar layar', 'Perangkat', 'Pelanggaran', 'Catatan kunci']];
+      H.peserta.forEach(function(p, i){ aoa.push([i + 1, p.nisn, p.nama, p.status, p.mulai || '', p.selesai || '', p.terjawab, p.benar, p.nilai, p.keluar || 0, p.perangkat || '', cbtPelanggaran(p.log),
+        (p.log || []).map(function(e){ return e.jam + ' ' + (CBT_LOG[e.j] || e.j); }).join('; ')]); });
+      XLSX.utils.book_append_sheet(wb, lagSheet(aoa, [5, 14, 30, 13, 17, 17, 9, 8, 8, 12, 17, 12, 60]), 'Hasil');
       var ab = [['Analisis soal: ' + u.judul], [], ['No', 'Pertanyaan', 'Kunci', 'Menjawab', 'Benar', '% Benar'].concat(CBT_HURUF.map(function(h){ return 'Pilih ' + h; }))];
       H.butir.forEach(function(b){ ab.push([b.no, b.teks, CBT_HURUF[b.kunci] || '', b.jawab, b.benar, b.jawab ? Math.round(b.benar / b.jawab * 100) : ''].concat(CBT_HURUF.map(function(_, j){ return j < b.pilih.length ? b.pilih[j] : ''; }))); });
       XLSX.utils.book_append_sheet(wb, lagSheet(ab, [5, 60, 7, 10, 8, 9, 8, 8, 8, 8, 8]), 'Analisis Soal');

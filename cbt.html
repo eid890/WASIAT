@@ -69,6 +69,16 @@ label{display:block;font-weight:700;font-size:14px;margin:14px 0 6px}
 .nilai{font-size:64px;font-weight:900;color:var(--g);line-height:1;margin:10px 0 4px;text-align:center}
 .center{text-align:center}
 [hidden]{display:none!important}
+/* mode kunci perangkat (aplikasi WASIAT Ujian) */
+.kunci{position:fixed;inset:0;z-index:80;background:#0b3a66;color:#fff;display:flex;align-items:center;justify-content:center;padding:20px;overflow:auto}
+.kunci .kotak{background:#fff;color:var(--ink);border-radius:20px;padding:22px 18px;max-width:440px;width:100%;text-align:center;box-shadow:0 10px 40px rgba(0,0,0,.3)}
+.kunci .ikon{font-size:46px;line-height:1}
+.kunci h2{margin:8px 0 6px;font-size:20px}
+.kunci p{margin:6px 0;font-size:15px;color:var(--mute)}
+.kunci .in{text-align:center;letter-spacing:6px;font-weight:800;font-size:24px;margin-top:12px}
+.kunci.merah{background:#7f1d1d}
+.bkunci{background:rgba(255,255,255,.14);color:#fff;padding:6px 10px;font-size:13px;font-weight:700;border-radius:10px;flex:none}
+.labkunci{display:inline-block;background:#e8f3fc;color:var(--g);border-radius:999px;padding:3px 10px;font-size:12.5px;font-weight:700;margin-bottom:6px}
 @media (min-width:700px){.qtext{font-size:20px}}
 </style>
 </head>
@@ -87,6 +97,11 @@ label{display:block;font-weight:700;font-size:14px;margin:14px 0 6px}
       <button class="btn" id="bMasuk" type="submit">Masuk</button>
     </form>
     <p class="mute" style="margin:14px 0 0">PIN sama dengan <b>PIN belanja di kantin</b>. Lupa PIN? Minta bantuan Admin atau wali kelas.</p>
+    <div id="infoApp" hidden style="margin-top:14px;border-top:1px dashed var(--line);padding-top:12px;text-align:center">
+      <span class="labkunci" id="labApp">&#128274; Aplikasi WASIAT Ujian</span>
+      <p class="mute" style="margin:4px 0 0">Selama ujian perangkat terkunci. Keluar hanya dengan PIN Pengawas.</p>
+      <button class="btn sek" id="bKeluarApp" type="button" hidden style="margin-top:10px">Keluar dari aplikasi (PIN)</button>
+    </div>
   </div></main>
 </section>
 
@@ -104,7 +119,7 @@ label{display:block;font-weight:700;font-size:14px;margin:14px 0 6px}
 
 <!-- 3. UJIAN -->
 <section id="vUjian" hidden>
-  <div class="bar"><div class="wrap"><div class="mp" id="uMapel">-</div><span class="sync" id="uSync" title="Status penyimpanan"></span><div class="jam" id="uJam">--:--</div></div></div>
+  <div class="bar"><div class="wrap"><div class="mp" id="uMapel">-</div><span class="sync" id="uSync" title="Status penyimpanan"></span><div class="jam" id="uJam">--:--</div><button type="button" class="bkunci" id="bKunciKeluar" hidden title="Keluar dari ujian (perlu PIN Pengawas)">&#128274; Keluar</button></div></div>
   <main class="wrap">
     <div class="qhead"><span class="qno" id="uNo">Soal 1 dari 1</span><button class="qbtn" id="bDaftar" type="button">&#9776; Daftar soal</button></div>
     <img class="qimg" id="uImg" alt="" hidden>
@@ -144,39 +159,96 @@ label{display:block;font-weight:700;font-size:14px;margin:14px 0 6px}
   <button class="btn sek" type="button" data-tutup style="margin-top:10px">Periksa lagi</button>
 </div></div>
 
+<!-- kunci belum aktif (Android: sematkan layar) -->
+<div class="kunci" id="pAktifkan" hidden><div class="kotak">
+  <div class="ikon">&#128274;</div>
+  <h2>Kunci layar dulu</h2>
+  <p>Soal baru tampil setelah layar terkunci. Tekan <b>Kunci layar</b>, lalu pilih <b>Sematkan / Pin / Mulai</b> pada pertanyaan yang muncul.</p>
+  <button class="btn" type="button" id="bAktifkan">&#128274; Kunci layar</button>
+  <button class="btn sek" type="button" id="bCaraSemat" style="margin-top:10px">Pertanyaan tidak muncul? Buka pengaturan</button>
+  <p style="font-size:13px;margin-top:10px">Di pengaturan, cari <b>Sematkan aplikasi / Penyematan layar / Screen pinning</b> lalu aktifkan.</p>
+</div></div>
+
+<!-- ujian dijeda karena keluar dari layar -->
+<div class="kunci merah" id="pJeda" hidden><div class="kotak">
+  <div class="ikon">&#9940;</div>
+  <h2>Ujian dijeda</h2>
+  <p id="jedaSebab">Kamu keluar dari layar ujian.</p>
+  <p><b>Panggil pengawas</b> untuk memasukkan PIN agar bisa melanjutkan. Waktu ujian tetap berjalan.</p>
+  <input class="in" id="iPinJeda" type="password" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="PIN">
+  <div id="eJeda" class="err" hidden></div>
+  <button class="btn" type="button" id="bLanjutJeda">Lanjutkan ujian</button>
+</div></div>
+
+<!-- keluar dengan PIN -->
+<div class="kunci" id="pKeluarPin" hidden><div class="kotak">
+  <div class="ikon">&#128273;</div>
+  <h2 id="kpJudul">Keluar dari ujian</h2>
+  <p id="kpTeks">Masukkan PIN Pengawas untuk membuka kunci perangkat.</p>
+  <input class="in" id="iPinKeluar" type="password" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="PIN">
+  <div id="eKeluarPin" class="err" hidden></div>
+  <button class="btn" type="button" id="bKeluarPinOk">Buka kunci</button>
+  <button class="btn sek" type="button" id="bKeluarPinBatal" style="margin-top:10px">Batal</button>
+</div></div>
+
 <script>
 (function(){
   var URL_GAS = (window.WASIAT_CONFIG && window.WASIAT_CONFIG.webAppUrl) || '';
   var $ = function(s){ return document.querySelector(s); };
   var esc = function(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); };
-  var S = null, idx = 0, jaw = {}, ragu = {}, keluar = 0, kotor = false, batas = 0, tJam = null, tSync = null, menyimpan = false, selesai = false;
+  var S = null, idx = 0, jaw = {}, ragu = {}, keluar = 0, kotor = false, batas = 0, tJam = null, tSync = null, menyimpan = false, selesai = false, log = [];
+
+  // ---------- jembatan aplikasi WASIAT Ujian (Android / Windows) ----------
+  // Di aplikasi: perangkat dikunci selama ujian; keluar / lanjut setelah pelanggaran hanya dengan PIN Pengawas.
+  var APP = (function(){
+    try { if (window.WasiatApp && typeof WasiatApp.ujianKunci === 'function') return 'android'; } catch(e){}
+    try { if (window.wasiatUjian && typeof wasiatUjian.kunci === 'function') return 'windows'; } catch(e){}
+    return 'browser';
+  })();
+  var K = {
+    app: APP !== 'browser',
+    kunci: function(){ try { if (APP === 'android') WasiatApp.ujianKunci(); else if (APP === 'windows') wasiatUjian.kunci(); } catch(e){} },
+    buka: function(){ try { if (APP === 'android') WasiatApp.ujianBuka(); else if (APP === 'windows') wasiatUjian.buka(); } catch(e){} },
+    terkunci: function(){ try { if (APP === 'android') return WasiatApp.ujianStatus() === 'terkunci'; } catch(e){ return false; } return APP === 'windows'; },
+    keluarApp: function(){ try { if (APP === 'windows') wasiatUjian.keluar(); else if (APP === 'android') WasiatApp.ujianTutupAplikasi(); } catch(e){} },
+    pengaturan: function(){ try { if (APP === 'android') WasiatApp.ujianBukaPengaturan(); } catch(e){} }
+  };
+  var ALAT = (function(){ try { var a = localStorage.getItem('cbt-alat'); if (!a) { a = 'A' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); localStorage.setItem('cbt-alat', a); } return a; } catch(e){ return 'umum'; } })();
+  var NAMA_PELANGGARAN = {'keluar-aplikasi': 'Kamu meninggalkan aplikasi ujian.', 'fokus-hilang': 'Layar ujian tertutup jendela atau aplikasi lain.', 'kunci-dilepas': 'Kunci layar dilepas.',
+    'layar-terbagi': 'Layar dibagi dengan aplikasi lain.', 'minimize': 'Jendela ujian diperkecil.', 'tombol-terlarang': 'Kombinasi tombol terlarang ditekan.', 'monitor-ganda': 'Terdeteksi monitor tambahan.', 'tutup-paksa': 'Ada percobaan menutup aplikasi.'};
 
   function panggil(action, payload){
     return fetch(URL_GAS, {method:'POST', body: JSON.stringify({modul:'premium', action:action, payload:payload})}).then(function(r){ return r.json(); });
   }
   function tampil(id){ ['vMasuk','vSiap','vUjian','vHasil'].forEach(function(v){ $('#'+v).hidden = v !== id; }); window.scrollTo(0, 0); }
-  function simpanLokal(){ if (!S) return; try { localStorage.setItem('cbt-j-' + S.kunci, JSON.stringify({jaw: jaw, ragu: ragu, keluar: keluar})); } catch(e){} }
+  function simpanLokal(){ if (!S) return; try { localStorage.setItem('cbt-j-' + S.kunci, JSON.stringify({jaw: jaw, ragu: ragu, keluar: keluar, log: log.slice(-60)})); } catch(e){} }
   function bacaLokal(k){ try { return JSON.parse(localStorage.getItem('cbt-j-' + k) || 'null'); } catch(e){ return null; } }
-  function hapusLokal(k){ try { localStorage.removeItem('cbt-j-' + k); sessionStorage.removeItem('cbt-masuk'); } catch(e){} }
+  function hapusLokal(k){ try { localStorage.removeItem('cbt-j-' + k); localStorage.removeItem('cbt-jeda-' + k); sessionStorage.removeItem('cbt-masuk'); } catch(e){} }
 
   // ---------- masuk ----------
   try { var ingat = JSON.parse(localStorage.getItem('cbt-nisn') || 'null'); if (ingat) $('#iNisn').value = ingat; } catch(e){}
   $('#iToken').addEventListener('input', function(){ this.value = this.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); });
   $('#fMasuk').onsubmit = function(e){ e.preventDefault(); masuk({nisn: $('#iNisn').value.trim(), pin: $('#iPin').value.trim(), token: $('#iToken').value.trim()}, true); };
+  if (K.app) {
+    $('#infoApp').hidden = false;
+    $('#labApp').innerHTML = '&#128274; Aplikasi WASIAT Ujian ' + (APP === 'android' ? 'Android' : 'Windows');
+    $('#bKeluarApp').hidden = APP !== 'windows';   // di Windows aplikasi terkunci sejak dibuka
+    $('#bKeluarApp').onclick = function(){ bukaPinKeluar('aplikasi'); };
+  }
   function masuk(kred, tampilkanSiap){
     var b = $('#bMasuk'), er = $('#eMasuk'); er.hidden = true;
     if (!URL_GAS) { er.hidden = false; er.textContent = 'Alamat server belum diatur. Hubungi admin.'; return; }
     b.disabled = true; b.textContent = 'Memeriksa...';
-    panggil('cbtMasuk', kred).then(function(r){
+    panggil('cbtMasuk', Object.assign({perangkat: APP}, kred)).then(function(r){
       b.disabled = false; b.textContent = 'Masuk';
       if (!r.ok) { tampil('vMasuk'); er.hidden = false; er.textContent = r.error || 'Gagal masuk.'; return; }
       try { localStorage.setItem('cbt-nisn', JSON.stringify(kred.nisn)); sessionStorage.setItem('cbt-masuk', JSON.stringify(kred)); } catch(e){}
       var d = r.data;
       if (d.selesai) { tampilHasil(d); return; }
-      S = d; S.kunci = d.sesi.split('.').slice(0, 3).join('.');
+      S = d; S.kunci = d.sesi.split('.').slice(0, 3).join('.'); log = []; selesai = false; keluar = 0;
       jaw = d.jawaban || {}; ragu = {}; (d.ragu || []).forEach(function(id){ ragu[id] = 1; });
       var lok = bacaLokal(S.kunci);   // jawaban di HP ini lebih baru daripada yang terakhir tersinkron
-      if (lok) { Object.keys(lok.jaw || {}).forEach(function(k){ jaw[k] = lok.jaw[k]; }); ragu = lok.ragu || ragu; keluar = lok.keluar || 0; kotor = true; }
+      if (lok) { Object.keys(lok.jaw || {}).forEach(function(k){ jaw[k] = lok.jaw[k]; }); ragu = lok.ragu || ragu; keluar = lok.keluar || 0; log = lok.log || []; kotor = true; }
       batas = Date.now() + d.sisaDetik * 1000;
       $('#sJudul').textContent = d.ujian.judul; $('#sNama').textContent = d.santri.nama; $('#sKelas').textContent = d.santri.kelas;
       $('#sMapel').textContent = d.ujian.mapel; $('#sJml').textContent = d.soal.length + ' soal pilihan ganda';
@@ -196,7 +268,83 @@ label{display:block;font-weight:700;font-size:14px;margin:14px 0 6px}
     var pertama = S.soal.findIndex(function(q){ return jaw[q.id] === undefined; }); idx = pertama < 0 ? 0 : pertama;
     gambar(); jalankanJam();
     clearInterval(tSync); tSync = setInterval(function(){ if (kotor) sinkron(); }, 30000);
+    if (K.app) {
+      $('#bKunciKeluar').hidden = false;
+      K.kunci(); pastikanTerkunci();
+      var jeda = null; try { jeda = localStorage.getItem('cbt-jeda-' + S.kunci); } catch(e){}
+      if (jeda) tampilJeda(jeda);   // muat ulang tidak bisa melewati jeda
+    }
   }
+  // ---------- kunci perangkat ----------
+  var tCekKunci = null;
+  function pastikanTerkunci(){
+    clearInterval(tCekKunci);
+    var mulaiCek = Date.now();
+    function cek(){
+      if (!S || selesai || $('#vUjian').hidden) { clearInterval(tCekKunci); $('#pAktifkan').hidden = true; return; }
+      var ok = K.terkunci();
+      if (ok) { $('#pAktifkan').hidden = true; return; }
+      if (Date.now() - mulaiCek > 2500) $('#pAktifkan').hidden = false;
+    }
+    tCekKunci = setInterval(cek, 1000); setTimeout(cek, 400);
+  }
+  $('#bAktifkan').onclick = function(){ K.kunci(); };
+  $('#bCaraSemat').onclick = function(){ K.pengaturan(); };
+  function pelanggaran(jenis){
+    if (!S || selesai || $('#vUjian').hidden) return;
+    keluar++; log.push({t: Date.now(), j: String(jenis || 'keluar-aplikasi')});
+    kotor = true; simpanLokal(); sinkron();
+    try { localStorage.setItem('cbt-jeda-' + S.kunci, String(jenis || 'keluar-aplikasi')); } catch(e){}
+    tampilJeda(jenis);
+  }
+  window.wasiatUjianPelanggaran = function(jenis){ setTimeout(function(){ pelanggaran(jenis); }, 0); };
+  function tampilJeda(jenis){
+    $('#jedaSebab').textContent = (NAMA_PELANGGARAN[jenis] || 'Kamu keluar dari layar ujian.') + ' (tercatat ' + keluar + 'x)';
+    $('#eJeda').hidden = true; $('#iPinJeda').value = ''; $('#pJeda').hidden = false;
+    $('#pDaftar').hidden = true;
+  }
+  $('#bLanjutJeda').onclick = function(){
+    var b = this, er = $('#eJeda'), pin = $('#iPinJeda').value.trim(); er.hidden = true;
+    if (pin.length < 4) { er.hidden = false; er.textContent = 'Masukkan PIN Pengawas.'; return; }
+    b.disabled = true; b.textContent = 'Memeriksa...';
+    panggil('cbtBukaKunci', {sesi: S.sesi, pin: pin, tujuan: 'lanjut'}).then(function(r){
+      b.disabled = false; b.textContent = 'Lanjutkan ujian';
+      if (!r.ok) { er.hidden = false; er.textContent = r.error || 'PIN tidak diterima.'; $('#iPinJeda').value = ''; return; }
+      try { localStorage.removeItem('cbt-jeda-' + S.kunci); } catch(e){}
+      $('#pJeda').hidden = true; K.kunci(); pastikanTerkunci();
+    }).catch(function(){ b.disabled = false; b.textContent = 'Lanjutkan ujian'; er.hidden = false; er.textContent = 'Butuh internet untuk memeriksa PIN. Periksa sambungan lalu coba lagi.'; });
+  };
+  // Keluar: dari ujian (PIN pengawas ujian ini) atau dari aplikasi di layar masuk (Windows)
+  var tujuanKeluar = '';
+  function bukaPinKeluar(tujuan){
+    tujuanKeluar = tujuan;
+    $('#kpJudul').textContent = tujuan === 'aplikasi' ? 'Keluar dari aplikasi' : 'Keluar dari ujian';
+    $('#kpTeks').innerHTML = tujuan === 'aplikasi' ? 'Masukkan <b>PIN Pengawas</b> ujian yang sedang dibuka atau <b>PIN Admin Ujian</b>.' :
+      'Masukkan <b>PIN Pengawas</b>. Jawaban tersimpan; santri bisa masuk lagi selama waktu ujian masih ada.';
+    $('#eKeluarPin').hidden = true; $('#iPinKeluar').value = ''; $('#pKeluarPin').hidden = false;
+    setTimeout(function(){ $('#iPinKeluar').focus(); }, 50);
+  }
+  $('#bKunciKeluar').onclick = function(){ bukaPinKeluar('ujian'); };
+  $('#bKeluarPinBatal').onclick = function(){ $('#pKeluarPin').hidden = true; };
+  $('#bKeluarPinOk').onclick = function(){
+    var b = this, er = $('#eKeluarPin'), pin = $('#iPinKeluar').value.trim(); er.hidden = true;
+    if (pin.length < 4) { er.hidden = false; er.textContent = 'Masukkan PIN (4-8 angka).'; return; }
+    b.disabled = true; b.textContent = 'Memeriksa...';
+    var aksi = tujuanKeluar === 'aplikasi' ? panggil('cbtCekPinKeluar', {pin: pin, alat: ALAT}) : panggil('cbtBukaKunci', {sesi: S.sesi, pin: pin, tujuan: 'keluar'});
+    aksi.then(function(r){
+      b.disabled = false; b.textContent = 'Buka kunci';
+      if (!r.ok) { er.hidden = false; er.textContent = r.error || 'PIN tidak diterima.'; $('#iPinKeluar').value = ''; return; }
+      $('#pKeluarPin').hidden = true;
+      if (tujuanKeluar === 'aplikasi') { K.keluarApp(); return; }
+      var k = S.kunci;
+      Promise.resolve(kotor ? sinkron() : null).then(function(){
+        clearInterval(tJam); clearInterval(tSync); clearInterval(tCekKunci);
+        try { localStorage.removeItem('cbt-jeda-' + k); sessionStorage.removeItem('cbt-masuk'); } catch(e){}
+        S = null; K.buka(); $('#pJeda').hidden = true; $('#pAktifkan').hidden = true; $('#bKunciKeluar').hidden = true;
+        $('#iPin').value = ''; tampil('vMasuk');
+      });
+    }).catch(function(){ b.disabled = false; b.textContent = 'Buka kunci'; er.hidden = false; er.textContent = 'Butuh internet untuk memeriksa PIN.'; });
+  };
   function gambar(){
     var q = S.soal[idx]; if (!q) return;
     $('#uNo').textContent = 'Soal ' + (idx + 1) + ' dari ' + S.soal.length;
@@ -234,7 +382,7 @@ label{display:block;font-weight:700;font-size:14px;margin:14px 0 6px}
   function sinkron(){
     if (menyimpan || selesai || !S) return Promise.resolve();
     menyimpan = true; kotor = false; tandaSync();
-    return panggil('cbtSimpanJawaban', {sesi: S.sesi, jawaban: jaw, ragu: Object.keys(ragu), keluar: keluar}).then(function(r){
+    return panggil('cbtSimpanJawaban', {sesi: S.sesi, jawaban: jaw, ragu: Object.keys(ragu), keluar: keluar, log: log.slice(-60)}).then(function(r){
       menyimpan = false;
       if (!r.ok) { kotor = true; tandaSync(true); if (/direset|masuk ulang|tidak sah/i.test(r.error || '')) { alert(r.error); location.reload(); } return; }
       if (r.data.selesai) { selesaiLokal(); tampilHasil(r.data); return; }
@@ -245,7 +393,7 @@ label{display:block;font-weight:700;font-size:14px;margin:14px 0 6px}
   function kirimSelesai(otomatis){
     var b = $('#bKirim'), er = $('#eSelesai');
     b.disabled = true; b.textContent = 'Mengirim...'; er.hidden = true;
-    panggil('cbtSelesai', {sesi: S.sesi, jawaban: jaw, ragu: Object.keys(ragu), keluar: keluar}).then(function(r){
+    panggil('cbtSelesai', {sesi: S.sesi, jawaban: jaw, ragu: Object.keys(ragu), keluar: keluar, log: log.slice(-60)}).then(function(r){
       b.disabled = false; b.textContent = 'Ya, selesai dan kirim';
       if (!r.ok) { $('#pSelesai').hidden = false; er.hidden = false; er.textContent = r.error + ' Jawaban tetap tersimpan di HP ini.'; return; }
       selesaiLokal(); tampilHasil(r.data);
@@ -255,7 +403,7 @@ label{display:block;font-weight:700;font-size:14px;margin:14px 0 6px}
       if (otomatis) $('#pRingkas').innerHTML = '<b>Waktu habis.</b> Jawabanmu akan dikirim begitu internet tersambung.';
     });
   }
-  function selesaiLokal(){ selesai = true; clearInterval(tJam); clearInterval(tSync); if (S) hapusLokal(S.kunci); }
+  function selesaiLokal(){ selesai = true; clearInterval(tJam); clearInterval(tSync); clearInterval(tCekKunci); if (S) hapusLokal(S.kunci); }
   function jalankanJam(){
     clearInterval(tJam);
     function detak(){
@@ -269,17 +417,20 @@ label{display:block;font-weight:700;font-size:14px;margin:14px 0 6px}
   }
   function tampilHasil(d){
     $('#pSelesai').hidden = true; $('#pDaftar').hidden = true;
+    // ujian sudah selesai: kunci perangkat dilepas (Windows tetap di layar penuh sampai keluar dengan PIN)
+    $('#pJeda').hidden = true; $('#pAktifkan').hidden = true; $('#bKunciKeluar').hidden = true; clearInterval(tCekKunci);
+    if (K.app) K.buka();
     $('#hJudul').textContent = d.judul || 'Ujian selesai';
     $('#hNama').innerHTML = '<b>' + esc(d.nama || '') + '</b><br><span class="mute">' + esc(d.mapel || '') + '</span>';
     $('#hNilai').innerHTML = d.tampilkanNilai && d.nilai != null ? '<div class="nilai">' + String(d.nilai).replace('.', ',') + '</div><div class="mute">Benar ' + d.benar + ' dari ' + d.jumlah + ' soal</div>' : '<p style="margin:14px 0">Nilai akan diumumkan oleh ustadz/ustadzah.</p>';
     tampil('vHasil');
   }
-  $('#bKeluar').onclick = function(){ try { sessionStorage.removeItem('cbt-masuk'); } catch(e){} S = null; $('#iPin').value = ''; $('#iToken').value = ''; tampil('vMasuk'); };
+  $('#bKeluar').onclick = function(){ try { sessionStorage.removeItem('cbt-masuk'); } catch(e){} S = null; selesai = false; $('#iPin').value = ''; $('#iToken').value = ''; tampil('vMasuk'); };
 
   // keluar dari layar ujian (pindah aplikasi/tab) dicatat; jawaban dikirim saat itu juga
   document.addEventListener('visibilitychange', function(){
-    if (!S || selesai || $('#vUjian').hidden) return;
-    if (document.visibilityState === 'hidden') { keluar++; kotor = true; simpanLokal(); sinkron(); }
+    if (!S || selesai || $('#vUjian').hidden || K.app) return;   // di aplikasi, pelanggaran dilaporkan aplikasinya
+    if (document.visibilityState === 'hidden') { keluar++; log.push({t: Date.now(), j: 'pindah-tab'}); kotor = true; simpanLokal(); sinkron(); }
   });
   window.addEventListener('beforeunload', function(e){ if (S && !selesai && !$('#vUjian').hidden) { simpanLokal(); e.preventDefault(); e.returnValue = ''; } });
   window.addEventListener('online', function(){ if (kotor) sinkron(); });
