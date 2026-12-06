@@ -37,6 +37,19 @@
             </intent-filter>
         </activity>
 
+        <!-- Ikon kedua "WASIAT Ujian": langsung membuka halaman ujian CBT -->
+        <activity-alias
+            android:name=".UjianCBT"
+            android:targetActivity=".MainActivity"
+            android:label="WASIAT Ujian"
+            android:icon="@mipmap/ic_launcher"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
         <activity
             android:name=".AlarmActivity"
             android:exported="false"

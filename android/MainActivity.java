@@ -2,6 +2,7 @@ package id.ponpeswu.wasiat;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.ActivityManager;
 import android.app.AlarmManager;
 import android.app.Dialog;
 import android.app.DownloadManager;
@@ -20,6 +21,8 @@ import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.Message;
+import android.os.PowerManager;
+import android.os.SystemClock;
 import android.print.PrintAttributes;
 import android.print.PrintDocumentAdapter;
 import android.print.PrintManager;
@@ -30,6 +33,7 @@ import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
+import android.view.WindowManager;
 import android.webkit.CookieManager;
 import android.webkit.DownloadListener;
 import android.webkit.JavascriptInterface;
@@ -65,6 +69,90 @@ public class MainActivity extends Activity {
     private PermissionRequest mintaKamera;
     private final Handler utama = new Handler(Looper.getMainLooper());
 
+    // ---- Mode ujian CBT (kunci perangkat) ----
+    // Selama ujian: layar disematkan (screen pinning) sehingga tombol Beranda/Terbaru/notifikasi
+    // tidak bisa dipakai, layar penuh, tangkapan layar diblokir. Setiap upaya keluar dilaporkan ke
+    // halaman ujian, yang lalu menjeda ujian sampai pengawas memasukkan PIN.
+    boolean modeUjian = false;
+    boolean pernahTerkunci = false;
+    boolean sedangJeda = false;   // activity sedang di latar belakang (onPause)
+    long sejakTerkunci = 0, terakhirLapor = 0;
+    String laporTertunda = null;
+    private final Runnable pantauKunci = new Runnable() {
+        @Override public void run() {
+            if (!modeUjian) return;
+            boolean kunci = sedangTerkunci();
+            if (kunci) {
+                if (!pernahTerkunci) { pernahTerkunci = true; sejakTerkunci = SystemClock.elapsedRealtime(); }
+            } else if (pernahTerkunci && !sedangJeda) {
+                // kunci dilepas (mis. tombol Kembali + Terbaru ditahan): laporkan lalu kunci lagi
+                pernahTerkunci = false;
+                lapor("kunci-dilepas");
+                try { startLockTask(); } catch (Exception ignored) {}
+            }
+            utama.postDelayed(this, 1500);
+        }
+    };
+
+    boolean sedangTerkunci() {
+        try {
+            ActivityManager am = (ActivityManager) getSystemService(Context.ACTIVITY_SERVICE);
+            return am != null && am.getLockTaskModeState() != ActivityManager.LOCK_TASK_MODE_NONE;
+        } catch (Exception e) { return false; }
+    }
+
+    void lapor(String jenis) {
+        long kini = SystemClock.elapsedRealtime();
+        if (kini - terakhirLapor < 3000) return;   // satu kejadian sering memicu beberapa sinyal sekaligus
+        terakhirLapor = kini;
+        if (web != null) web.evaluateJavascript("window.wasiatUjianPelanggaran&&wasiatUjianPelanggaran('" + jenis + "')", null);
+    }
+
+    void layarUjian(boolean ya) {
+        Window w = getWindow();
+        View d = w.getDecorView();
+        if (ya) {
+            w.addFlags(WindowManager.LayoutParams.FLAG_SECURE | WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            d.setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_FULLSCREEN
+                    | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
+        } else {
+            w.clearFlags(WindowManager.LayoutParams.FLAG_SECURE | WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            d.setSystemUiVisibility(View.SYSTEM_UI_FLAG_VISIBLE);
+        }
+    }
+
+    void mulaiUjian() {
+        modeUjian = true;
+        layarUjian(true);
+        if (!sedangTerkunci()) {
+            try { startLockTask(); } catch (Exception e) {
+                Toast.makeText(this, "Kunci layar tidak dapat diaktifkan: " + e.getMessage(), Toast.LENGTH_LONG).show();
+            }
+        }
+        utama.removeCallbacks(pantauKunci);
+        utama.postDelayed(pantauKunci, 800);
+    }
+
+    void akhiriUjian() {
+        modeUjian = false;
+        pernahTerkunci = false;
+        laporTertunda = null;
+        utama.removeCallbacks(pantauKunci);
+        if (sedangTerkunci()) { try { stopLockTask(); } catch (Exception ignored) {} }
+        layarUjian(false);
+    }
+
+    boolean layarMenyala() {
+        try {
+            PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+            return pm == null || pm.isInteractive();
+        } catch (Exception e) { return true; }
+    }
+
+    static boolean dariIkonUjian(Intent i) {
+        return i != null && i.getComponent() != null && i.getComponent().getClassName().endsWith("UjianCBT");
+    }
+
     // Penyesuaian kecil untuk WebView: unduhan blob, cetak, jendela baru
     static final String SHIM =
             "(function(){if(window.__wasiatShim)return;window.__wasiatShim=1;" +
@@ -97,6 +185,7 @@ public class MainActivity extends Activity {
     }
 
     private String alamatAwal(Intent i) {
+        if (dariIkonUjian(i)) return SITUS + "cbt";
         String buka = i == null ? null : i.getStringExtra("buka");
         return buka != null ? SITUS + "?buka=" + Uri.encode(buka) : SITUS;
     }
@@ -106,8 +195,9 @@ public class MainActivity extends Activity {
         super.onNewIntent(i);
         setIntent(i);
         tutupNotif(i);
+        if (dariIkonUjian(i) && web != null && !modeUjian) { web.loadUrl(SITUS + "cbt"); return; }
         String buka = i.getStringExtra("buka");
-        if (buka != null && web != null) {
+        if (buka != null && web != null && !modeUjian) {
             web.evaluateJavascript("window.wasiatBuka?wasiatBuka('" + buka.replaceAll("[^a-z]", "") + "'):location.assign('" + SITUS + "?buka=" + buka.replaceAll("[^a-z]", "") + "')", null);
         }
     }
@@ -130,6 +220,12 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        sedangJeda = false;
+        if (modeUjian) {
+            layarUjian(true);
+            if (!sedangTerkunci()) { try { startLockTask(); } catch (Exception ignored) {} }
+            if (laporTertunda != null) { final String j = laporTertunda; laporTertunda = null; utama.postDelayed(new Runnable() { @Override public void run() { lapor(j); } }, 600); }
+        }
         if (web != null) {
             web.onResume();
             web.evaluateJavascript("window.wasiatSegarkanAlarm&&wasiatSegarkanAlarm()", null);
@@ -139,6 +235,9 @@ public class MainActivity extends Activity {
     @Override
     protected void onPause() {
         super.onPause();
+        sedangJeda = true;
+        // keluar dari aplikasi saat ujian (telepon masuk, tombol, dsb.). Layar dimatikan tidak dihitung.
+        if (modeUjian && pernahTerkunci && layarMenyala()) laporTertunda = "keluar-aplikasi";
         if (web != null) web.onPause();
         CookieManager.getInstance().flush();
     }
@@ -312,7 +411,31 @@ public class MainActivity extends Activity {
     }
 
     @Override
+    public void onWindowFocusChanged(boolean fokus) {
+        super.onWindowFocusChanged(fokus);
+        if (modeUjian && fokus) layarUjian(true);
+        if (!modeUjian || fokus || !pernahTerkunci) return;
+        // jendela lain menutupi layar ujian (aplikasi melayang, panel sistem): dihitung bila > 2 detik
+        utama.postDelayed(new Runnable() {
+            @Override public void run() {
+                if (modeUjian && pernahTerkunci && !sedangJeda && !hasWindowFocus()
+                        && SystemClock.elapsedRealtime() - sejakTerkunci > 3000) lapor("fokus-hilang");
+            }
+        }, 2000);
+    }
+
+    @Override
+    public void onMultiWindowModeChanged(boolean multi) {
+        super.onMultiWindowModeChanged(multi);
+        if (modeUjian && multi) lapor("layar-terbagi");
+    }
+
+    @Override
     public void onBackPressed() {
+        if (modeUjian) {
+            Toast.makeText(this, "Tombol kembali tidak aktif selama ujian.", Toast.LENGTH_SHORT).show();
+            return;
+        }
         if (web != null && web.canGoBack()) web.goBack();
         else super.onBackPressed();
     }
@@ -500,6 +623,32 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface public void tutupJendela() {
             runOnUiThread(new Runnable() { @Override public void run() { if (milik == webPopup) tutupPopup(); } });
+        }
+
+        // ---- mode ujian CBT ----
+        @JavascriptInterface public void ujianKunci() {
+            runOnUiThread(new Runnable() { @Override public void run() { mulaiUjian(); } });
+        }
+
+        @JavascriptInterface public void ujianBuka() {
+            runOnUiThread(new Runnable() { @Override public void run() { akhiriUjian(); } });
+        }
+
+        @JavascriptInterface public String ujianStatus() {
+            return sedangTerkunci() ? "terkunci" : "tidak";
+        }
+
+        @JavascriptInterface public void ujianBukaPengaturan() {
+            runOnUiThread(new Runnable() {
+                @Override public void run() {
+                    try { startActivity(new Intent(Settings.ACTION_SECURITY_SETTINGS)); }
+                    catch (Exception e) { try { startActivity(new Intent(Settings.ACTION_SETTINGS)); } catch (Exception ignored) {} }
+                }
+            });
+        }
+
+        @JavascriptInterface public void ujianTutupAplikasi() {
+            runOnUiThread(new Runnable() { @Override public void run() { if (!modeUjian) finishAndRemoveTask(); } });
         }
 
         @JavascriptInterface public void bagikan(String teks) {
