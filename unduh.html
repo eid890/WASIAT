@@ -70,6 +70,21 @@
         <div><div class="ik">&#128241;</div><p style="margin:0"><b>Android</b><span>Pasang APK WASIAT di atas. Di layar HP akan muncul ikon kedua <b>WASIAT Ujian</b> yang langsung membuka halaman ujian. Saat ujian mulai, tekan <b>Sematkan/Pin</b> ketika diminta.</span></p></div>
         <div><div class="ik">&#128187;</div><p style="margin:0"><b>Windows 10 / 11 (64-bit)</b><span>Komputer langsung terkunci sejak aplikasi dibuka. Keluar dengan PIN Pengawas ujian yang sedang dibuka atau PIN Admin Ujian.</span></p></div>
       </div>
+      <details style="margin-top:10px;border-top:1px solid var(--garis)"><summary>&#128274; Android: kunci penuh untuk HP milik pondok (Kembali, Beranda, Terbaru tidak bisa dipakai sama sekali)</summary>
+        <p>Pada HP biasa, Android masih mengizinkan kunci layar dilepas dengan <b>menahan tombol Kembali + Terbaru</b> bersamaan (ujian langsung dijeda dan tercatat). Agar tombol itu benar-benar mati, HP ujian milik pondok bisa dijadikan <b>HP ujian</b> sekali saja lewat komputer:</p>
+        <ol style="margin-top:8px;font-size:14.5px;color:var(--redup)">
+          <li>Pasang APK WASIAT terbaru di HP itu.</li>
+          <li>Hapus dulu <b>semua akun</b> di HP (Setelan &rarr; Akun: Google, vivo, Xiaomi, dll.). Akun boleh ditambahkan lagi setelah langkah 5.</li>
+          <li>Aktifkan <b>Opsi pengembang</b> (ketuk <i>Nomor versi/Build number</i> 7 kali), lalu nyalakan <b>Debugging USB</b>. Di Xiaomi nyalakan juga <i>Debugging USB (Setelan keamanan)</i>.</li>
+          <li>Di komputer, pasang <a href="https://developer.android.com/tools/releases/platform-tools" target="_blank" rel="noopener">Android Platform Tools</a>, sambungkan HP dengan kabel USB, izinkan debugging di HP.</li>
+          <li>Ketik perintah ini di Command Prompt (folder platform-tools):<br><code style="background:#f1f5f9;padding:3px 6px;border-radius:6px;font-size:13px;word-break:break-all">adb shell dpm set-device-owner id.ponpeswu.wasiat/.AdminUjian</code><br>Bila muncul <i>Success</i>, HP sudah menjadi HP ujian.</li>
+          <li>Buka <b>WASIAT Ujian</b>: di halaman masuk tertulis <b>Kunci penuh aktif</b>.</li>
+        </ol>
+        <p>Untuk mengembalikan HP ke normal: buka WASIAT Ujian &rarr; <b>Lepas kunci penuh HP ini</b> &rarr; masukkan PIN Admin Ujian.</p>
+      </details>
+      <details><summary>&#128241; Android: HP pribadi santri</summary>
+        <p>Agar melepas kunci layar butuh sandi, buka <b>Setelan &rarr; Keamanan &rarr; Penyematan aplikasi / Sematkan layar</b>, lalu aktifkan <b>Minta PIN/pola sebelum melepas sematan</b>. Tombol Beranda dan Terbaru tetap tidak berfungsi selama ujian, tombol Kembali dimatikan oleh aplikasi.</p>
+      </details>
       <div style="text-align:center;margin-top:14px">
         <a class="tombol" href="https://github.com/eid890/WASIAT/releases/download/ujian-windows/WASIAT-Ujian-Setup.exe">&#11015;&#65039; Unduh WASIAT Ujian untuk Windows</a>
         <div class="ket">Bila Windows menampilkan <i>"Windows protected your PC"</i>, klik <b>More info &rarr; Run anyway</b>. Aplikasi ini resmi dari pondok, hanya belum memakai sertifikat berbayar.</div>

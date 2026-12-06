@@ -100,7 +100,9 @@ label{display:block;font-weight:700;font-size:14px;margin:14px 0 6px}
     <div id="infoApp" hidden style="margin-top:14px;border-top:1px dashed var(--line);padding-top:12px;text-align:center">
       <span class="labkunci" id="labApp">&#128274; Aplikasi WASIAT Ujian</span>
       <p class="mute" style="margin:4px 0 0">Selama ujian perangkat terkunci. Keluar hanya dengan PIN Pengawas.</p>
+      <p class="mute" id="infoKunciHp" hidden style="margin:6px 0 0;font-size:12.5px"></p>
       <button class="btn sek" id="bKeluarApp" type="button" hidden style="margin-top:10px">Keluar dari aplikasi (PIN)</button>
+      <button class="btn sek" id="bLepasPenuh" type="button" hidden style="margin-top:10px;font-size:14px">Lepas kunci penuh HP ini (PIN Admin)</button>
     </div>
   </div></main>
 </section>
@@ -211,7 +213,10 @@ label{display:block;font-weight:700;font-size:14px;margin:14px 0 6px}
     buka: function(){ try { if (APP === 'android') WasiatApp.ujianBuka(); else if (APP === 'windows') wasiatUjian.buka(); } catch(e){} },
     terkunci: function(){ try { if (APP === 'android') return WasiatApp.ujianStatus() === 'terkunci'; } catch(e){ return false; } return APP === 'windows'; },
     keluarApp: function(){ try { if (APP === 'windows') wasiatUjian.keluar(); else if (APP === 'android') WasiatApp.ujianTutupAplikasi(); } catch(e){} },
-    pengaturan: function(){ try { if (APP === 'android') WasiatApp.ujianBukaPengaturan(); } catch(e){} }
+    pengaturan: function(){ try { if (APP === 'android') WasiatApp.ujianBukaPengaturan(); } catch(e){} },
+    // 'penuh' = HP milik pondok yang WASIAT-nya dijadikan pengelola perangkat: tombol Kembali,
+    // Beranda, dan Terbaru sama sekali tidak bisa dipakai selama ujian.
+    mode: function(){ try { if (APP === 'android' && typeof WasiatApp.ujianModePengelola === 'function') return WasiatApp.ujianModePengelola(); } catch(e){} return APP === 'windows' ? 'penuh' : 'biasa'; }
   };
   var ALAT = (function(){ try { var a = localStorage.getItem('cbt-alat'); if (!a) { a = 'A' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); localStorage.setItem('cbt-alat', a); } return a; } catch(e){ return 'umum'; } })();
   var NAMA_PELANGGARAN = {'keluar-aplikasi': 'Kamu meninggalkan aplikasi ujian.', 'fokus-hilang': 'Layar ujian tertutup jendela atau aplikasi lain.', 'kunci-dilepas': 'Kunci layar dilepas.',
@@ -234,6 +239,14 @@ label{display:block;font-weight:700;font-size:14px;margin:14px 0 6px}
     $('#labApp').innerHTML = '&#128274; Aplikasi WASIAT Ujian ' + (APP === 'android' ? 'Android' : 'Windows');
     $('#bKeluarApp').hidden = APP !== 'windows';   // di Windows aplikasi terkunci sejak dibuka
     $('#bKeluarApp').onclick = function(){ bukaPinKeluar('aplikasi'); };
+    if (APP === 'android') {
+      var penuh = K.mode() === 'penuh';
+      $('#infoKunciHp').hidden = false;
+      $('#infoKunciHp').innerHTML = penuh ? '&#9989; <b>Kunci penuh aktif</b>: tombol Kembali, Beranda, dan Terbaru tidak bisa dipakai selama ujian.' :
+        'Tombol Beranda &amp; Terbaru terkunci selama ujian. Melepas kunci (menahan Kembali + Terbaru) langsung menjeda ujian.';
+      $('#bLepasPenuh').hidden = !penuh;
+      $('#bLepasPenuh').onclick = function(){ bukaPinKeluar('pengelola'); };
+    }
   }
   function masuk(kred, tampilkanSiap){
     var b = $('#bMasuk'), er = $('#eMasuk'); er.hidden = true;
@@ -318,8 +331,9 @@ label{display:block;font-weight:700;font-size:14px;margin:14px 0 6px}
   var tujuanKeluar = '';
   function bukaPinKeluar(tujuan){
     tujuanKeluar = tujuan;
-    $('#kpJudul').textContent = tujuan === 'aplikasi' ? 'Keluar dari aplikasi' : 'Keluar dari ujian';
-    $('#kpTeks').innerHTML = tujuan === 'aplikasi' ? 'Masukkan <b>PIN Pengawas</b> ujian yang sedang dibuka atau <b>PIN Admin Ujian</b>.' :
+    $('#kpJudul').textContent = tujuan === 'aplikasi' ? 'Keluar dari aplikasi' : tujuan === 'pengelola' ? 'Lepas kunci penuh' : 'Keluar dari ujian';
+    $('#kpTeks').innerHTML = tujuan === 'pengelola' ? 'HP ini akan kembali normal (bukan lagi HP ujian). Masukkan <b>PIN Admin Ujian</b> atau PIN Pengawas ujian yang sedang dibuka.' :
+      tujuan === 'aplikasi' ? 'Masukkan <b>PIN Pengawas</b> ujian yang sedang dibuka atau <b>PIN Admin Ujian</b>.' :
       'Masukkan <b>PIN Pengawas</b>. Jawaban tersimpan; santri bisa masuk lagi selama waktu ujian masih ada.';
     $('#eKeluarPin').hidden = true; $('#iPinKeluar').value = ''; $('#pKeluarPin').hidden = false;
     setTimeout(function(){ $('#iPinKeluar').focus(); }, 50);
@@ -330,12 +344,13 @@ label{display:block;font-weight:700;font-size:14px;margin:14px 0 6px}
     var b = this, er = $('#eKeluarPin'), pin = $('#iPinKeluar').value.trim(); er.hidden = true;
     if (pin.length < 4) { er.hidden = false; er.textContent = 'Masukkan PIN (4-8 angka).'; return; }
     b.disabled = true; b.textContent = 'Memeriksa...';
-    var aksi = tujuanKeluar === 'aplikasi' ? panggil('cbtCekPinKeluar', {pin: pin, alat: ALAT}) : panggil('cbtBukaKunci', {sesi: S.sesi, pin: pin, tujuan: 'keluar'});
+    var aksi = (tujuanKeluar === 'aplikasi' || tujuanKeluar === 'pengelola') ? panggil('cbtCekPinKeluar', {pin: pin, alat: ALAT}) : panggil('cbtBukaKunci', {sesi: S.sesi, pin: pin, tujuan: 'keluar'});
     aksi.then(function(r){
       b.disabled = false; b.textContent = 'Buka kunci';
       if (!r.ok) { er.hidden = false; er.textContent = r.error || 'PIN tidak diterima.'; $('#iPinKeluar').value = ''; return; }
       $('#pKeluarPin').hidden = true;
       if (tujuanKeluar === 'aplikasi') { K.keluarApp(); return; }
+      if (tujuanKeluar === 'pengelola') { try { WasiatApp.ujianLepasPengelola(); } catch(e){} setTimeout(function(){ location.reload(); }, 1500); return; }
       var k = S.kunci;
       Promise.resolve(kotor ? sinkron() : null).then(function(){
         clearInterval(tJam); clearInterval(tSync); clearInterval(tCekKunci);
