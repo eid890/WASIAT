@@ -7,6 +7,8 @@ import android.app.AlarmManager;
 import android.app.Dialog;
 import android.app.DownloadManager;
 import android.app.NotificationManager;
+import android.app.admin.DevicePolicyManager;
+import android.content.ComponentName;
 import android.content.ActivityNotFoundException;
 import android.content.ContentValues;
 import android.content.Context;
@@ -121,8 +123,32 @@ public class MainActivity extends Activity {
         }
     }
 
+    /** true bila WASIAT dijadikan pengelola perangkat (HP milik pondok, diatur lewat ADB). */
+    boolean pengelolaPerangkat() {
+        try {
+            DevicePolicyManager dpm = (DevicePolicyManager) getSystemService(Context.DEVICE_POLICY_SERVICE);
+            return dpm != null && dpm.isDeviceOwnerApp(getPackageName());
+        } catch (Exception e) { return false; }
+    }
+
+    /**
+     * Kunci penuh: aplikasi masuk daftar izin lock task, sehingga startLockTask() langsung
+     * mengunci tanpa pertanyaan, tombol Beranda & Terbaru disembunyikan, panel notifikasi dan
+     * menu daya diblokir, dan kunci tidak bisa dilepas dengan tombol apa pun.
+     */
+    void siapkanKunciPenuh() {
+        if (!pengelolaPerangkat()) return;
+        try {
+            DevicePolicyManager dpm = (DevicePolicyManager) getSystemService(Context.DEVICE_POLICY_SERVICE);
+            ComponentName adm = new ComponentName(this, AdminUjian.class);
+            dpm.setLockTaskPackages(adm, new String[]{getPackageName()});
+            if (Build.VERSION.SDK_INT >= 28) dpm.setLockTaskFeatures(adm, DevicePolicyManager.LOCK_TASK_FEATURE_NONE);
+        } catch (Exception ignored) {}
+    }
+
     void mulaiUjian() {
         modeUjian = true;
+        siapkanKunciPenuh();
         layarUjian(true);
         if (!sedangTerkunci()) {
             try { startLockTask(); } catch (Exception e) {
@@ -643,6 +669,27 @@ public class MainActivity extends Activity {
                 @Override public void run() {
                     try { startActivity(new Intent(Settings.ACTION_SECURITY_SETTINGS)); }
                     catch (Exception e) { try { startActivity(new Intent(Settings.ACTION_SETTINGS)); } catch (Exception ignored) {} }
+                }
+            });
+        }
+
+        @JavascriptInterface public String ujianModePengelola() {
+            return pengelolaPerangkat() ? "penuh" : "biasa";
+        }
+
+        /** Melepas status pengelola perangkat (setelah PIN Admin Ujian diperiksa server). */
+        @JavascriptInterface public void ujianLepasPengelola() {
+            runOnUiThread(new Runnable() {
+                @Override public void run() {
+                    if (modeUjian || !pengelolaPerangkat()) return;
+                    try {
+                        DevicePolicyManager dpm = (DevicePolicyManager) getSystemService(Context.DEVICE_POLICY_SERVICE);
+                        dpm.setLockTaskPackages(new ComponentName(MainActivity.this, AdminUjian.class), new String[]{});
+                        dpm.clearDeviceOwnerApp(getPackageName());
+                        Toast.makeText(MainActivity.this, "Kunci penuh dilepas. HP kembali normal.", Toast.LENGTH_LONG).show();
+                    } catch (Exception e) {
+                        Toast.makeText(MainActivity.this, "Gagal melepas: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                    }
                 }
             });
         }
