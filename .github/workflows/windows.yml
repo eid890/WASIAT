@@ -1,0 +1,64 @@
+# Membangun aplikasi Windows "WASIAT Ujian" (pengunci komputer saat ujian CBT) dan menerbitkannya
+# di GitHub Releases dengan tag "ujian-windows". Halaman /unduh menautkan ke:
+#   https://github.com/eid890/WASIAT/releases/download/ujian-windows/WASIAT-Ujian-Setup.exe
+# Berjalan otomatis bila isi folder windows/ berubah, atau manual lewat tab Actions > Run workflow.
+name: Bangun Aplikasi Windows WASIAT Ujian
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'windows/**'
+      - '.github/workflows/windows.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: windows-ujian
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Siapkan ikon dan nomor versi
+        working-directory: windows
+        run: |
+          cp ../icon-512.png icon.png
+          npm version "1.0.${{ github.run_number }}" --no-git-tag-version --allow-same-version
+
+      - name: Pasang dan bangun installer
+        working-directory: windows
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: |
+          npm install --no-audit --no-fund
+          npx electron-builder --win nsis --x64 --publish never
+          ls -la dist
+
+      - name: Terbitkan di GitHub Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete ujian-windows --yes --cleanup-tag || true
+          gh release create ujian-windows "windows/dist/WASIAT-Ujian-Setup.exe" \
+            --title "WASIAT Ujian untuk Windows 1.0.${{ github.run_number }}" \
+            --notes "Aplikasi ujian CBT yang mengunci komputer selama ujian. Pasang lalu buka ikon WASIAT Ujian. Keluar hanya dengan PIN Pengawas atau PIN Admin Ujian." \
+            --target "${{ github.sha }}"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WASIAT-Ujian-Windows
+          path: windows/dist/WASIAT-Ujian-Setup.exe
+          retention-days: 30
