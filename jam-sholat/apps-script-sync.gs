@@ -219,11 +219,25 @@ function handleGetFile_(body) {
 // Web App entry points
 // ---------------------------------------------------------------------
 function doGet(e) {
-  var sheets = getSheets_();
-  var state = readSettings_(sheets.settings);
-  state.reports = readReports_(sheets.reports);
-  state.dailySets = readDailySets_(sheets.daily);
-  return ContentService.createTextOutput(JSON.stringify(state)).setMimeType(ContentService.MimeType.JSON);
+  // Dibungkus try/catch dan SELALU mengembalikan JSON -- termasuk saat gagal.
+  //
+  // Kenapa ini penting: kalau doGet melempar error (paling sering karena fungsi
+  // setup() belum dijalankan), Apps Script mengembalikan HALAMAN HTML error yang
+  // tidak menyertakan header CORS. Akibatnya fetch dari browser gagal total dan
+  // aplikasi cuma bisa bilang "tidak bisa dihubungi" -- padahal penyebab
+  // sebenarnya jelas dan mudah diperbaiki. Dengan mengembalikan JSON, pesan
+  // aslinya sampai ke layar dan bisa langsung ditindaklanjuti.
+  try {
+    var sheets = getSheets_();
+    var state = readSettings_(sheets.settings);
+    state.reports = readReports_(sheets.reports);
+    state.dailySets = readDailySets_(sheets.daily);
+    return ContentService.createTextOutput(JSON.stringify(state)).setMimeType(ContentService.MimeType.JSON);
+  } catch (err) {
+    return ContentService
+      .createTextOutput(JSON.stringify({ error: String(err && err.message ? err.message : err) }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
 }
 
 function doPost(e) {

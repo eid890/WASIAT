@@ -9,6 +9,8 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://www.youtube.com/iframe_api"></script>
 <script src="https://player.vimeo.com/api/player.js"></script>
+<!-- Rumus waktu shalat metode Wahdah Islamiyah (sama dengan WahdahApp), dipakai untuk "Hitung otomatis" -->
+<script src="../jadwal-sholat.js?v=2026.12.07c"></script>
 
 <style>
   :root{
@@ -250,9 +252,11 @@
       <p class="sub">Masuk sebagai <strong id="laporNamaImam">—</strong>. Tandai sholat yang Anda tidak bisa hadiri. Layar akan menampilkan "Silakan Qomat" untuk sholat itu. Kalau ternyata bisa hadir lagi, tekan sekali lagi untuk membatalkan.</p>
       <div id="laporList"></div>
       <div id="laporStatus" class="status-msg"></div>
-      <div class="row-actions" style="margin-top:12px;">
+      <div class="row-actions" style="margin-top:12px;flex-wrap:wrap;gap:8px;">
+        <button class="btn small secondary" id="laporSyncBtn">&#8635; Muat Ulang Pengaturan</button>
         <button class="btn small" id="laporLogoutBtn">Keluar dari Akun Imam</button>
       </div>
+      <p class="hint" id="laporSyncHint" style="margin-top:4px;display:none;"></p>
     </div>
   </div>
 </div>
@@ -273,9 +277,26 @@
 
     <div class="tab-panel active" id="tab-jadwal">
       <p class="sub" style="margin-bottom:6px;">Jadwal saat ini: <strong id="curMonthLabel" style="color:var(--brass-bright)">—</strong> (<span id="curRowCount">0</span> hari)</p>
-      <span class="field-label">Unggah jadwal baru (.xlsx / .csv)</span>
-      <p class="sub" style="margin:-2px 0 8px;">Gunakan format yang sama dengan template. Belum unggah file baru? Layar tetap memakai jadwal yang ada.</p>
-      <input type="file" id="fileInput" accept=".xlsx,.xls,.csv">
+      <span class="field-label">Unggah jadwal baru (.xlsx / .csv / .pdf)</span>
+      <p class="sub" style="margin:-2px 0 8px;">Excel: gunakan format template. PDF: bisa langsung jadwal bulanan dari Kemenag/Bimas Islam atau PDF lain yang berisi tabel Subuh–Isya &mdash; asalkan PDF berisi <strong>teks</strong>, bukan hasil scan/foto. Kolom Imsak &amp; Terbit dikenali lalu diabaikan. Belum unggah file baru? Layar tetap memakai jadwal yang ada.</p>
+      <input type="file" id="fileInput" accept=".xlsx,.xls,.csv,.pdf,application/pdf">
+      <div style="margin:14px 0 10px;padding:12px 14px;border:1px solid var(--brass-bright);border-radius:10px">
+        <span class="field-label" style="margin-top:0">Atau hitung otomatis &mdash; metode Wahdah Islamiyah</span>
+        <p class="sub" style="margin:-2px 0 8px;">Tanpa unggah file: jadwal <strong>12 bulan</strong> dihitung langsung dengan rumus yang sama seperti WahdahApp (Subuh 17,5&deg;, Isya 18&deg;, Ashar Syafi'i, ihtiyat Dzuhur +4 &amp; Maghrib +2 menit). Setelah 12 bulan pun layar tetap menghitung sendiri, jadi jadwal tidak pernah kedaluwarsa. Isi koordinat masjid, atau tekan <em>Pakai lokasi perangkat ini</em> saat membuka halaman ini di dalam masjid.</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+          <input type="text" id="otoLintang" inputmode="decimal" placeholder="Lintang, mis. -1.3959" style="max-width:170px">
+          <input type="text" id="otoBujur" inputmode="decimal" placeholder="Bujur, mis. 120.7524" style="max-width:170px">
+          <button class="btn" id="otoLokasiBtn" type="button">Pakai lokasi perangkat ini</button>
+        </div>
+        <div class="row-actions"><button class="btn primary" id="otoHitungBtn" type="button">Hitung 12 bulan &amp; tampilkan pratinjau</button></div>
+      </div>
+      <span class="field-label">Penyesuaian tanggal Hijriah</span>
+      <select id="offsetHijriInput" style="max-width:320px;">
+        <option value="-1">Mundur 1 hari</option>
+        <option value="0" selected>Sesuai kalender (tanpa penyesuaian)</option>
+        <option value="1">Maju 1 hari</option>
+      </select>
+      <p class="hint" style="margin-top:4px;">Dipakai bila file tidak punya kolom Hijriah, sehingga tanggal Hijriah dihitung otomatis. Kalender otomatis bisa selisih 1 hari dari penetapan Kemenag &mdash; sesuaikan di sini <strong>sebelum</strong> memilih file.</p>
       <div class="row-actions">
         <button class="btn" id="downloadTemplateBtn">Unduh Template Excel</button>
         <button class="btn primary" id="saveScheduleBtn" disabled>Simpan Jadwal Ini</button>
@@ -1367,6 +1388,15 @@
         el.textContent = '⚠️ Terhubung, tapi respons bukan JSON. Kemungkinan URL ini milik Web App lain, bukan skrip sinkronisasi layar sholat.';
         el.className='status-msg err'; return;
       }
+      // Skrip sinkronisasi versi baru mengirim {error:"..."} kalau ada masalah di
+      // sisi server -- paling sering karena setup() belum dijalankan.
+      if(data.error){
+        const pesanAsli = String(data.error);
+        el.innerHTML = pesanAsli.indexOf('setup') !== -1
+          ? '❌ <strong>Fungsi setup() belum dijalankan.</strong><br>Buka proyek Apps Script-nya &rarr; pilih fungsi <strong>setup</strong> di kotak dropdown atas &rarr; klik <strong>Run</strong> &rarr; izinkan aksesnya. Setelah itu tes ulang di sini.'
+          : '⚠️ Server merespons dengan pesan: ' + pesanAsli;
+        el.className='status-msg err'; return;
+      }
       if(data.settings === undefined && data.reports === undefined && data.dailySets === undefined){
         el.textContent = '⚠️ Terhubung, tapi ini sepertinya URL Web App LAIN (mungkin tertukar dengan URL WASIAT). URL Sinkronisasi harus dari proyek apps-script-sync.gs.';
         el.className='status-msg err'; return;
@@ -1374,7 +1404,14 @@
       el.textContent = '✅ Berhasil terhubung ke skrip sinkronisasi.';
       el.className='status-msg ok';
     }catch(e){
-      el.textContent = '❌ Tidak bisa dihubungi. Tiga penyebab tersering: (1) deployment belum diatur "Anyone", (2) URL ini dari deployment yang sudah dihapus/diganti — buat deployment baru lalu salin URL-nya lagi, (3) tidak ada koneksi internet.';
+      // Kegagalan fetch pada URL yang bentuknya sudah benar hampir selalu berarti
+      // Apps Script mengembalikan HALAMAN ERROR (bukan JSON), karena halaman error
+      // tidak menyertakan header CORS. Penyebab nomor satu: setup() belum jalan.
+      el.innerHTML = '❌ <strong>Tidak bisa dihubungi.</strong> Urut dari penyebab tersering:<br>' +
+        '<strong>1.</strong> Fungsi <strong>setup</strong> belum dijalankan di proyek Apps Script &mdash; buka proyeknya, pilih fungsi <em>setup</em> di dropdown atas, klik <strong>Run</strong>, lalu izinkan aksesnya.<br>' +
+        '<strong>2.</strong> Deployment belum diatur <em>Execute as: Me</em> dan <em>Who has access: <strong>Anyone</strong></em> (bukan "Anyone with Google account").<br>' +
+        '<strong>3.</strong> Setelah mengubah kode, deployment belum diperbarui &mdash; Deploy &rarr; Manage deployments &rarr; Edit &rarr; Version: <strong>New version</strong>.<br>' +
+        '<strong>4.</strong> Tidak ada koneksi internet.';
       el.className='status-msg err';
     }
   });
@@ -2087,6 +2124,42 @@
     tampilkanTahapLapor();
   });
 
+  $('laporSyncBtn').addEventListener('click', async ()=>{
+    const btn = $('laporSyncBtn');
+    const hint = $('laporSyncHint');
+    const url = effectiveSyncUrl();
+    btn.disabled = true; btn.textContent = 'Memuat...';
+    hint.style.display = 'none';
+    if(!url){
+      hint.textContent = 'URL Sinkronisasi belum diatur. Buka Pengaturan ⚙️ → Adzan & Iqomah → isi URL Sinkronisasi → Simpan URL Sinkronisasi.';
+      hint.style.display = 'block'; hint.className = 'status-msg err';
+      btn.disabled = false; btn.textContent = '↻ Muat Ulang Pengaturan';
+      return;
+    }
+    try{
+      // Paksa ambil ulang dari remote -- sama dengan yang dilakukan pollFullSync()
+      // secara berkala, tapi langsung sekarang tanpa menunggu interval.
+      await pollFullSync();
+      // Setelah sync, re-render daftar sholat -- kalau imamCfg.enabled kini true,
+      // daftar sholatnya akan langsung muncul tanpa perlu menutup dan membuka lagi.
+      renderLaporList();
+      if(imamCfg && imamCfg.enabled){
+        hint.textContent = '✅ Pengaturan berhasil dimuat.';
+        hint.className = 'status-msg ok';
+      } else {
+        hint.innerHTML = '⚠️ Fitur masih belum aktif setelah dimuat ulang. Pastikan:<br>' +
+          '1. Di perangkat lain: centang "Aktifkan pelaporan Imam Berhalangan" → tekan <strong>Simpan Pengaturan Imam</strong>.<br>' +
+          '2. URL Sinkronisasi di Pengaturan harus bisa terhubung (tekan Tes Koneksi).';
+        hint.className = 'status-msg err';
+      }
+      hint.style.display = 'block';
+    }catch(e){
+      hint.textContent = 'Gagal memuat dari remote. Periksa koneksi internet.';
+      hint.style.display = 'block'; hint.className = 'status-msg err';
+    }
+    btn.disabled = false; btn.textContent = '↻ Muat Ulang Pengaturan';
+  });
+
   function renderLaporList(){
     const now = wibNow();
     const row = findRow(now.iso);
@@ -2286,9 +2359,11 @@
     $('clock').innerHTML = `${String(now.h).padStart(2,'0')}<span class="colon">:</span>${String(now.m).padStart(2,'0')}<span class="sec">${String(now.s).padStart(2,'0')}</span>`;
 
     let row = findRow(now.iso);
+    // Jadwal otomatis (metode Wahdah): tanggal di luar tabel dihitung langsung, tidak pernah kedaluwarsa
+    if(!row && schedule.otomatis) row = barisOtomatis(now.iso, schedule.otomatis);
     let usingFallback = false;
     if(!row){ usingFallback = true; row = (now.iso < schedule.rows[0][1]) ? schedule.rows[0] : schedule.rows[schedule.rows.length-1]; }
-    $('hijriDate').textContent = row[0] + ' ' + (schedule.monthLabel.split(' ').slice(-2).join(' '));
+    $('hijriDate').textContent = schedule.hijriLengkap ? row[0] : (row[0] + ' ' + (schedule.monthLabel.split(' ').slice(-2).join(' ')));
     $('masehiDate').textContent = new Date(now.iso+'T00:00:00').toLocaleDateString('id-ID',{weekday:'long', day:'numeric', month:'long', year:'numeric'}) + (usingFallback ? ' • perbarui jadwal' : '');
 
     const nowMin = now.h*60+now.m;
@@ -2338,21 +2413,32 @@
 
   function refreshScheduleTabInfo(){ $('curMonthLabel').textContent = schedule.monthLabel; $('curRowCount').textContent = schedule.rows.length; }
 
+  function offsetHijriImpor(){ const el = $('offsetHijriInput'); return el ? Number(el.value)||0 : 0; }
+  try{
+    const tersimpan = localStorage.getItem('mosque_offset_hijri_v1');
+    if(tersimpan !== null && $('offsetHijriInput')) $('offsetHijriInput').value = tersimpan;
+    if($('offsetHijriInput')) $('offsetHijriInput').addEventListener('change', e=>{ try{ localStorage.setItem('mosque_offset_hijri_v1', e.target.value); }catch(_){} });
+  }catch(e){}
+
   // ---- spreadsheet parsing ----
   function normalize(s){ return (s||'').toString().toLowerCase().trim(); }
   function matchCol(header){
     const h = normalize(header);
     if(h.includes('masehi') || h.includes('gregorian') || h.includes('miladi')) return 'masehi';
     if(h.includes('hijri') || h.includes('tanggal')) return 'hijri';
-    if(h.includes('subuh') || h.includes('imsak')) return 'subuh';
-    if(h.includes('duha') || h.includes('dhuha') || h.includes('syuruq') || h.includes('sunrise')) return 'duha';
+    // Subuh dicek sebelum Imsak: jadwal Kemenag memuat keduanya, dan sebelumnya kolom
+    // Imsak (sekitar 10 menit lebih awal) ikut terbaca sebagai Subuh.
+    if(h.includes('subuh')) return 'subuh';
+    if(h.includes('imsak')) return 'imsak';
+    if(h.includes('duha') || h.includes('dhuha')) return 'duha';
+    if(h.includes('syuruq') || h.includes('sunrise') || h.includes('terbit')) return 'terbit';
     if(h.includes('dzuhur') || h.includes('zuhur') || h.includes('dhuhr') || h.includes('zhuhur')) return 'dzuhur';
     if(h.includes('ashar') || h.includes('asr')) return 'ashar';
     if(h.includes('maghrib')) return 'maghrib';
     if(h.includes('isya') || h.includes('isha')) return 'isya';
     return null;
   }
-  function extractTime(v){ const m = (v||'').toString().match(/(\d{1,2}):(\d{2})/); return m ? `${m[1].padStart(2,'0')}:${m[2]}` : ''; }
+  function extractTime(v){ const m = (v||'').toString().match(/(\d{1,2})[:.](\d{2})/); return m ? `${m[1].padStart(2,'0')}:${m[2]}` : ''; }
   function toISO(v){
     if(!v) return '';
     v = v.toString().trim();
@@ -2368,9 +2454,20 @@
     for(let i=0;i<aoa.length;i++){
       const row = aoa[i]; const map = {};
       row.forEach((cell,ci)=>{ const k = matchCol(cell); if(k && !(k in map)) map[k]=ci; });
+      // Cadangan untuk file lama yang hanya punya kolom Imsak / Syuruq
+      if(map.subuh===undefined && map.imsak!==undefined) map.subuh = map.imsak;
+      if(map.duha===undefined && map.terbit!==undefined) map.duha = map.terbit;
       if(map.subuh!==undefined && map.dzuhur!==undefined){ headerRowIdx=i; colMap=map; break; }
     }
     if(headerRowIdx===-1) throw new Error('Tidak menemukan baris header (kolom Subuh/Dzuhur/dst tidak terdeteksi).');
+    // Kolom berjudul "Tanggal" (tanpa kata Hijriah) yang isinya tanggal Masehi dipakai
+    // sebagai kolom Masehi. Sebelumnya kolom ini dianggap Hijriah sehingga semua baris
+    // terbuang karena tidak ada tanggal Masehi.
+    if(colMap.masehi===undefined && colMap.hijri!==undefined && !/hijri/i.test(String(aoa[headerRowIdx][colMap.hijri]||''))){
+      const contoh = aoa.slice(headerRowIdx+1).map(r=>r[colMap.hijri]).find(v=>v!=='' && v!=null);
+      if(contoh!==undefined && (toISO(contoh) || isoDariTeksTanggal(contoh, null))){ colMap.masehi = colMap.hijri; delete colMap.hijri; }
+    }
+    const hijriOtomatis = colMap.hijri===undefined; // tidak ada kolom Hijriah -> dihitung dari Masehi
     let monthLabel = schedule.monthLabel, location = schedule.location;
     for(let i=0;i<headerRowIdx;i++){
       const line = aoa[i].join(' ');
@@ -2381,8 +2478,8 @@
     for(let i=headerRowIdx+1;i<aoa.length;i++){
       const r = aoa[i];
       if(!r || r.every(c=>!c && c!==0)) continue;
-      const hijri = colMap.hijri!==undefined ? (r[colMap.hijri]||'').toString().trim() : `Hari ${rows.length+1}`;
-      const iso = colMap.masehi!==undefined ? toISO(r[colMap.masehi]) : '';
+      const iso = colMap.masehi!==undefined ? (toISO(r[colMap.masehi]) || isoDariTeksTanggal(r[colMap.masehi], null)) : '';
+      const hijri = !hijriOtomatis ? (r[colMap.hijri]||'').toString().trim() : (iso ? hijriDariMasehi(iso, offsetHijriImpor()) : '');
       const subuh = extractTime(r[colMap.subuh]); const dzuhur = extractTime(r[colMap.dzuhur]);
       if(!iso || !subuh || !dzuhur) continue;
       rows.push([hijri, iso, subuh,
@@ -2393,12 +2490,199 @@
       ]);
     }
     if(rows.length===0) throw new Error('Tidak ada baris data jadwal yang valid ditemukan.');
-    return {monthLabel, location, rows};
+    return {monthLabel, location, rows, hijriLengkap: hijriOtomatis};
+  }
+
+  // ---- Impor jadwal dari PDF ----
+  // Membaca PDF jadwal sholat yang berupa TEKS (mis. unduhan Kemenag/Bimas Islam, atau
+  // Word/Excel yang disimpan sebagai PDF). Cara kerjanya: posisi setiap potongan teks
+  // di halaman diambil, disusun kembali per baris, lalu setiap angka jam dicocokkan ke
+  // kolom terdekat berdasarkan posisi judul kolom (Subuh, Dzuhur, dst). Dengan cara ini
+  // urutan & jumlah kolom tidak harus sama dengan template -- kolom tambahan seperti
+  // Imsak atau Terbit dikenali lalu diabaikan.
+  // PDF hasil scan/foto tidak berisi teks, jadi tidak bisa dibaca dengan cara ini.
+  const BULAN_MASEHI_JS = {januari:1,january:1,jan:1,februari:2,february:2,feb:2,pebruari:2,maret:3,march:3,mar:3,
+    april:4,apr:4,mei:5,may:5,juni:6,june:6,jun:6,juli:7,july:7,jul:7,agustus:8,august:8,agu:8,agt:8,aug:8,
+    september:9,sept:9,sep:9,oktober:10,october:10,okt:10,oct:10,november:11,nopember:11,nov:11,desember:12,december:12,des:12,dec:12};
+  const NAMA_BULAN_JS = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+
+  function kunciKolomPdf(teks){
+    const h = normalize(teks).replace(/[^a-z']/g,'');
+    if(!h) return null;
+    if(/^(imsak|imsyak)/.test(h)) return 'imsak';
+    if(/^(subuh|shubuh|shubh|subh|fajr|fajar)/.test(h)) return 'subuh';
+    if(/^(terbit|syuruq|syuruk|syuruk|sunrise|syurooq)/.test(h)) return 'terbit';
+    if(/^(dhuha|duha|dluha|dhuhaa)/.test(h)) return 'duha';
+    if(/^(dzuhur|zuhur|dhuhur|dhuhr|zhuhur|duhur|lohor|zohor)/.test(h)) return 'dzuhur';
+    if(/^(ashar|asar|asr)/.test(h)) return 'ashar';
+    if(/^(maghrib|magrib|maghreb)/.test(h)) return 'maghrib';
+    if(/^('?isya|isyak|isha|'isya)/.test(h)) return 'isya';
+    if(/^(hijri|hijriah|hijriyah)/.test(h)) return 'hijri';
+    if(/^(tanggal|tgl|tgl|date|masehi|hari)/.test(h)) return 'tanggal';
+    return null;
+  }
+  const RE_JAM = /^(\d{1,2})[:.](\d{2})$/;
+
+  // Hitung tanggal Hijriah dari tanggal Masehi memakai kalender bawaan browser
+  // (Umm al-Qura). offsetHari untuk menyesuaikan bila penetapan Kemenag berbeda 1 hari.
+  function hijriDariMasehi(iso, offsetHari){
+    try{
+      const p = iso.split('-').map(Number);
+      const d = new Date(p[0], p[1]-1, p[2] + (Number(offsetHari)||0), 12, 0, 0);
+      const bag = new Intl.DateTimeFormat('id-ID-u-ca-islamic-umalqura',{day:'numeric',month:'long',year:'numeric'}).formatToParts(d);
+      const ambil = t => (bag.find(x=>x.type===t)||{}).value || '';
+      const hasil = (ambil('day') + ' ' + ambil('month') + ' ' + ambil('year') + ' H').trim();
+      return /\d/.test(hasil) ? hasil : '';
+    }catch(e){ return ''; }
+  }
+
+  // Ubah teks tanggal apa pun di baris jadwal menjadi yyyy-mm-dd.
+  // konteks = {bulan, tahun} dari judul PDF, dipakai bila baris hanya berisi angka hari.
+  function isoDariTeksTanggal(teks, konteks){
+    const t = String(teks||'').toLowerCase();
+    let m = t.match(/(\d{4})-(\d{1,2})-(\d{1,2})/);
+    if(m) return `${m[1]}-${m[2].padStart(2,'0')}-${m[3].padStart(2,'0')}`;
+    m = t.match(/(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})/);
+    if(m){ let y = m[3]; if(y.length===2) y = '20'+y; return `${y}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`; }
+    m = t.match(/(\d{1,2})\s*([a-z]{3,10})\.?\s*(\d{4})?/);
+    if(m && BULAN_MASEHI_JS[m[2]]){
+      const y = m[3] || (konteks && konteks.tahun);
+      if(y) return `${y}-${String(BULAN_MASEHI_JS[m[2]]).padStart(2,'0')}-${m[1].padStart(2,'0')}`;
+    }
+    m = t.match(/(?:^|\D)(\d{1,2})(?:\D|$)/);
+    if(m && konteks && konteks.bulan && konteks.tahun){
+      const d = Number(m[1]);
+      if(d>=1 && d<=31) return `${konteks.tahun}-${String(konteks.bulan).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+    }
+    return '';
+  }
+
+  function konteksBulanDariTeks(teks){
+    const t = String(teks||'').toLowerCase();
+    const re = /([a-z]{3,10})\.?\s*(\d{4})/g; let m;
+    while((m = re.exec(t))){ if(BULAN_MASEHI_JS[m[1]]) return {bulan: BULAN_MASEHI_JS[m[1]], tahun: m[2]}; }
+    m = t.match(/(\d{1,2})[\/\-](\d{4})/);
+    if(m && Number(m[1])>=1 && Number(m[1])<=12) return {bulan:Number(m[1]), tahun:m[2]};
+    return null;
+  }
+
+  // Potongan teks pdf.js -> baris-baris token berposisi (x tengah), urut atas ke bawah.
+  function barisDariItemPdf(items){
+    const token = [];
+    items.forEach(it=>{
+      const s = String(it.str||''); if(!s.trim()) return;
+      const x = it.transform[4], y = it.transform[5];
+      const tinggi = Math.abs(it.transform[3]) || Math.abs(it.height) || 10;
+      const lebar = it.width || s.length * tinggi * 0.5;
+      // Pecah per kata dengan perkiraan posisi -- satu item pdf.js kadang memuat
+      // beberapa nilai sekaligus (mis. "04:35 04:45").
+      const re = /\S+/g; let m;
+      while((m = re.exec(s))){
+        const x0 = x + lebar * (m.index / s.length);
+        const w = lebar * (m[0].length / s.length);
+        token.push({teks:m[0], xc: x0 + w/2, y, tinggi});
+      }
+    });
+    token.sort((a,b)=> b.y - a.y || a.xc - b.xc);
+    const baris = [];
+    token.forEach(t=>{
+      const b = baris[baris.length-1];
+      if(b && Math.abs(b.y - t.y) <= Math.max(2, t.tinggi*0.45)) b.token.push(t);
+      else baris.push({y:t.y, token:[t]});
+    });
+    baris.forEach(b=> b.token.sort((a,c)=> a.xc - c.xc));
+    return baris;
+  }
+
+  // Inti pembacaan: dari baris-baris token menjadi jadwal. Dipisah dari pdf.js supaya
+  // bisa diuji tanpa browser.
+  function jadwalDariBarisPdf(semuaBaris, opsi){
+    opsi = opsi || {};
+    let anchor = null;            // [{kunci, xc}] dari baris judul terakhir yang ditemukan
+    const teksPembuka = [];       // teks sebelum judul pertama -> cari bulan & lokasi
+    const hasil = [];
+    const sudah = {};
+    let konteks = null;
+    semuaBaris.forEach(b=>{
+      const gabung = b.token.map(t=>t.teks).join(' ');
+      const kunciBaris = b.token.map(t=>kunciKolomPdf(t.teks));
+      const adaSubuh = kunciBaris.includes('subuh'), adaDzuhur = kunciBaris.includes('dzuhur');
+      if(adaSubuh && adaDzuhur){
+        anchor = b.token.map((t,i)=>({kunci:kunciBaris[i], xc:t.xc})).filter(a=>a.kunci);
+        return;
+      }
+      if(!anchor){ teksPembuka.push(gabung); return; }
+      const jamToken = b.token.filter(t=>RE_JAM.test(t.teks));
+      if(jamToken.length < 3) return; // bukan baris data (judul ulang, catatan kaki, dll)
+      if(!konteks) konteks = konteksBulanDariTeks(teksPembuka.join(' ')) || konteksBulanDariTeks(opsi.namaFile || '');
+
+      const anchorJam = anchor.filter(a=>['imsak','subuh','terbit','duha','dzuhur','ashar','maghrib','isya'].includes(a.kunci));
+      const nilai = {};
+      jamToken.forEach(t=>{
+        let dekat = null, jarak = Infinity;
+        anchorJam.forEach(a=>{ const d = Math.abs(a.xc - t.xc); if(d < jarak){ jarak = d; dekat = a; } });
+        if(dekat && !nilai[dekat.kunci]){ const mm = t.teks.match(RE_JAM); nilai[dekat.kunci] = mm[1].padStart(2,'0')+':'+mm[2]; }
+      });
+      if(!nilai.duha && nilai.terbit) nilai.duha = nilai.terbit; // sama dengan perilaku pembaca Excel
+      const kiriJam = Math.min.apply(null, jamToken.map(t=>t.xc));
+      const teksTanggal = b.token.filter(t=>!RE_JAM.test(t.teks) && t.xc < kiriJam).map(t=>t.teks).join(' ');
+      const iso = isoDariTeksTanggal(teksTanggal, konteks);
+      if(!iso || !nilai.subuh || !nilai.dzuhur || sudah[iso]) return;
+      sudah[iso] = true;
+      hasil.push([hijriDariMasehi(iso, opsi.offsetHijri), iso, nilai.subuh, nilai.duha||'', nilai.dzuhur, nilai.ashar||'', nilai.maghrib||'', nilai.isya||'']);
+    });
+    if(!anchor) throw new Error('Tidak menemukan judul kolom Subuh & Dzuhur di PDF. Pastikan PDF berisi tabel jadwal sholat.');
+    if(!hasil.length){
+      if(!konteks) throw new Error('Tabel ditemukan, tapi tanggalnya tidak bisa dibaca. Bila kolom tanggal hanya berisi angka hari, pastikan nama bulan & tahun tertulis di judul PDF (mis. "September 2026").');
+      throw new Error('Tabel ditemukan, tapi tidak ada baris jadwal yang lengkap (tanggal, Subuh, Dzuhur).');
+    }
+    hasil.sort((a,b)=> a[1].localeCompare(b[1]));
+    const pembuka = teksPembuka.join(' ');
+    let lokasi = schedule.location;
+    const mLok = pembuka.match(/(?:kota|kabupaten|kab\.|lokasi|wilayah)\s*[:\-]?\s*([A-Za-z .]{3,40}?)(?=\s{2,}|\s+(?:bulan|tahun|periode|jadwal|provinsi|prov\.)|$)/i);
+    if(mLok) lokasi = mLok[0].replace(/\s+/g,' ').trim();
+    const p = hasil[0][1].split('-').map(Number);
+    return {monthLabel: NAMA_BULAN_JS[p[1]-1] + ' ' + p[0], location: lokasi, rows: hasil, hijriLengkap: true};
+  }
+
+  async function bacaJadwalDariPdf(buf, namaFile, offsetHijri){
+    const siap = await ensurePdfJs();
+    if(!siap) throw new Error('Pustaka pembaca PDF gagal dimuat (koneksi ke CDN terblokir). Muat ulang halaman lalu coba lagi.');
+    const doc = await pdfjsLib.getDocument({ data: buf }).promise;
+    let semuaBaris = [], adaTeks = false;
+    const maksHalaman = Math.min(doc.numPages, 12);
+    for(let i=1;i<=maksHalaman;i++){
+      const page = await doc.getPage(i);
+      const tc = await page.getTextContent();
+      if(tc.items.some(it=>String(it.str||'').trim())) adaTeks = true;
+      semuaBaris = semuaBaris.concat(barisDariItemPdf(tc.items));
+    }
+    if(!adaTeks) throw new Error('PDF ini berupa gambar (hasil scan/foto), sehingga angkanya tidak bisa dibaca. Gunakan PDF asli dari sumbernya, atau ketik ulang ke template Excel.');
+    return jadwalDariBarisPdf(semuaBaris, {namaFile, offsetHijri});
   }
 
   $('fileInput').addEventListener('change', (e)=>{
     const file = e.target.files[0]; if(!file) return;
     const statusEl = $('scheduleStatus');
+    if(/\.pdf$/i.test(file.name) || file.type === 'application/pdf'){
+      statusEl.textContent = 'Membaca PDF...'; statusEl.className='status-msg';
+      const rdr = new FileReader();
+      rdr.onload = async (ev)=>{
+        try{
+          const parsed = await bacaJadwalDariPdf(new Uint8Array(ev.target.result), file.name, offsetHijriImpor());
+          parsedUpload = parsed;
+          statusEl.textContent = `Berhasil membaca ${parsed.rows.length} hari dari PDF (${parsed.monthLabel}). Tanggal Hijriah dihitung otomatis. Periksa pratinjau — terutama jam Subuh & Dzuhur — lalu klik Simpan.`;
+          statusEl.className = 'status-msg ok';
+          $('saveScheduleBtn').disabled = false;
+          renderPreview(parsed);
+        }catch(err){
+          statusEl.textContent = 'Gagal membaca PDF: ' + err.message; statusEl.className = 'status-msg err';
+          $('saveScheduleBtn').disabled = true; $('previewWrap').style.display='none';
+        }
+      };
+      rdr.readAsArrayBuffer(file);
+      return;
+    }
     if(typeof XLSX === 'undefined'){
       statusEl.textContent = 'Gagal memuat pustaka pembaca Excel (koneksi ke CDN terblokir). Coba muat ulang halaman atau periksa koneksi internet.';
       statusEl.className = 'status-msg err'; return;
@@ -2420,6 +2704,52 @@
       }
     };
     reader.readAsArrayBuffer(file);
+  });
+
+  // ---- Hitung otomatis: metode Wahdah Islamiyah (lihat ../jadwal-sholat.js) ----
+  const ZONA_MASJID = 8; // layar ini memakai Asia/Makassar (WITA)
+  function barisOtomatis(iso, lok){
+    const W = window.WasiatJadwalSholat;
+    if(!W) return null;
+    const [y,mo,d] = iso.split('-').map(Number);
+    const j = W.waktuSholatWahdah(new Date(y, mo-1, d), lok.lintang, lok.bujur, lok.zona || ZONA_MASJID);
+    return [hijriDariMasehi(iso, lok.offsetHijri||0), iso, j.subuh, j.dhuha, j.dzuhur, j.ashar, j.maghrib, j.isya];
+  }
+  (function isiKoordinatAwal(){
+    let lok = schedule && schedule.otomatis;
+    if(!lok){ try{ lok = JSON.parse(localStorage.getItem('waktuSholatWahdah.lokasi')); }catch(e){} }
+    if(!lok) lok = {lintang:-1.3959, bujur:120.7524};
+    if($('otoLintang')) $('otoLintang').value = (+lok.lintang).toFixed(5);
+    if($('otoBujur')) $('otoBujur').value = (+lok.bujur).toFixed(5);
+  })();
+  if($('otoLokasiBtn')) $('otoLokasiBtn').addEventListener('click', async ()=>{
+    const st = $('scheduleStatus');
+    if(!window.WasiatJadwalSholat){ st.textContent = 'Rumus waktu shalat belum termuat (berkas ../jadwal-sholat.js). Muat ulang halaman.'; st.className='status-msg err'; return; }
+    st.textContent = 'Mengambil lokasi perangkat...'; st.className='status-msg';
+    const lok = await window.WasiatJadwalSholat.lokasiPerangkat({umurMaksMs:0});
+    $('otoLintang').value = lok.lintang.toFixed(5); $('otoBujur').value = lok.bujur.toFixed(5);
+    st.textContent = lok.sumber==='gps' ? `Lokasi perangkat dipakai${lok.akurasiM?` (akurasi ±${lok.akurasiM} m)`:''}. Tekan "Hitung 12 bulan".`
+      : 'Lokasi perangkat tidak bisa diambil (izin ditolak atau GPS mati). Koordinat terakhir/kota Poso dipakai; silakan isi manual bila perlu.';
+    st.className = lok.sumber==='gps' ? 'status-msg ok' : 'status-msg err';
+  });
+  if($('otoHitungBtn')) $('otoHitungBtn').addEventListener('click', ()=>{
+    const st = $('scheduleStatus');
+    const lintang = parseFloat(String($('otoLintang').value).replace(',', '.'));
+    const bujur = parseFloat(String($('otoBujur').value).replace(',', '.'));
+    if(!(lintang>=-90 && lintang<=90) || !(bujur>=-180 && bujur<=180)){ st.textContent='Koordinat tidak valid. Contoh: -1.3959 dan 120.7524'; st.className='status-msg err'; return; }
+    if(!window.WasiatJadwalSholat){ st.textContent='Rumus waktu shalat belum termuat (berkas ../jadwal-sholat.js). Muat ulang halaman.'; st.className='status-msg err'; return; }
+    const lok = {lintang, bujur, zona: ZONA_MASJID, offsetHijri: offsetHijriImpor()};
+    const now = wibNow(); const [y,mo] = now.iso.split('-').map(Number);
+    const rows = [];
+    for(let d = new Date(y, mo-1, 1); d < new Date(y+1, mo-1, 1); d.setDate(d.getDate()+1)){
+      const iso = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+      rows.push(barisOtomatis(iso, lok));
+    }
+    parsedUpload = { monthLabel: 'Otomatis · metode Wahdah Islamiyah', location: `${lintang.toFixed(5)}, ${bujur.toFixed(5)}`, rows, hijriLengkap: true, otomatis: lok };
+    st.textContent = `Jadwal ${rows.length} hari (${rows[0][1]} s.d. ${rows[rows.length-1][1]}) selesai dihitung. Periksa pratinjau, lalu klik Simpan.`;
+    st.className = 'status-msg ok';
+    $('saveScheduleBtn').disabled = false;
+    renderPreview(parsedUpload);
   });
 
   function renderPreview(parsed){
