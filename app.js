@@ -328,7 +328,7 @@
   // MEMASTIKAN versi mana yang sedang berjalan di HP -- bukan menebak. Kalau angka
   // ini tidak berubah setelah upload, berarti berkasnya belum sampai atau browser
   // masih memakai salinan lama.
-  var VERSI_APP = '2026.12.07-c';
+  var VERSI_APP = '2026.12.08-a';
   var root = document.getElementById('absensi-app');
   var STATE = { user: null, pengaturan: {NamaPesantren:'Pondok Pesantren', LogoURL:'', WarnaTema:'#0d9488'} };
 
@@ -5354,6 +5354,7 @@
             '<label>Kontak panitia</label><input id="paKontak" value="'+esc(a.kontak)+'" placeholder="contoh: Ust. Fulan 0812xxxx">' +
             '<label>Informasi untuk calon wali (biaya, jadwal tes, dll.)</label><textarea id="paInfo" rows="4">'+esc(a.info)+'</textarea>' +
             '<button class="small" id="paSimpan" style="margin-top:6px">Simpan pengaturan</button></div></details>':'') +
+          (adm?'<details style="margin-bottom:10px" id="paBiayaBox"><summary style="cursor:pointer;font-weight:600;font-size:13px">&#128176; Rincian biaya masuk &amp; potongan lulusan SD IT'+(a.biaya?'':' <span class="muted">(perbarui Code.gs)</span>')+'</summary><div style="margin-top:8px" id="paBiaya"></div></details>':'') +
           (daftarTA.length>1?'<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px;align-items:center"><span class="muted" style="font-size:12px">Pendaftar tahun ajaran:</span>'+daftarTA.map(function(t){ return '<button class="small'+(t===taPilih?'':' secondary')+' ppTA" data-t="'+esc(t)+'">'+esc(t)+' ('+semua.filter(function(x){ return x.tahunAjaran===t; }).length+')</button>'; }).join('')+'</div>':'') +
           '<div id="ppFilter"></div>' +
           '<div id="ppList"></div>';
@@ -5374,6 +5375,63 @@
             if(!x.ok){ document.getElementById('paTahunPesan').innerHTML=errBox(/tidak dikenal|unknown/i.test(x.error||'')?'Server belum diperbarui. Admin perlu memperbarui Code.gs ke versi 2026.11.30-d.':x.error); return; }
             taPilih=x.data.tahun; muat(); });
         };
+        // ---- editor rincian biaya (tampil di formulir SPMB) ----
+        var bb=document.getElementById('paBiaya'); if(bb) (function(){
+          var rows=(a.biaya||[]).map(function(r){ return {nama:r.nama, untuk:r.untuk||'semua', normal:r.normal, sdit:r.sdit}; });
+          var sd=a.sdit||{aktif:true, judul:'', keterangan:''};
+          function rp(n){ return Number(n||0).toLocaleString('id-ID'); }
+          function total(jk,k){ return rows.filter(function(r){ return r.untuk==='semua'||r.untuk===jk; }).reduce(function(s,r){ return s+(Number(String(r[k]).replace(/\D/g,''))||0); },0); }
+          function gambarB(){
+            bb.innerHTML='<div class="muted" style="font-size:12px;margin-bottom:6px">Tampil di formulir SPMB: tabel biaya normal, dan tabel terpisah khusus lulusan SD IT Wihdatul Ummah.</div>' +
+              '<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:12.5px;min-width:520px"><thead><tr style="background:#f1f5f9"><th style="text-align:left;padding:4px">Komponen</th><th style="padding:4px">Untuk</th><th style="padding:4px">Biaya normal</th><th style="padding:4px">Lulusan SD IT</th><th></th></tr></thead><tbody>' +
+              rows.map(function(r,i){ return '<tr><td style="padding:2px"><input class="pbN" data-i="'+i+'" value="'+esc(r.nama)+'" style="margin:0"></td>' +
+                '<td style="padding:2px"><select class="pbU" data-i="'+i+'" style="margin:0">'+['semua','putra','putri'].map(function(u){ return '<option value="'+u+'"'+(r.untuk===u?' selected':'')+'>'+(u==='semua'?'Semua':u==='putra'?'Putra':'Putri')+'</option>'; }).join('')+'</select></td>' +
+                '<td style="padding:2px"><input class="pbA" data-i="'+i+'" data-k="normal" value="'+rp(r.normal)+'" inputmode="numeric" style="margin:0;text-align:right"></td>' +
+                '<td style="padding:2px"><input class="pbA" data-i="'+i+'" data-k="sdit" value="'+rp(r.sdit)+'" inputmode="numeric" style="margin:0;text-align:right'+(Number(r.sdit)!==Number(r.normal)?';background:#f0fdf4;font-weight:700':'')+'"></td>' +
+                '<td><button class="small secondary pbX" data-i="'+i+'" title="Hapus baris" style="margin:0">&times;</button></td></tr>'; }).join('') +
+              '</tbody><tfoot><tr><td colspan="2" style="padding:4px;font-weight:700">Total putra / putri</td><td style="padding:4px;text-align:right;font-weight:700" id="pbTn">'+rp(total('putra','normal'))+' / '+rp(total('putri','normal'))+'</td><td style="padding:4px;text-align:right;font-weight:700;color:#166534" id="pbTs">'+rp(total('putra','sdit'))+' / '+rp(total('putri','sdit'))+'</td><td></td></tr></tfoot></table></div>' +
+              '<button class="small secondary" id="pbTambah" style="margin-top:4px">&#10133; Tambah komponen</button>' +
+              '<label>SPP per bulan setelahnya (Rp)</label><input id="pbSpp" inputmode="numeric" value="'+rp(a.spp)+'">' +
+              '<div style="border:1px solid #bae6fd;background:#f0f9ff;border-radius:10px;padding:8px 10px;margin-top:8px">' +
+                '<label style="display:flex;gap:8px;align-items:center;margin:0"><input type="checkbox" id="pbSdit" style="width:auto"'+(sd.aktif?' checked':'')+'> Tampilkan bagian khusus <b>lulusan SD IT Wihdatul Ummah</b></label>' +
+                '<label>Judul</label><input id="pbSditJudul" value="'+esc(sd.judul||'')+'" placeholder="Potongan Uang Pangkal 50% bagi lulusan SD IT Wihdatul Ummah">' +
+                '<label>Keterangan</label><textarea id="pbSditKet" rows="3">'+esc(sd.keterangan||'')+'</textarea>' +
+                '<div class="muted" style="font-size:12px">Besar potongan diatur di kolom <b>Lulusan SD IT</b> pada tabel di atas.</div></div>' +
+              '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><button class="small" id="pbSimpan">Simpan rincian biaya</button><button class="small secondary" id="pbLihat">Lihat di formulir</button><button class="small secondary" id="pbBawaan" title="Kembalikan ke rincian surat penawaran Desember 2026">Kembalikan bawaan</button></div><div id="pbPesan"></div>';
+            bb.querySelectorAll('.pbN').forEach(function(el){ el.oninput=function(){ rows[el.dataset.i].nama=el.value; }; });
+            bb.querySelectorAll('.pbU').forEach(function(el){ el.onchange=function(){ rows[el.dataset.i].untuk=el.value; hitungT(); }; });
+            bb.querySelectorAll('.pbA').forEach(function(el){ el.oninput=function(){
+              var r=rows[el.dataset.i], lama=r.normal, n=Number(el.value.replace(/\D/g,''))||0;
+              r[el.dataset.k]=n;
+              // biaya lulusan SD IT mengikuti biaya normal selama belum dibedakan
+              if(el.dataset.k==='normal' && Number(r.sdit)===Number(lama)){ r.sdit=n; var ks=bb.querySelector('.pbA[data-i="'+el.dataset.i+'"][data-k="sdit"]'); if(ks) ks.value=rp(n); }
+              hitungT(); }; el.onblur=function(){ el.value=rp(rows[el.dataset.i][el.dataset.k]); }; });
+            bb.querySelectorAll('.pbX').forEach(function(el){ el.onclick=function(){ simpanIsian(); rows.splice(Number(el.dataset.i),1); gambarB(); }; });
+            document.getElementById('pbTambah').onclick=function(){ simpanIsian(); rows.push({nama:'', untuk:'semua', normal:0, sdit:0}); gambarB(); };
+            document.getElementById('pbLihat').onclick=function(){ window.open('/spmb','_blank'); };
+            document.getElementById('pbBawaan').onclick=function(){
+              if(!confirm('Kembalikan rincian biaya ke bawaan (surat penawaran Desember 2026)?')) return;
+              kirim({bawaan:true}, this);
+            };
+            document.getElementById('pbSimpan').onclick=function(){
+              simpanIsian();
+              if(rows.some(function(r){ return !String(r.nama).trim(); })){ document.getElementById('pbPesan').innerHTML=errBox('Ada komponen tanpa nama. Isi atau hapus barisnya.'); return; }
+              kirim({biaya:rows, spp:document.getElementById('pbSpp').value, sdit:{aktif:document.getElementById('pbSdit').checked, judul:document.getElementById('pbSditJudul').value, keterangan:document.getElementById('pbSditKet').value}}, this);
+            };
+          }
+          function simpanIsian(){ var j=document.getElementById('pbSditJudul'); if(!j) return; sd={aktif:document.getElementById('pbSdit').checked, judul:j.value, keterangan:document.getElementById('pbSditKet').value}; a.spp=Number(document.getElementById('pbSpp').value.replace(/\D/g,''))||0; }
+          function hitungT(){ document.getElementById('pbTn').textContent=rp(total('putra','normal'))+' / '+rp(total('putri','normal')); document.getElementById('pbTs').textContent=rp(total('putra','sdit'))+' / '+rp(total('putri','sdit')); }
+          function kirim(data, tombol){
+            var teks=tombol.innerHTML; loadingBtn(tombol,'Menyimpan...');
+            apiPrm('ppdbAturBiaya', data).then(function(x){ resetBtn(tombol, teks);
+              if(!x.ok){ document.getElementById('pbPesan').innerHTML=errBox(/tidak dikenal|unknown/i.test(x.error||'')?'Server belum diperbarui. Admin perlu menempel Code.gs versi 2026.12.08-a lalu Deploy versi baru.':x.error); return; }
+              a.biaya=x.data.biaya; a.spp=x.data.spp; a.sdit=x.data.sdit; rows=a.biaya.map(function(r){ return {nama:r.nama, untuk:r.untuk||'semua', normal:r.normal, sdit:r.sdit}; }); sd=a.sdit;
+              gambarB(); document.getElementById('pbPesan').innerHTML='<div style="color:#166534;font-size:13px;margin-top:6px">&#10003; Tersimpan. Formulir SPMB langsung menampilkan rincian ini.</div>';
+            });
+          }
+          if(!a.biaya){ bb.innerHTML=warnBox('Server belum mendukung pengaturan biaya. Tempel Code.gs versi 2026.12.08-a lalu Deploy versi baru. Sementara itu formulir SPMB menampilkan rincian bawaan dari surat penawaran Desember 2026.'); return; }
+          gambarB();
+        })();
         var sv=document.getElementById('paSimpan'); if(sv) sv.onclick=function(){
           loadingBtn(sv,'Menyimpan...');
           apiPrm('ppdbAtur',{buka:document.getElementById('paBuka').checked, tahun:a.tahun, kuota:document.getElementById('paKuota').value, jenjang:document.getElementById('paJenjang').value,

@@ -142,6 +142,28 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--g2);box-sha
 .stbadge{display:inline-block;padding:4px 12px;border-radius:999px;font-weight:700;font-size:14px;background:var(--goldsoft);color:var(--g2)}
 .hp{position:absolute!important;left:-9999px!important;width:1px!important;height:1px!important;opacity:0!important}
 .kode{font:700 22px "DM Sans",system-ui,sans-serif;letter-spacing:.08em;color:var(--ink)}
+/* rincian biaya & potongan lulusan SD IT */
+.biaya{display:grid;gap:14px;margin-bottom:14px}
+.biaya details{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:16px clamp(16px,3vw,26px)}
+.biaya summary{cursor:pointer;font-weight:700;font-size:18px;list-style:none;display:flex;justify-content:space-between;gap:10px;align-items:center}
+.biaya summary::-webkit-details-marker{display:none}
+.biaya summary::after{content:"\25BE";color:var(--mute);font-size:14px;transition:transform .2s}
+.biaya details[open] summary::after{transform:rotate(180deg)}
+.biaya summary small{display:block;font-weight:500;font-size:13.5px;color:var(--mute);margin-top:2px}
+.biaya table{width:100%;border-collapse:collapse;margin-top:12px;font-size:14.5px}
+.biaya th,.biaya td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+.biaya th{font-size:12.5px;color:var(--mute);font-weight:700;text-transform:uppercase;letter-spacing:.03em}
+.biaya td.n,.biaya th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.biaya tr.tot td{font-weight:800;border-bottom:0;background:var(--goldsoft)}
+.biaya .ket{font-size:13.5px;color:var(--mute);margin:10px 0 0}
+.biaya .sdit{border:2px solid var(--gold);background:linear-gradient(180deg,var(--goldsoft),var(--card) 140px)}
+.biaya .pita{display:inline-block;background:var(--gold);color:#fff;font-size:12px;font-weight:800;padding:3px 10px;border-radius:999px;margin-bottom:6px}
+.biaya .hemat{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;margin-top:12px;font-size:15px}
+.biaya .hemat s{color:var(--mute)}
+.biaya .hemat b{font-size:22px;color:var(--ok)}
+.biaya td s{color:var(--mute);font-size:12.5px;margin-right:6px}
+.biaya .potong{color:var(--ok);font-weight:700}
+.sditInfo{margin-top:8px;font-size:13.5px;padding:8px 12px;border-radius:10px;background:var(--goldsoft);color:var(--ink)}
 @media(max-width:600px){.seal-img{width:56px;height:56px}}
 @media print{body{background:#fff}.hero,.steps,.bar,.nav,.acts,.draft,#form,#cekBox,#statusNote{display:none!important}.wrap{margin:0;padding:0}.proof{border:1px solid #999}#done{display:block!important}}
 </style>
@@ -171,6 +193,7 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--g2);box-sha
   <div class="hasil" id="cekHasil"></div>
  </section>
  <div class="note" id="statusNote" hidden></div>
+ <div class="biaya" id="biayaBox" hidden></div>
  <nav class="steps" id="steps" aria-label="Tahapan formulir"></nav>
  <div class="bar"><span id="bar"></span></div>
 
@@ -242,7 +265,7 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--g2);box-sha
    <div class="f c3"><label for="af_no">Nomor kartu / keterangan <b>*</b></label><input id="af_no" name="afirmasi_nomor" required placeholder="Nomor kartu atau nama panti"><small class="err">Wajib diisi.</small></div>
   </div></div>
   <div class="grid" style="margin-top:18px">
-   <div class="f c6"><span class="lab">Berasal dari SDIT satu yayasan (An-Najiyah Wahdah Islamiyah)? <b>*</b></span><div class="seg"><label><input type="radio" name="sdit_yayasan" value="Ya" required>Ya</label><label><input type="radio" name="sdit_yayasan" value="Tidak">Tidak</label></div><small class="err">Pilih Ya atau Tidak.</small></div>
+   <div class="f c6"><span class="lab">Berasal dari SDIT satu yayasan (An-Najiyah Wahdah Islamiyah)? <b>*</b></span><div class="seg"><label><input type="radio" name="sdit_yayasan" value="Ya" required>Ya</label><label><input type="radio" name="sdit_yayasan" value="Tidak">Tidak</label></div><small class="err">Pilih Ya atau Tidak.</small><div class="sditInfo" id="sditInfo" hidden></div></div>
    <div class="f c3"><label for="juz">Jumlah hafalan Al-Qur'an <b id="juzReq" hidden>*</b></label><select id="juz" name="hafalan_juz"></select><small class="err">Jalur prestasi tahfizh minimal 1 juz.</small></div>
    <div class="f c3"><label for="juz_ket">Juz / surat yang dihafal</label><input id="juz_ket" name="hafalan_ket" placeholder="Misal: Juz 30 dan 29"></div>
   </div>
@@ -435,6 +458,51 @@ function pasangLogo(daftar,i){
   try{if(src.length<300000)localStorage.setItem('spmb-logo',JSON.stringify([src]))}catch(e){}};
  uji.onerror=()=>pasangLogo(daftar,i+1);uji.src=src;
 }
+/* Rincian biaya masuk & potongan lulusan SD IT (diatur Admin di WASIAT; ini cadangan bila server lama) */
+const BIAYA_BAWAAN={biaya:[{nama:'Formulir',untuk:'semua',normal:150000,sdit:150000},{nama:'Uang Pangkal',untuk:'semua',normal:3000000,sdit:1500000},
+ {nama:'Sewa ranjang dan lemari',untuk:'semua',normal:1000000,sdit:1000000},{nama:'Seragam putra',untuk:'putra',normal:1250000,sdit:1250000},
+ {nama:'Seragam putri',untuk:'putri',normal:1450000,sdit:1450000},{nama:'SPP bulan pertama',untuk:'semua',normal:800000,sdit:800000},
+ {nama:"Paket buku 1 semester dan Al-Qur'an",untuk:'semua',normal:750000,sdit:750000}],spp:800000,
+ sdit:{aktif:true,judul:'Potongan Uang Pangkal 50% bagi lulusan SD IT Wihdatul Ummah',keterangan:'Sebagai apresiasi dan kesinambungan pembinaan dalam satu yayasan (Yayasan An Najiyah Wahdah Islamiyah Poso), lulusan SD IT Wihdatul Ummah yang melanjutkan ke jenjang SMP di pondok mendapat potongan Uang Pangkal 50%. Pilih "Ya" pada pertanyaan asal SDIT satu yayasan di formulir.'}};
+let BIAYA=BIAYA_BAWAAN;
+const rp=n=>'Rp'+Number(n||0).toLocaleString('id-ID');
+const angkaRp=n=>Number(n||0).toLocaleString('id-ID');
+function totalBiaya(b,jk,kolom){return (b.biaya||[]).filter(r=>r.untuk==='semua'||r.untuk===jk).reduce((s,r)=>s+(Number(r[kolom])||0),0)}
+function tampilkanBiaya(b){
+ const box=$('#biayaBox');if(!b||!(b.biaya||[]).length){box.hidden=true;return}
+ BIAYA=b;const rows=b.biaya;
+ const umum='<details open><summary><span>&#128176; Rincian biaya masuk<small>Tahun Ajaran <span class="thn">'+esc(CONFIG.TAHUN||'')+'</span></small></span></summary>'+
+  '<table><thead><tr><th>Komponen biaya</th><th class="n">Biaya (Rp)</th></tr></thead><tbody>'+
+  rows.map(r=>'<tr><td>'+esc(r.nama)+'</td><td class="n">'+angkaRp(r.normal)+'</td></tr>').join('')+
+  '<tr class="tot"><td>Total putra</td><td class="n">'+angkaRp(totalBiaya(b,'putra','normal'))+'</td></tr>'+
+  '<tr class="tot"><td>Total putri</td><td class="n">'+angkaRp(totalBiaya(b,'putri','normal'))+'</td></tr></tbody></table>'+
+  (b.spp?'<p class="ket">SPP selanjutnya sebesar <b>'+rp(b.spp)+'</b> per bulan. Biaya masuk dilunasi saat pendaftaran ulang bagi calon santri yang dinyatakan lulus tes.</p>':'')+'</details>';
+ const s=b.sdit||{};let khusus='';
+ if(s.aktif){
+  const beda=rows.filter(r=>Number(r.sdit)!==Number(r.normal));
+  const hemat=totalBiaya(b,'putra','normal')-totalBiaya(b,'putra','sdit');
+  khusus='<details class="sdit" open><summary><span><span class="pita">&#127891; Khusus lulusan SD IT Wihdatul Ummah</span><br>'+esc(s.judul||'Potongan biaya')+'</span></summary>'+
+   (beda.length?'<div class="hemat">'+beda.map(r=>esc(r.nama)+': <s>'+rp(r.normal)+'</s> <b>'+rp(r.sdit)+'</b>').join(' &middot; ')+'</div>':'')+
+   (s.keterangan?'<p class="ket" style="white-space:pre-line">'+esc(s.keterangan)+'</p>':'')+
+   '<table><thead><tr><th>Komponen biaya</th><th class="n">Biaya normal</th><th class="n">Lulusan SD IT</th></tr></thead><tbody>'+
+   rows.map(r=>{const p=Number(r.sdit)!==Number(r.normal);const persen=p&&r.normal?Math.round((1-r.sdit/r.normal)*100):0;
+    return '<tr><td>'+esc(r.nama)+'</td><td class="n">'+angkaRp(r.normal)+'</td><td class="n'+(p?' potong':'')+'">'+angkaRp(r.sdit)+(persen?'<br><small>(potongan '+persen+'%)</small>':'')+'</td></tr>'}).join('')+
+   '<tr class="tot"><td>Total putra</td><td class="n">'+angkaRp(totalBiaya(b,'putra','normal'))+'</td><td class="n">'+angkaRp(totalBiaya(b,'putra','sdit'))+'</td></tr>'+
+   '<tr class="tot"><td>Total putri</td><td class="n">'+angkaRp(totalBiaya(b,'putri','normal'))+'</td><td class="n">'+angkaRp(totalBiaya(b,'putri','sdit'))+'</td></tr></tbody></table>'+
+   (hemat>0?'<p class="ket">Hemat <b>'+rp(hemat)+'</b> dibanding biaya normal.</p>':'')+'</details>';
+ }
+ box.innerHTML=umum+khusus;box.hidden=false;perbaruiInfoSdit();
+}
+function perbaruiInfoSdit(){
+ const el=$('#sditInfo');if(!el)return;const s=(BIAYA&&BIAYA.sdit)||{};
+ const ya=($('input[name="sdit_yayasan"]:checked')||{}).value==='Ya';
+ if(!ya||!s.aktif){el.hidden=true;return}
+ const beda=(BIAYA.biaya||[]).filter(r=>Number(r.sdit)!==Number(r.normal));
+ el.hidden=false;el.innerHTML='&#127891; Insya Allah mendapat <b>'+esc(s.judul||'potongan biaya')+'</b>'+(beda.length?': '+beda.map(r=>esc(r.nama)+' '+rp(r.sdit)+' (normal '+rp(r.normal)+')').join(', '):'')+'. Panitia akan memeriksa bahwa Ananda lulusan SD IT Wihdatul Ummah.';
+}
+document.addEventListener('change',e=>{if(e.target&&e.target.name==='sdit_yayasan')perbaruiInfoSdit()});
+tampilkanBiaya(BIAYA_BAWAAN);
+
 /* Info pendaftaran dari WASIAT */
 function tampilkanStatus(info){
  const n=$('#statusNote');
@@ -451,6 +519,7 @@ if(CONFIG.GAS_URL){
   $$('.thn').forEach(e=>e.textContent=CONFIG.TAHUN);document.title='SPMB '+(info.lembaga||'Wihdatul Ummah')+' '+CONFIG.TAHUN;
   if(info.lembaga)$('#heroLembaga').textContent='Penerimaan Murid Baru · '+info.lembaga;
   isiTahunLulus();tampilkanStatus(info);
+  if(info.biaya)tampilkanBiaya({biaya:info.biaya,spp:info.spp,sdit:info.sdit});else $$('.thn').forEach(e=>e.textContent=CONFIG.TAHUN);
  }).catch(()=>{});
  // Logo pondok = logo yang sama dengan aplikasi WASIAT: Logo URL dari pengaturan, bila gagal
  // dimuat pakai logo bawaan WASIAT (cara yang sama dengan halaman utama).

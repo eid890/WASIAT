@@ -10,7 +10,7 @@
 //
 // CACHE_VERSION diisi otomatis saat build — ubah ini kalau mau paksa re-cache semua.
 
-const CACHE_VERSION = 'wasiat-offline-v90'; // diupdate otomatis tiap build
+const CACHE_VERSION = 'wasiat-offline-v91'; // diupdate otomatis tiap build
 const CACHE_NAME = CACHE_VERSION;
 // Cache foto (produk kantin, galeri, logo) SENGAJA tidak diberi nomor versi aplikasi.
 // Kalau ikut versi, setiap kali aplikasi diperbarui semua foto akan terhapus dan
@@ -21,7 +21,7 @@ const CACHE_IMG = 'wasiat-img-v1';
 const APP_SHELL = [
   '/',
   '/index.html',
-  '/app.js?v=2026.12.07-c',
+  '/app.js?v=2026.12.08-a',
   '/jadwal-sholat.js?v=2026.12.07d',
   '/jadwal-sholat/',
   '/jadwal-sholat/manifest.json',
