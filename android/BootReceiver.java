@@ -9,6 +9,7 @@ public class BootReceiver extends BroadcastReceiver {
     @Override
     public void onReceive(final Context c, Intent i) {
         Penjadwal.jadwalkanUlang(c);
+        try { WidgetSholat.perbarui(c); } catch (Exception ignored) {}
         final PendingResult hasil = goAsync();
         new Thread(new Runnable() {
             @Override public void run() {

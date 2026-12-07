@@ -38,6 +38,8 @@ import android.view.Window;
 import android.view.WindowManager;
 import android.webkit.CookieManager;
 import android.webkit.DownloadListener;
+import android.webkit.GeolocationPermissions;
+import android.appwidget.AppWidgetManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
 import android.webkit.URLUtil;
@@ -69,6 +71,8 @@ public class MainActivity extends Activity {
     Dialog dialogPopup;
     private ValueCallback<Uri[]> panggilBerkas;
     private PermissionRequest mintaKamera;
+    private GeolocationPermissions.Callback mintaLokasi;
+    private String asalLokasi;
     private final Handler utama = new Handler(Looper.getMainLooper());
 
     // ---- Mode ujian CBT (kunci perangkat) ----
@@ -212,6 +216,7 @@ public class MainActivity extends Activity {
 
     private String alamatAwal(Intent i) {
         if (dariIkonUjian(i)) return SITUS + "cbt";
+        if (i != null && i.getBooleanExtra("jadwalSholat", false)) return SITUS + "jadwal-sholat/";
         String buka = i == null ? null : i.getStringExtra("buka");
         return buka != null ? SITUS + "?buka=" + Uri.encode(buka) : SITUS;
     }
@@ -222,6 +227,7 @@ public class MainActivity extends Activity {
         setIntent(i);
         tutupNotif(i);
         if (dariIkonUjian(i) && web != null && !modeUjian) { web.loadUrl(SITUS + "cbt"); return; }
+        if (i.getBooleanExtra("jadwalSholat", false) && web != null && !modeUjian) { web.loadUrl(SITUS + "jadwal-sholat/"); return; }
         String buka = i.getStringExtra("buka");
         if (buka != null && web != null && !modeUjian) {
             web.evaluateJavascript("window.wasiatBuka?wasiatBuka('" + buka.replaceAll("[^a-z]", "") + "'):location.assign('" + SITUS + "?buka=" + buka.replaceAll("[^a-z]", "") + "')", null);
@@ -247,6 +253,7 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         sedangJeda = false;
+        try { WidgetSholat.perbarui(this); } catch (Exception ignored) {}
         if (modeUjian) {
             layarUjian(true);
             if (!sedangTerkunci()) { try { startLockTask(); } catch (Exception ignored) {} }
@@ -320,6 +327,19 @@ public class MainActivity extends Activity {
                 } catch (ActivityNotFoundException e) {
                     panggilBerkas = null;
                     return false;
+                }
+            }
+
+            // Lokasi untuk jadwal sholat (halaman Jadwal Sholat & widget layar utama)
+            @Override
+            public void onGeolocationPermissionsShowPrompt(String asal, GeolocationPermissions.Callback cb) {
+                boolean situsSendiri = asal != null && asal.contains(HOST);
+                if (!situsSendiri) { cb.invoke(asal, false, false); return; }
+                if (checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
+                    cb.invoke(asal, true, false);
+                } else {
+                    mintaLokasi = cb; asalLokasi = asal;
+                    requestPermissions(new String[]{Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION}, KODE_IZIN + 2);
                 }
             }
 
@@ -491,6 +511,13 @@ public class MainActivity extends Activity {
     @Override
     public void onRequestPermissionsResult(int kode, String[] izin, int[] hasil) {
         super.onRequestPermissionsResult(kode, izin, hasil);
+        if (kode == KODE_IZIN + 2 && mintaLokasi != null) {
+            boolean ok = false;
+            for (int r : hasil) if (r == PackageManager.PERMISSION_GRANTED) ok = true;
+            mintaLokasi.invoke(asalLokasi, ok, false);
+            mintaLokasi = null; asalLokasi = null;
+            if (ok) { try { WidgetSholat.perbarui(this); } catch (Exception ignored) {} }
+        }
         if (kode == KODE_IZIN && mintaKamera != null) {
             boolean ok = false;
             for (int i = 0; i < izin.length; i++) if (Manifest.permission.CAMERA.equals(izin[i]) && hasil[i] == PackageManager.PERMISSION_GRANTED) ok = true;
@@ -671,6 +698,27 @@ public class MainActivity extends Activity {
                     catch (Exception e) { try { startActivity(new Intent(Settings.ACTION_SETTINGS)); } catch (Exception ignored) {} }
                 }
             });
+        }
+
+        // ---- widget Jadwal Sholat ----
+        @JavascriptInterface public void simpanLokasiSholat(double lintang, double bujur) {
+            WidgetSholat.simpanLokasi(MainActivity.this, lintang, bujur);
+        }
+
+        @JavascriptInterface public boolean adaWidgetSholat() {
+            return WidgetSholat.adaWidget(MainActivity.this);
+        }
+
+        /** Menampilkan permintaan sistem "Tambahkan widget ke layar utama" (Android 8+, launcher yang mendukung). */
+        @JavascriptInterface public String pasangWidgetSholat() {
+            try {
+                AppWidgetManager m = getSystemService(AppWidgetManager.class);
+                if (Build.VERSION.SDK_INT >= 26 && m != null && m.isRequestPinAppWidgetSupported()) {
+                    m.requestPinAppWidget(new ComponentName(MainActivity.this, WidgetSholat.class), null, null);
+                    return "diminta";
+                }
+            } catch (Exception ignored) {}
+            return "manual";
         }
 
         @JavascriptInterface public String ujianModePengelola() {
