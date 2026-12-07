@@ -91,6 +91,15 @@ function bacaSimpanan() {
 }
 function simpan(lok) {
   try { localStorage.setItem(KUNCI_SIMPAN, JSON.stringify(lok)); } catch { /* penyimpanan tidak tersedia */ }
+  // Aplikasi Android WASIAT: lokasi yang sama dipakai widget Jadwal Sholat di layar utama
+  try { if (window.WasiatApp && WasiatApp.simpanLokasiSholat) WasiatApp.simpanLokasiSholat(lok.lintang, lok.bujur); } catch { /* bukan di aplikasi */ }
+}
+/** true bila dibuka di aplikasi Android WASIAT yang punya widget Jadwal Sholat. */
+function diAplikasi() { try { return !!(window.WasiatApp && WasiatApp.pasangWidgetSholat); } catch { return false; } }
+function pasangWidget() {
+  let h = 'manual';
+  try { h = WasiatApp.pasangWidgetSholat(); } catch { /* lama */ }
+  if (h !== 'diminta') alert('Tekan lama bagian kosong di layar utama HP → Widget → cari WASIAT → seret "Jadwal Sholat" ke layar utama.');
 }
 
 /**
@@ -265,8 +274,12 @@ function bukaJendela() {
     j = document.createElement('div'); j.id = 'wsj-jendela';
     j.innerHTML = '<div class="wsj-panel" role="dialog" aria-modal="true" aria-label="Jadwal Shalat">'
       + '<button type="button" class="wsj-tutup" aria-label="Tutup">&times;</button><div data-jadwal-sholat></div>'
-      + '<div class="wsj-lengkap"><a href="/jadwal-sholat/">&#128241; Pasang jadwal di layar utama</a> &nbsp;·&nbsp; <a href="https://salat.markazsunnah.com/" target="_blank" rel="noopener">Jadwal lengkap Wahdah Islamiyah &#8599;</a></div></div>';
-    j.addEventListener('click', (e) => { if (e.target === j || e.target.closest('.wsj-tutup')) tutupJendela(); });
+      + '<div class="wsj-lengkap">' + (diAplikasi() ? '<a href="#" data-wsj-widget>&#128204; Pasang widget di layar HP</a>' : '<a href="/jadwal-sholat/">&#128241; Pasang jadwal di layar utama</a>')
+      + ' &nbsp;·&nbsp; <a href="https://salat.markazsunnah.com/" target="_blank" rel="noopener">Jadwal lengkap Wahdah Islamiyah &#8599;</a></div></div>';
+    j.addEventListener('click', (e) => {
+      if (e.target.closest('[data-wsj-widget]')) { e.preventDefault(); pasangWidget(); return; }
+      if (e.target === j || e.target.closest('.wsj-tutup')) tutupJendela();
+    });
     document.body.appendChild(j);
     mulai();
   }
@@ -281,7 +294,7 @@ document.addEventListener('click', (e) => {
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') tutupJendela(); });
 
 // API untuk bagian lain WASIAT (layar jam-sholat masjid, pengingat, dll)
-window.WasiatJadwalSholat = { waktuSholatWahdah, waktuSholatOtomatis, pantauWaktuSholat, lokasiPerangkat, zonaPerangkat, pasangKartu, bukaJendela };
+window.WasiatJadwalSholat = { waktuSholatWahdah, waktuSholatOtomatis, pantauWaktuSholat, lokasiPerangkat, zonaPerangkat, pasangKartu, bukaJendela, diAplikasi, pasangWidget };
 function mulai() { document.querySelectorAll('#jadwal-sholat-wahdah, [data-jadwal-sholat]').forEach((el) => { if (!el.dataset.wsjAktif) { el.dataset.wsjAktif = '1'; pasangKartu(el); } }); }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mulai); else mulai();
 // kartu yang muncul belakangan (halaman WASIAT dirender ulang) ikut dipasang; dicek paling sering sekali per frame
