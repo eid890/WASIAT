@@ -34,6 +34,7 @@
   <div class="aksi">
     <button type="button" class="utama hanya-browser pasang-tersembunyi" id="btnPasang">&#11015; Pasang di layar utama</button>
     <button type="button" class="hanya-browser" id="btnCara">Cara memasang</button>
+    <button type="button" class="utama" id="btnWidget" style="display:none">&#128204; Pasang widget di layar HP</button>
     <a href="/">Buka WASIAT</a>
   </div>
 
@@ -43,7 +44,7 @@
     <div id="caraIos" style="margin-top:8px"><b>iPhone (Safari):</b> ketuk tombol <b>Bagikan</b> (kotak dengan panah ke atas) &rarr; <b>Tambahkan ke Layar Utama</b> &rarr; Tambah.</div>
   </div>
 
-  <script src="/jadwal-sholat.js?v=2026.12.07c"></script>
+  <script src="/jadwal-sholat.js?v=2026.12.07d"></script>
   <script>
   (function(){
     // Pasang sebagai aplikasi tersendiri (Chrome/Edge memunculkan event ini bila bisa dipasang)
@@ -56,6 +57,12 @@
       var ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
       document.getElementById('caraAndroid').style.display = ios ? 'none' : '';
     });
+    // Di aplikasi Android WASIAT: tawarkan widget layar utama, bukan pemasangan PWA
+    if (window.WasiatJadwalSholat && WasiatJadwalSholat.diAplikasi()) {
+      document.querySelectorAll('.hanya-browser').forEach(function(el){ el.style.display = 'none'; });
+      var bw = document.getElementById('btnWidget'); bw.style.display = '';
+      bw.addEventListener('click', function(){ WasiatJadwalSholat.pasangWidget(); });
+    }
     // Pakai service worker WASIAT supaya halaman ini tetap terbuka tanpa internet
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(function(){});
   })();
