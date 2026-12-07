@@ -328,7 +328,7 @@
   // MEMASTIKAN versi mana yang sedang berjalan di HP -- bukan menebak. Kalau angka
   // ini tidak berubah setelah upload, berarti berkasnya belum sampai atau browser
   // masih memakai salinan lama.
-  var VERSI_APP = '2026.12.07-a';
+  var VERSI_APP = '2026.12.07-c';
   var root = document.getElementById('absensi-app');
   var STATE = { user: null, pengaturan: {NamaPesantren:'Pondok Pesantren', LogoURL:'', WarnaTema:'#0d9488'} };
 
@@ -2774,13 +2774,13 @@
       '</div>';
     // Menu ibadah (tautan & ikon sama seperti sebelumnya)
     var menuIbadah = [
-      {judul:'Jadwal Sholat', url:'https://salat.markazsunnah.com/', ikon:p.IkonJadwalSholat, cadangan:'&#128332;'},
+      {judul:'Jadwal Sholat', url:'#jadwal-sholat', jadwal:true, ikon:p.IkonJadwalSholat, cadangan:'&#128332;'}, // dihitung di perangkat (metode Wahdah Islamiyah), lihat jadwal-sholat.js
       {judul:'Al-Quran', url:'https://quran.ksu.edu.sa/index.php?ui=1&l=en#aya=1_1&m=hafs&qaree=husary&trans=id_indonesian', ikon:p.IkonAlQuran, cadangan:'&#128214;'},
       {judul:'Dzikir', url:'https://salat.markazsunnah.com/dzikir', ikon:p.IkonDzikir, cadangan:'&#128255;'}
     ];
     var tautanIbadah = function(kelas){
       return menuIbadah.map(function(m){
-        return '<a'+(kelas?' class="'+kelas+'"':'')+' href="'+esc(m.url)+'" target="_blank" rel="noopener"><span class="ik">'+(m.ikon?('<img src="'+esc(m.ikon)+'" alt="">'):m.cadangan)+'</span>'+esc(m.judul)+'</a>';
+        return '<a'+(kelas?' class="'+kelas+'"':'')+' href="'+esc(m.url)+'"'+(m.jadwal?' data-buka-jadwal-sholat':' target="_blank" rel="noopener"')+'><span class="ik">'+(m.ikon?('<img src="'+esc(m.ikon)+'" alt="">'):m.cadangan)+'</span>'+esc(m.judul)+'</a>';
       }).join('');
     };
     var pesanWA = function(topik){
