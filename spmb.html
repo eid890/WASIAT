@@ -163,6 +163,16 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--g2);box-sha
 .biaya .hemat b{font-size:22px;color:var(--ok)}
 .biaya td s{color:var(--mute);font-size:12.5px;margin-right:6px}
 .biaya .potong{color:var(--ok);font-weight:700}
+.biaya .prestasi{border:2px solid #f59e0b;background:linear-gradient(180deg,light-dark(#fff7e6,#2a1f0b),var(--card) 140px)}
+.biaya .prestasi .pita{background:#d97706}
+.bayarBox{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:12px}
+@media(max-width:600px){.bayarBox{grid-template-columns:1fr}}
+.bayarBox>div{border:1px solid var(--line);border-radius:16px;padding:14px 16px;background:var(--goldsoft)}
+.bayarBox small{display:block;color:var(--mute);font-size:13px;font-weight:600}
+.bayarBox strong{font-size:28px;color:var(--g2)}
+#byRek{white-space:pre-line;font-weight:700;font-size:16px;margin:4px 0 8px}
+.kecil{padding:6px 12px!important;font-size:13px!important}
+.stbayar{display:inline-block;padding:3px 10px;border-radius:999px;font-size:13px;font-weight:700}
 .sditInfo{margin-top:8px;font-size:13.5px;padding:8px 12px;border-radius:10px;background:var(--goldsoft);color:var(--ink)}
 @media(max-width:600px){.seal-img{width:56px;height:56px}}
 @media print{body{background:#fff}.hero,.steps,.bar,.nav,.acts,.draft,#form,#cekBox,#statusNote{display:none!important}.wrap{margin:0;padding:0}.proof{border:1px solid #999}#done{display:block!important}}
@@ -266,7 +276,7 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--g2);box-sha
   </div></div>
   <div class="grid" style="margin-top:18px">
    <div class="f c6"><span class="lab">Berasal dari SDIT satu yayasan (An-Najiyah Wahdah Islamiyah)? <b>*</b></span><div class="seg"><label><input type="radio" name="sdit_yayasan" value="Ya" required>Ya</label><label><input type="radio" name="sdit_yayasan" value="Tidak">Tidak</label></div><small class="err">Pilih Ya atau Tidak.</small><div class="sditInfo" id="sditInfo" hidden></div></div>
-   <div class="f c3"><label for="juz">Jumlah hafalan Al-Qur'an <b id="juzReq" hidden>*</b></label><select id="juz" name="hafalan_juz"></select><small class="err">Jalur prestasi tahfizh minimal 1 juz.</small></div>
+   <div class="f c3"><label for="juz">Jumlah hafalan Al-Qur'an <b id="juzReq" hidden>*</b></label><select id="juz" name="hafalan_juz"></select><small class="err">Jalur prestasi tahfizh minimal 1 juz.</small><div class="sditInfo" id="prestasiInfo" hidden></div></div>
    <div class="f c3"><label for="juz_ket">Juz / surat yang dihafal</label><input id="juz_ket" name="hafalan_ket" placeholder="Misal: Juz 30 dan 29"></div>
   </div>
  </section>
@@ -275,6 +285,21 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--g2);box-sha
  <section class="sec card" data-t="Dokumen">
   <h2>Unggah dokumen</h2><p class="lead">Foto dengan HP boleh, asal jelas dan tidak terpotong. Gambar dikecilkan otomatis; PDF maksimal 2 MB.</p>
   <div class="grid" id="docs"></div>
+ </section>
+
+ <!-- Pembayaran formulir -->
+ <section class="sec card" data-t="Bayar formulir" id="secBayar">
+  <h2>Pembayaran formulir</h2><p class="lead">Transfer biaya formulir lalu lampirkan buktinya. Pendaftaran <b>tercatat setelah panitia memverifikasi</b> pembayaran, dan Anda dikabari lewat WhatsApp.</p>
+  <div class="bayarBox" id="byInfo">
+   <div><small>Biaya formulir</small><strong id="byNominal">Rp150.000</strong></div>
+   <div><small>Transfer ke rekening pondok</small><div id="byRek">Memuat&hellip;</div><button type="button" class="btn ghost kecil" id="byCopy" hidden>Salin nomor rekening</button> <span id="byCopyOk" style="font-size:13px;color:var(--ok)"></span></div>
+  </div>
+  <div class="grid" style="margin-top:18px" id="byIsian">
+   <div id="byDoc" style="display:contents"></div>
+   <div class="f c3"><label for="by_pengirim">Nama pengirim / rekening asal <b>*</b></label><input id="by_pengirim" name="bayar_pengirim" required minlength="3" placeholder="Misal: BRI a.n. Hasan"><small class="err">Wajib diisi (minimal 3 huruf).</small></div>
+   <div class="f c3"><label for="by_tgl">Tanggal transfer <b>*</b></label><input id="by_tgl" name="bayar_tanggal" type="date" required><small class="err">Isi tanggal transfer.</small></div>
+  </div>
+  <div class="note" id="byTidakWajib" hidden><span>Pembayaran formulir tidak diwajibkan saat ini. Lanjutkan ke tahap berikutnya.</span></div>
  </section>
 
  <!-- G -->
@@ -340,11 +365,15 @@ const DOCS=[
  {k:'rapor',t:'Rapor kelas 5',req:1,acc:'image/*,application/pdf',hint:'Halaman identitas dan nilai; gabungkan dalam 1 PDF bila lebih dari satu halaman'},
  {k:'foto',t:'Pas foto 3×4 latar merah',req:1,acc:'image/*',hint:'Wajah menghadap depan, pakaian rapi'},
  {k:'kip',t:'KIP / PKH / KKS',req:0,acc:'image/*,application/pdf',hint:'Wajib untuk jalur afirmasi dengan kartu'},
- {k:'sertifikat',t:'Sertifikat prestasi / tahfizh',req:0,acc:'image/*,application/pdf',hint:'Jika ada'}];
+ {k:'sertifikat',t:'Sertifikat prestasi / tahfizh',req:0,acc:'image/*,application/pdf',hint:'Jika ada'},
+ {k:'bukti',t:'Bukti transfer formulir',req:1,acc:'image/*,application/pdf',hint:'Foto atau tangkapan layar bukti transfer',bayar:1}];
 const files={};
-$('#docs').innerHTML=DOCS.map(d=>`<div class="f c3" data-doc="${d.k}"><span class="lab">${d.t} ${d.req?'<b>*</b>':'<span style="color:var(--mute);font-weight:500">(jika ada)</span>'}</span>
+const tplDoc=d=>`<div class="f c3" data-doc="${d.k}"><span class="lab">${d.t} ${d.req?'<b>*</b>':'<span style="color:var(--mute);font-weight:500">(jika ada)</span>'}</span>
  <div class="drop" id="dz_${d.k}"><input type="file" accept="${d.acc}" aria-label="${d.t}"><div class="th">${d.acc==='image/*'?'FOTO':'FILE'}</div><div class="tx"><strong>Pilih atau seret berkas</strong><em>${d.hint||'JPG, PNG, atau PDF'}</em></div></div>
- <small class="err">Dokumen ini wajib diunggah.</small></div>`).join('');
+ <small class="err">Dokumen ini wajib diunggah.</small></div>`;
+$('#docs').innerHTML=DOCS.filter(d=>!d.bayar).map(tplDoc).join('');
+$('#byDoc').innerHTML=DOCS.filter(d=>d.bayar).map(d=>tplDoc(d).replace('class="f c3"','class="f c6"')).join('');
+if(!$('#by_tgl').value)$('#by_tgl').value=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);
 
 function toDataURL(file){return new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=no;r.readAsDataURL(file)})}
 async function shrink(file){
@@ -463,6 +492,8 @@ const BIAYA_BAWAAN={biaya:[{nama:'Formulir',untuk:'semua',normal:150000,sdit:150
  {nama:'Sewa ranjang dan lemari',untuk:'semua',normal:1000000,sdit:1000000},{nama:'Seragam putra',untuk:'putra',normal:1250000,sdit:1250000},
  {nama:'Seragam putri',untuk:'putri',normal:1450000,sdit:1450000},{nama:'SPP bulan pertama',untuk:'semua',normal:800000,sdit:800000},
  {nama:"Paket buku 1 semester dan Al-Qur'an",untuk:'semua',normal:750000,sdit:750000}],spp:800000,
+ prestasi:[{juz:2,jenis:'rp',nilai:500000},{juz:3,jenis:'rp',nilai:1000000},{juz:5,jenis:'persen',nilai:50}],
+ prestasiKet:'Potongan Uang Pangkal bagi calon santri jalur Prestasi Tahfizh, sesuai jumlah hafalan yang lulus diuji panitia.',
  sdit:{aktif:true,judul:'Potongan Uang Pangkal 50% bagi lulusan SD IT Wihdatul Ummah',keterangan:'Sebagai apresiasi dan kesinambungan pembinaan dalam satu yayasan (Yayasan An Najiyah Wahdah Islamiyah Poso), lulusan SD IT Wihdatul Ummah yang melanjutkan ke jenjang SMP di pondok mendapat potongan Uang Pangkal 50%. Pilih "Ya" pada pertanyaan asal SDIT satu yayasan di formulir.'}};
 let BIAYA=BIAYA_BAWAAN;
 const rp=n=>'Rp'+Number(n||0).toLocaleString('id-ID');
@@ -491,8 +522,41 @@ function tampilkanBiaya(b){
    '<tr class="tot"><td>Total putri</td><td class="n">'+angkaRp(totalBiaya(b,'putri','normal'))+'</td><td class="n">'+angkaRp(totalBiaya(b,'putri','sdit'))+'</td></tr></tbody></table>'+
    (hemat>0?'<p class="ket">Hemat <b>'+rp(hemat)+'</b> dibanding biaya normal.</p>':'')+'</details>';
  }
- box.innerHTML=umum+khusus;box.hidden=false;perbaruiInfoSdit();
+ const pr=(b.prestasi||[]).slice().sort((x,y)=>x.juz-y.juz);let kartuPr='';
+ if(pr.length){
+  const up=uangPangkal(b);
+  kartuPr='<details class="prestasi" open><summary><span><span class="pita">&#127941; Jalur prestasi tahfizh</span><br>Potongan Uang Pangkal sesuai hafalan</span></summary>'+
+   (b.prestasiKet?'<p class="ket" style="white-space:pre-line">'+esc(b.prestasiKet)+'</p>':'')+
+   '<table><thead><tr><th>Hafalan</th><th class="n">Potongan</th><th class="n">Uang Pangkal dibayar</th></tr></thead><tbody>'+
+   pr.map(t=>{const pot=potonganPrestasi(t,up);return '<tr><td>'+t.juz+' juz</td><td class="n potong">'+(t.jenis==='persen'?t.nilai+'%'+(up?'<br><small>('+rp(pot)+')</small>':''):rp(t.nilai))+'</td><td class="n">'+(up?angkaRp(Math.max(0,up-pot)):'-')+'</td></tr>'}).join('')+
+   '</tbody></table><p class="ket">Uang Pangkal normal '+rp(up)+'. Pilih jalur <b>Prestasi tahfizh</b> dan isi jumlah hafalan di formulir; potongan diberikan setelah hafalan lulus diuji panitia.</p></details>';
+ }
+ box.innerHTML=umum+khusus+kartuPr;box.hidden=false;perbaruiInfoSdit();perbaruiInfoPrestasi();
 }
+function uangPangkal(b){const r=(b.biaya||[]).find(x=>/uang\s*pangkal/i.test(x.nama));return r?Number(r.normal)||0:0}
+function potonganPrestasi(t,up){return t.jenis==='persen'?Math.round(up*(Number(t.nilai)||0)/100):Number(t.nilai)||0}
+function perbaruiInfoPrestasi(){
+ const el=$('#prestasiInfo');if(!el)return;const pr=((BIAYA&&BIAYA.prestasi)||[]).slice().sort((x,y)=>x.juz-y.juz);
+ const juz=+($('#juz')||{}).value||0,jalur=(form.querySelector('[name=jalur]:checked')||{}).value;
+ const t=pr.filter(x=>x.juz<=juz).pop();
+ if(!t){el.hidden=true;return}
+ const up=uangPangkal(BIAYA),pot=potonganPrestasi(t,up);
+ el.hidden=false;el.innerHTML=jalur==='Prestasi Tahfizh'?'&#127941; Hafalan '+juz+' juz: insya Allah potongan Uang Pangkal <b>'+(t.jenis==='persen'?t.nilai+'% ('+rp(pot)+')':rp(pot))+'</b> setelah lulus uji hafalan.':
+  '&#127941; Hafalan '+juz+' juz bisa mendapat potongan Uang Pangkal '+(t.jenis==='persen'?t.nilai+'%':rp(pot))+' lewat <b>jalur Prestasi tahfizh</b>.';
+}
+let BAYAR={wajib:true,nominal:0,rekening:''};
+function tampilkanBayar(info){
+ const by=Object.assign({wajib:true,nominal:0,rekening:''},(info&&info.bayar)||{});
+ if(info&&!info.bayar)by.wajib=false; // server lama belum bisa menyimpan bukti transfer: jangan minta dulu
+ if(!by.nominal){const f=((BIAYA&&BIAYA.biaya)||[]).find(x=>/formulir/i.test(x.nama));by.nominal=f?f.normal:0}
+ BAYAR=by;$('#byNominal').textContent=rp(by.nominal);
+ const kontak=(info&&info.kontak)||'';
+ $('#byRek').textContent=by.rekening||('Nomor rekening belum dicantumkan. Hubungi panitia'+(kontak?': '+kontak:'')+'.');
+ const no=(by.rekening||'').match(/\d[\d\s.-]{6,}\d/);$('#byCopy').hidden=!no;$('#byCopy').dataset.no=no?no[0].replace(/\D/g,''):'';
+ const wajib=by.wajib!==false;$('#byTidakWajib').hidden=wajib;show($('#byIsian'),wajib);$('#byInfo').hidden=!wajib;
+ DOCS.find(d=>d.k==='bukti').req=wajib?1:0;
+}
+$('#byCopy').onclick=()=>{const t=$('#byCopy').dataset.no;try{navigator.clipboard.writeText(t).then(()=>$('#byCopyOk').textContent='Tersalin ✓')}catch(e){$('#byCopyOk').textContent=t}};
 function perbaruiInfoSdit(){
  const el=$('#sditInfo');if(!el)return;const s=(BIAYA&&BIAYA.sdit)||{};
  const ya=($('input[name="sdit_yayasan"]:checked')||{}).value==='Ya';
@@ -500,8 +564,8 @@ function perbaruiInfoSdit(){
  const beda=(BIAYA.biaya||[]).filter(r=>Number(r.sdit)!==Number(r.normal));
  el.hidden=false;el.innerHTML='&#127891; Insya Allah mendapat <b>'+esc(s.judul||'potongan biaya')+'</b>'+(beda.length?': '+beda.map(r=>esc(r.nama)+' '+rp(r.sdit)+' (normal '+rp(r.normal)+')').join(', '):'')+'. Panitia akan memeriksa bahwa Ananda lulusan SD IT Wihdatul Ummah.';
 }
-document.addEventListener('change',e=>{if(e.target&&e.target.name==='sdit_yayasan')perbaruiInfoSdit()});
-tampilkanBiaya(BIAYA_BAWAAN);
+document.addEventListener('change',e=>{if(e.target&&e.target.name==='sdit_yayasan')perbaruiInfoSdit();if(e.target&&(e.target.name==='hafalan_juz'||e.target.name==='jalur'))perbaruiInfoPrestasi()});
+tampilkanBiaya(BIAYA_BAWAAN);tampilkanBayar(null);
 
 /* Info pendaftaran dari WASIAT */
 function tampilkanStatus(info){
@@ -519,7 +583,8 @@ if(CONFIG.GAS_URL){
   $$('.thn').forEach(e=>e.textContent=CONFIG.TAHUN);document.title='SPMB '+(info.lembaga||'Wihdatul Ummah')+' '+CONFIG.TAHUN;
   if(info.lembaga)$('#heroLembaga').textContent='Penerimaan Murid Baru · '+info.lembaga;
   isiTahunLulus();tampilkanStatus(info);
-  if(info.biaya)tampilkanBiaya({biaya:info.biaya,spp:info.spp,sdit:info.sdit});else $$('.thn').forEach(e=>e.textContent=CONFIG.TAHUN);
+  if(info.biaya)tampilkanBiaya({biaya:info.biaya,spp:info.spp,sdit:info.sdit,prestasi:info.prestasi||BIAYA_BAWAAN.prestasi,prestasiKet:info.prestasiKet!=null?info.prestasiKet:BIAYA_BAWAAN.prestasiKet});else $$('.thn').forEach(e=>e.textContent=CONFIG.TAHUN);
+  tampilkanBayar(info);
  }).catch(()=>{});
  // Logo pondok = logo yang sama dengan aplikasi WASIAT: Logo URL dari pengaturan, bila gagal
  // dimuat pakai logo bawaan WASIAT (cara yang sama dengan halaman utama).
@@ -540,7 +605,21 @@ $('#cekKirim').onclick=async()=>{
  b.disabled=true;b.textContent='Memeriksa…';
  try{const j=await panggil('ppdbCek',{noDaftar:no,kodeCek:kd});
   if(!j.ok)throw new Error(j.error||'Data tidak ditemukan');const d=j.data;
-  h.innerHTML=`<div class="rv"><header>${esc(d.nama)}<span class="stbadge">${esc(d.status)}</span></header><dl><dt>Nomor pendaftaran</dt><dd>${esc(d.noDaftar)}</dd><dt>Jenjang</dt><dd>${esc(d.jenjang||'-')}</dd><dt>Tanggal daftar</dt><dd>${esc(d.waktu||'-')}</dd>${d.catatan?`<dt>Catatan panitia</dt><dd>${esc(d.catatan)}</dd>`:''}</dl></div>`;
+  const wb={'Menunggu Verifikasi':['#fef3c7','#92400e','Menunggu verifikasi panitia'],'Lunas':['#dcfce7','#166534','Lunas ✓'],'Ditolak':['#fee2e2','#991b1b','Ditolak']}[d.statusBayar];
+  h.innerHTML=`<div class="rv"><header>${esc(d.nama)}<span class="stbadge">${esc(d.status)}</span></header><dl><dt>Nomor pendaftaran</dt><dd>${esc(d.noDaftar)}</dd><dt>Jenjang</dt><dd>${esc(d.jenjang||'-')}</dd><dt>Tanggal daftar</dt><dd>${esc(d.waktu||'-')}</dd>${wb?`<dt>Pembayaran formulir</dt><dd><span class="stbayar" style="background:${wb[0]};color:${wb[1]}">${wb[2]}</span>${d.nominalBayar?' '+rp(d.nominalBayar):''}${d.alasanBayar?'<br>Alasan: '+esc(d.alasanBayar):''}</dd>`:''}${d.catatan?`<dt>Catatan panitia</dt><dd>${esc(d.catatan)}</dd>`:''}</dl></div>`+
+   (d.statusBayar==='Ditolak'||(d.status==='Menunggu Pembayaran'&&!d.statusBayar)?`<div class="rv" style="margin-top:12px"><header>Kirim ulang bukti transfer</header><div style="padding:12px 16px;display:grid;gap:10px">
+    <div style="font-size:14px">Transfer ${rp(BAYAR.nominal||d.nominalBayar)} ke: <b style="white-space:pre-line">${esc(BAYAR.rekening||'rekening pondok (tanyakan panitia)')}</b></div>
+    <label style="font-size:14px;font-weight:600">Bukti transfer (foto/PDF)<input type="file" id="kuFile" accept="image/*,application/pdf" style="display:block;margin-top:4px"></label>
+    <input id="kuPengirim" placeholder="Nama pengirim / rekening asal" style="padding:10px;border:1px solid var(--line);border-radius:10px;font:inherit">
+    <button type="button" class="btn pri" id="kuKirim">Kirim bukti transfer</button><div id="kuPesan"></div></div></div>`:'');
+  const ku=$('#kuKirim');if(ku)ku.onclick=async()=>{
+   const f=$('#kuFile').files[0],pg=$('#kuPengirim').value.trim(),ps=$('#kuPesan');
+   if(!f||pg.length<3){ps.innerHTML='<div class="note err"><span>Pilih berkas bukti transfer dan isi nama pengirim.</span></div>';return}
+   if(f.type==='application/pdf'&&f.size>2.5*1024*1024){ps.innerHTML='<div class="note err"><span>PDF terlalu besar. Kirim sebagai foto.</span></div>';return}
+   ku.disabled=true;ku.textContent='Mengirim…';
+   try{const data=await shrink(f);const jj=await panggil('ppdbKirimBukti',{noDaftar:no,kodeCek:kd,bukti:{mime:data.slice(5,data.indexOf(';')),base64:data.split(',')[1]},pengirim:pg,tanggal:new Date().toISOString().slice(0,10)});
+    if(!jj.ok)throw new Error(jj.error||'Gagal');ps.innerHTML='<div class="note"><span>Bukti transfer terkirim. Panitia akan memverifikasi dan mengabari lewat WhatsApp.</span></div>';ku.hidden=true}
+   catch(e){ps.innerHTML='<div class="note err"><span>'+esc(e.message)+'</span></div>';ku.disabled=false;ku.textContent='Kirim bukti transfer'}};
  }catch(e){h.innerHTML='<div class="note err"><span>'+esc(/fetch|network/i.test(String(e))?'Tidak dapat terhubung ke server. Periksa internet.':e.message)+'</span></div>'}
  b.disabled=false;b.textContent='Cek status';
 };
@@ -574,13 +653,14 @@ async function submit(){
  const ringkas=['Jalur: '+(data.jalur||'-')+(data.jalur==='Afirmasi'?(' ('+(data.afirmasi_jenis||'-')+' '+(data.afirmasi_nomor||'')+')'):''),'NISN: '+(data.nisn||'-'),'Hafalan: '+(data.hafalan_juz||0)+' juz'+(data.hafalan_ket?(' ('+data.hafalan_ket+')'):''),'SDIT satu yayasan: '+(data.sdit_yayasan||'-')].join(' · ');
  const payload={nama:data.nama,jk:data.jk,tempatLahir:data.tmp_lahir,tanggalLahir:data.tgl_lahir,asalSekolah:data.sekolah,jenjang:CONFIG.JENJANG||'',
   namaAyah:data.ayah_nama||'',namaIbu:data.ibu_nama||'',noWa:data.hp,alamat:alamatLengkap(data),catatan:ringkas,website:hp,jalur:data.jalur||'',detail:data,
-  berkas:DOCS.filter(d=>files[d.k]).map(d=>({label:d.t,mime:files[d.k].type,base64:files[d.k].data.split(',')[1]}))};
+  berkas:DOCS.filter(d=>files[d.k]&&!d.bayar).map(d=>({label:d.t,mime:files[d.k].type,base64:files[d.k].data.split(',')[1]}))};
+ if(BAYAR.wajib!==false&&files.bukti){payload.buktiBayar={mime:files.bukti.type,base64:files.bukti.data.split(',')[1]};payload.pengirimBayar=data.bayar_pengirim||'';payload.tanggalBayar=data.bayar_tanggal||''}
  let nomor,kode='',demo=false;
  try{
   if(CONFIG.GAS_URL){
    const j=await panggil('ppdbDaftar',payload);
    if(!j||!j.ok)throw new Error((j&&j.error)||'Server menolak data');
-   nomor=j.data.noDaftar;kode=j.data.kodeCek||'';
+   nomor=j.data.noDaftar;kode=j.data.kodeCek||'';data._statusBayar=j.data.statusBayar||'';
   }else{demo=true;nomor=localNo()}
   terkirim=true;clearTimeout(t);store.clear();done(nomor,data,demo,kode);
  }catch(e){
@@ -592,7 +672,7 @@ async function submit(){
 }
 function localNo(){const r=Math.random().toString(36).slice(2,7).toUpperCase();return 'UJI-'+r}
 function done(no,v,demo,kode){
- form.hidden=true;$('#steps').hidden=true;$('.bar').hidden=true;
+ form.hidden=true;$('#steps').hidden=true;$('.bar').hidden=true;$('#biayaBox').hidden=true;$('#cekBox').hidden=true;
  const tgl=new Date().toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'});
  const wa=CONFIG.WA_ADMIN?`https://wa.me/${CONFIG.WA_ADMIN}?text=${encodeURIComponent(`Assalamu'alaikum, saya sudah mendaftar SPMB Wihdatul Ummah ${CONFIG.TAHUN}.\nNo. pendaftaran: ${no}\nNama: ${v.nama}\nNISN: ${v.nisn}\nJalur: ${v.jalur}\nMohon konfirmasinya. Jazakumullah khairan.`)}`:'';
  kode=kode||'';
@@ -600,8 +680,9 @@ function done(no,v,demo,kode){
  $('#done').hidden=false;
  $('#done').innerHTML=`${demo?'<div class="note"><span><strong>Mode uji coba.</strong> Data belum terkirim ke server karena alamat server WASIAT belum terbaca.</span></div>':''}
  <div class="proof"><div class="top">${LOGO?`<img src="${LOGO}" alt="" style="width:52px;height:52px;border-radius:50%;background:#fff;object-fit:contain;padding:4px;flex:none">`:`<svg width="48" height="48" viewBox="0 0 80 80" aria-hidden="true"><g transform="translate(40 40)"><rect x="-30" y="-30" width="60" height="60" rx="6" fill="#3bb4ee"/><rect x="-30" y="-30" width="60" height="60" rx="6" fill="#3bb4ee" transform="rotate(45)"/><circle r="24" fill="#0b3a66"/></g></svg>`}<div><h2>Bukti pendaftaran santri baru</h2><p>Pondok Pesantren Wihdatul Ummah Poso · SPMB ${CONFIG.TAHUN}</p></div></div>
- <div class="no"><div><div style="font-size:13px;color:var(--mute)">Nomor pendaftaran</div><strong>${esc(no)}</strong>${kode?`<div style="font-size:13px;color:var(--mute);margin-top:6px">Kode cek status</div><div class="kode">${esc(kode)}</div>`:''}</div><div style="font-size:14px;text-align:right">Terdaftar ${tgl}<br><span style="color:var(--ok);font-weight:700">Berkas diterima ✓</span></div></div>
+ <div class="no"><div><div style="font-size:13px;color:var(--mute)">Nomor pendaftaran</div><strong>${esc(no)}</strong>${kode?`<div style="font-size:13px;color:var(--mute);margin-top:6px">Kode cek status</div><div class="kode">${esc(kode)}</div>`:''}</div><div style="font-size:14px;text-align:right">${v._statusBayar?'Dikirim '+tgl+'<br><span style="color:#b45309;font-weight:700">Menunggu verifikasi pembayaran</span>':'Terdaftar '+tgl+'<br><span style="color:var(--ok);font-weight:700">Berkas diterima ✓</span>'}</div></div>
  <div class="body"><div class="ph">${files.foto?`<img src="${files.foto.data}" alt="Pas foto">`:''}</div><dl>${rows.map(r=>`<dt>${r[0]}</dt><dd>${esc(r[1]||'—')}</dd>`).join('')}</dl></div>
+ ${v._statusBayar?'<div class="note" style="margin:12px 16px 0"><span><strong>Pendaftaran tercatat setelah panitia memverifikasi bukti transfer formulir.</strong> Kami kabari lewat WhatsApp. Bila bukti ditolak, kirim ulang lewat "Cek status pendaftaran".</span></div>':''}
  <div class="foot">Simpan bukti ini (nomor pendaftaran dan kode cek). Status pendaftaran bisa dicek kapan saja lewat tombol "Cek status pendaftaran" di atas. Informasi seleksi dan jadwal tes dikirim ke nomor WhatsApp yang didaftarkan.</div></div>
  <div class="acts"><button class="btn pri" id="pr">Cetak / simpan PDF</button>${wa?`<a class="btn gold" href="${wa}" target="_blank" rel="noopener">Konfirmasi ke panitia via WhatsApp</a>`:''}<button class="btn ghost" id="again">Daftarkan anak lain</button></div>
  <p id="prMsg" style="font-size:14px;color:var(--mute)"></p>`;
