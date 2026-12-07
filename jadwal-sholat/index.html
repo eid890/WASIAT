@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Jadwal Sholat · WASIAT</title>
+<meta name="theme-color" content="#0d9488">
+<meta name="description" content="Jadwal shalat metode Wahdah Islamiyah sesuai lokasi perangkat.">
+<link rel="manifest" href="/jadwal-sholat/manifest.json">
+<link rel="icon" href="/jadwal-sholat/ikon-192.png">
+<link rel="apple-touch-icon" href="/jadwal-sholat/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Jadwal Sholat">
+<style>
+  :root{color-scheme:light dark}
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;
+    padding:max(20px,env(safe-area-inset-top)) 16px max(20px,env(safe-area-inset-bottom));
+    font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;background:linear-gradient(160deg,#0d9488,#0f5f73);color:#fff}
+  .kartu{width:100%;max-width:560px}
+  .kartu .wsj{max-width:none;box-shadow:0 18px 40px rgba(0,0,0,.22)}
+  .aksi{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;width:100%;max-width:560px}
+  .aksi a,.aksi button{font-family:inherit;font-size:14px;font-weight:600;line-height:1.2;padding:10px 16px;border-radius:999px;border:1px solid rgba(255,255,255,.55);background:transparent;color:#fff;text-decoration:none;cursor:pointer}
+  .aksi .utama{background:#fff;color:#0d6b62;border-color:#fff}
+  .petunjuk{max-width:560px;font-size:13px;line-height:1.5;background:rgba(255,255,255,.12);border-radius:12px;padding:12px 14px;display:none}
+  .petunjuk b{color:#ffe08a}
+  .pasang-tersembunyi{display:none!important}
+  @media (display-mode: standalone){ .hanya-browser{display:none!important} }
+</style>
+</head>
+<body>
+  <div class="kartu"><div id="jadwal-sholat-wahdah"></div></div>
+
+  <div class="aksi">
+    <button type="button" class="utama hanya-browser pasang-tersembunyi" id="btnPasang">&#11015; Pasang di layar utama</button>
+    <button type="button" class="hanya-browser" id="btnCara">Cara memasang</button>
+    <a href="/">Buka WASIAT</a>
+  </div>
+
+  <div class="petunjuk" id="petunjuk">
+    <div id="caraAndroid"><b>Android (Chrome):</b> ketuk menu &#8942; di kanan atas &rarr; <b>Tambahkan ke layar utama</b> / <b>Instal aplikasi</b> &rarr; Instal. Ikon <b>Jadwal Sholat</b> muncul di layar utama; ketuk untuk melihat jadwal dan hitung mundur.<br>
+      Atau: tekan lama ikon <b>WASIAT</b> yang sudah terpasang &rarr; tahan pilihan <b>Jadwal Sholat</b> &rarr; seret ke layar utama.</div>
+    <div id="caraIos" style="margin-top:8px"><b>iPhone (Safari):</b> ketuk tombol <b>Bagikan</b> (kotak dengan panah ke atas) &rarr; <b>Tambahkan ke Layar Utama</b> &rarr; Tambah.</div>
+  </div>
+
+  <script src="/jadwal-sholat.js?v=2026.12.07c"></script>
+  <script>
+  (function(){
+    // Pasang sebagai aplikasi tersendiri (Chrome/Edge memunculkan event ini bila bisa dipasang)
+    var tundaan = null, btn = document.getElementById('btnPasang');
+    window.addEventListener('beforeinstallprompt', function(e){ e.preventDefault(); tundaan = e; btn.classList.remove('pasang-tersembunyi'); });
+    btn.addEventListener('click', function(){ if(!tundaan) return; tundaan.prompt(); tundaan.userChoice.finally(function(){ tundaan = null; btn.classList.add('pasang-tersembunyi'); }); });
+    window.addEventListener('appinstalled', function(){ btn.classList.add('pasang-tersembunyi'); });
+    document.getElementById('btnCara').addEventListener('click', function(){
+      var p = document.getElementById('petunjuk'); p.style.display = p.style.display === 'block' ? 'none' : 'block';
+      var ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+      document.getElementById('caraAndroid').style.display = ios ? 'none' : '';
+    });
+    // Pakai service worker WASIAT supaya halaman ini tetap terbuka tanpa internet
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(function(){});
+  })();
+  </script>
+</body>
+</html>
