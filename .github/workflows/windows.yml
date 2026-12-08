@@ -38,6 +38,13 @@ jobs:
           cp ../icon-512.png icon.png
           npm version "1.0.${{ github.run_number }}" --no-git-tag-version --allow-same-version
 
+      - name: Kompilasi pengunci keyboard (kunci-keyboard.exe)
+        working-directory: windows
+        run: |
+          CSC="/c/Windows/Microsoft.NET/Framework64/v4.0.30319/csc.exe"
+          "$CSC" -nologo -optimize+ -target:winexe -out:kunci-keyboard.exe -r:System.Windows.Forms.dll kunci-keyboard.cs
+          ls -la kunci-keyboard.exe
+
       - name: Pasang dan bangun installer
         working-directory: windows
         env:
@@ -54,7 +61,7 @@ jobs:
           gh release delete ujian-windows --yes --cleanup-tag || true
           gh release create ujian-windows "windows/dist/WASIAT-Ujian-Setup.exe" \
             --title "WASIAT Ujian untuk Windows 1.0.${{ github.run_number }}" \
-            --notes "Aplikasi ujian CBT yang mengunci komputer selama ujian. Pasang lalu buka ikon WASIAT Ujian. Keluar hanya dengan PIN Pengawas atau PIN Admin Ujian." \
+            --notes "Aplikasi ujian CBT yang mengunci komputer sejak dibuka (seperti exam browser): tombol Windows, Alt+Tab, Task Manager dinonaktifkan. Keluar hanya dengan PIN Pengawas atau PIN Admin Ujian." \
             --target "${{ github.sha }}"
 
       - uses: actions/upload-artifact@v4
