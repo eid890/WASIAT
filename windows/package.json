@@ -19,10 +19,24 @@
     "appId": "id.ponpeswu.wasiat.ujian",
     "productName": "WASIAT Ujian",
     "copyright": "Pondok Pesantren Wihdatul Ummah Poso",
-    "directories": { "output": "dist" },
-    "files": ["main.js", "preload.js", "icon.png", "package.json"],
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "icon.png",
+      "package.json"
+    ],
     "win": {
-      "target": [{ "target": "nsis", "arch": ["x64"] }],
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
       "icon": "icon.png",
       "artifactName": "WASIAT-Ujian-Setup.${ext}"
     },
@@ -33,6 +47,12 @@
       "createStartMenuShortcut": true,
       "shortcutName": "WASIAT Ujian",
       "runAfterFinish": false
-    }
+    },
+    "extraResources": [
+      {
+        "from": "kunci-keyboard.exe",
+        "to": "kunci-keyboard.exe"
+      }
+    ]
   }
 }

@@ -9,10 +9,69 @@
  *    pengawas memasukkan PIN
  *  - tangkapan layar / rekam layar menghasilkan gambar hitam
  *  - keluar aplikasi hanya lewat tombol di halaman ujian yang memeriksa PIN ke server
- * Batasan Windows: Ctrl+Alt+Del tidak bisa dicegah oleh aplikasi biasa, tetapi tetap tercatat.
+ *  - SEJAK aplikasi dibuka (seperti exam browser): tombol Windows, Alt+Tab, Alt+Esc, Ctrl+Esc,
+ *    Ctrl+Shift+Esc, Print Screen ditahan oleh pengunci keyboard (kunci-keyboard.exe), dan
+ *    Task Manager, Kunci layar, Ganti sandi, Keluar akun dimatikan sementara (kebijakan pengguna
+ *    HKCU, tanpa hak admin). Semua dipulihkan saat aplikasi ditutup dengan PIN.
+ * Batasan Windows: layar Ctrl+Alt+Del tetap muncul (hanya tombol Batal & daya), tetapi tercatat.
  */
 const { app, BrowserWindow, ipcMain, Menu, screen, powerSaveBlocker } = require('electron');
 const path = require('path');
+const fs = require('fs');
+const { spawn, execFileSync } = require('child_process');
+
+// ---------- kebijakan Windows sementara (dipulihkan saat keluar) ----------
+const KEBIJAKAN = [
+  ['HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\System', 'DisableTaskMgr'],
+  ['HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\System', 'DisableLockWorkstation'],
+  ['HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\System', 'DisableChangePassword'],
+  ['HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer', 'NoLogoff']
+];
+function berkasCatatan() { return path.join(app.getPath('userData'), 'kebijakan-asal.json'); }
+function bacaNilai(kunci, nama) {
+  try {
+    const out = execFileSync('reg', ['query', kunci, '/v', nama], { windowsHide: true, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+    const m = out.match(/REG_DWORD\s+0x([0-9a-f]+)/i);
+    return m ? parseInt(m[1], 16) : null;
+  } catch (e) { return null; }   // belum ada
+}
+function tulisNilai(kunci, nama, nilai) {
+  try {
+    if (nilai === null) execFileSync('reg', ['delete', kunci, '/v', nama, '/f'], { windowsHide: true, stdio: 'ignore' });
+    else execFileSync('reg', ['add', kunci, '/v', nama, '/t', 'REG_DWORD', '/d', String(nilai), '/f'], { windowsHide: true, stdio: 'ignore' });
+  } catch (e) { /* tidak diizinkan oleh kebijakan komputer: lewati */ }
+}
+function pulihkanKebijakan() {
+  if (process.platform !== 'win32') return;
+  let asal = null;
+  try { asal = JSON.parse(fs.readFileSync(berkasCatatan(), 'utf8')); } catch (e) { return; }
+  (asal || []).forEach((x) => tulisNilai(x.k, x.n, x.v));
+  try { fs.unlinkSync(berkasCatatan()); } catch (e) {}
+}
+function terapkanKebijakan() {
+  if (process.platform !== 'win32') return;
+  pulihkanKebijakan();   // sisa sesi sebelumnya (mis. komputer mati mendadak) dipulihkan dulu
+  const asal = KEBIJAKAN.map(([k, n]) => ({ k, n, v: bacaNilai(k, n) }));
+  try { fs.mkdirSync(path.dirname(berkasCatatan()), { recursive: true }); fs.writeFileSync(berkasCatatan(), JSON.stringify(asal)); } catch (e) { return; }
+  KEBIJAKAN.forEach(([k, n]) => tulisNilai(k, n, 1));
+}
+
+// ---------- pengunci keyboard ----------
+let prosesKunci = null;
+function mulaiKunciKeyboard() {
+  if (process.platform !== 'win32' || prosesKunci) return;
+  const exe = app.isPackaged ? path.join(process.resourcesPath, 'kunci-keyboard.exe') : path.join(__dirname, 'kunci-keyboard.exe');
+  if (!fs.existsSync(exe)) return;
+  try {
+    prosesKunci = spawn(exe, [String(process.pid)], { windowsHide: true, detached: false, stdio: 'ignore' });
+    prosesKunci.on('exit', () => {
+      prosesKunci = null;
+      if (!bolehTutup) setTimeout(mulaiKunciKeyboard, 1000);   // dihentikan paksa: jalankan lagi
+    });
+  } catch (e) { prosesKunci = null; }
+}
+function hentikanKunciKeyboard() { try { if (prosesKunci) prosesKunci.kill(); } catch (e) {} prosesKunci = null; }
+function bereskan() { hentikanKunciKeyboard(); pulihkanKebijakan(); }
 
 const SITUS = 'https://www.wihdatulummah.online';
 const ALAMAT_UJIAN = SITUS + '/cbt';
@@ -151,7 +210,7 @@ ipcMain.on('ujian', (e, perintah) => {
   if (!win || e.sender !== win.webContents || !hostIzin(e.senderFrame ? e.senderFrame.url : wc_url())) return;
   if (perintah === 'kunci') { ujianBerjalan = true; monitorGandaDilapor = false; kembalikan(); }
   else if (perintah === 'buka') { ujianBerjalan = false; }
-  else if (perintah === 'keluar') { ujianBerjalan = false; bolehTutup = true; try { win.setKiosk(false); } catch (x) {} app.quit(); }
+  else if (perintah === 'keluar') { ujianBerjalan = false; bolehTutup = true; bereskan(); try { win.setKiosk(false); } catch (x) {} app.quit(); }
 });
 function wc_url() { try { return win.webContents.getURL(); } catch (e) { return ''; } }
 ipcMain.on('versi', (e) => { e.returnValue = app.getVersion(); });
@@ -159,8 +218,13 @@ ipcMain.on('versi', (e) => { e.returnValue = app.getVersion(); });
 app.whenReady().then(() => {
   Menu.setApplicationMenu(null);
   try { powerSaveBlocker.start('prevent-display-sleep'); } catch (e) {}
+  // terkunci sejak aplikasi dibuka, bukan baru saat ujian dimulai
+  terapkanKebijakan();
+  mulaiKunciKeyboard();
   buatJendela();
 });
+app.on('will-quit', bereskan);
+process.on('exit', () => { try { bereskan(); } catch (e) {} });
 app.on('window-all-closed', () => { app.quit(); });
 // cegah pembukaan jendela/webview tambahan dari halaman
 app.on('web-contents-created', (e, contents) => {
