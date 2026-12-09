@@ -328,7 +328,7 @@
   // MEMASTIKAN versi mana yang sedang berjalan di HP -- bukan menebak. Kalau angka
   // ini tidak berubah setelah upload, berarti berkasnya belum sampai atau browser
   // masih memakai salinan lama.
-  var VERSI_APP = '2026.12.08-b';
+  var VERSI_APP = '2026.12.10-a';
   var root = document.getElementById('absensi-app');
   var STATE = { user: null, pengaturan: {NamaPesantren:'Pondok Pesantren', LogoURL:'', WarnaTema:'#0d9488'} };
 
@@ -3500,6 +3500,115 @@
   }
 
   // =====================================================================
+  // KWITANSI RESMI sebagai GAMBAR PNG -- siap dikirim ke WhatsApp wali.
+  // Gambar dibuat di perangkat ini (isi sama dengan PDF kwitansi resmi, ber-QR),
+  // lalu dikirim lewat WhatsApp pondok ke nomor wali, atau dibagikan/diunduh manual.
+  // =====================================================================
+  var _pngKwt = {};
+  function namaPngKwt(k){ return ('Kwitansi ' + k.nomor + ' - ' + (k.diterimaDari || '')).replace(/[\/\\:*?"<>|]+/g, '-').slice(0, 120) + '.png'; }
+  function pngKwitansiResmi(k){
+    if (_pngKwt[k.id]) return Promise.resolve(_pngKwt[k.id]);
+    return Promise.all([muatKJ(), muatKopKeu()]).then(function(h){
+      if (!h[0] || !window.KwitansiJasa || !window.KwitansiJasa.gambarResmi) throw new Error('Penggambar kwitansi gagal dimuat. Muat ulang halaman lalu coba lagi.');
+      var kop = h[1] || {}, st = kop.settings || {};
+      return KwitansiJasa.gambarResmi({
+        kop: {kopKiri: st.kopKiri, kopKanan: st.kopKanan, kopBar: st.kopBar, warnaKop: st.warnaKop, kota: st.kota, namaResmi: st.namaResmi},
+        logo: (kop.images || {}).logo || '/icon-512.png',
+        nomor: k.nomor, tanggal: k.tanggal, diterimaDari: k.diterimaDari, terbilang: k.terbilang || terbilangKeu(k.nominal), untuk: k.untuk,
+        metode: k.metode, nominal: k.nominal, penerima: k.penerima, status: k.status, kode: k.kode,
+        urlVerifikasi: k.kode ? kjAlamat() + '/surat/verifikasi.html?k=' + k.kode : ''
+      });
+    }).then(function(png){ return (_pngKwt[k.id] = png); });
+  }
+  function pngKeFile(png, nama){
+    var b = atob(png.split(',')[1]), u = new Uint8Array(b.length);
+    for (var i = 0; i < b.length; i++) u[i] = b.charCodeAt(i);
+    return new File([u], nama, {type: 'image/png'});
+  }
+  function bisaBagikanFile(){
+    try { return !!(navigator.share && navigator.canShare && navigator.canShare({files: [new File([new Uint8Array(1)], 'a.png', {type: 'image/png'})]})); } catch(e){ return false; }
+  }
+  function serverLamaKwt(r){ return r && !r.ok && /tidak dikenal|unknown|belum.*(ada|tersedia)/i.test(r.error || ''); }
+  var PESAN_SERVER_LAMA_KWT = 'Kirim gambar lewat WhatsApp pondok belum aktif di server. Admin perlu memperbarui Code.gs ke versi 2026.12.10-a. Sementara itu gunakan tombol Bagikan atau Unduh.';
+  /** Kirim PNG ke WA wali lewat WhatsApp pondok. Mengembalikan {ok, gambar, noWa, error}. */
+  function kirimPngKwitansiKeWa(k, noWa, keterangan){
+    return pngKwitansiResmi(k).then(function(png){
+      return apiKeu('kirimPngKwitansi', {id: k.id, png: png, noWa: noWa || '', keterangan: keterangan || ''});
+    }).then(function(r){
+      if (serverLamaKwt(r)) return {ok: false, error: PESAN_SERVER_LAMA_KWT, lama: true};
+      if (!r.ok) return {ok: false, error: r.error};
+      return r.data;
+    });
+  }
+  /** Setelah kwitansi terbit: kirim gambarnya otomatis ke WA wali (server menunda pesan teks). */
+  function kirimOtomatisPngKwt(k, el){
+    if (!el) return;
+    el.innerHTML = '<div class="muted" style="font-size:12.5px">&#9203; Mengirim gambar kwitansi ke WA wali...</div>';
+    kirimPngKwitansiKeWa(k).catch(function(e){ return {ok: false, error: e.message, gagalGambar: true}; }).then(function(h){
+      if (h.ok) { el.innerHTML = '<div style="color:#166534;font-size:13px">&#10003; '+(h.gambar ? 'Gambar kwitansi terkirim ke WA wali ' : 'Terkirim ke WA wali sebagai teks (penyedia WA menolak gambar) ')+esc(h.noWa)+'.</div>'; return; }
+      // cadangan: pesan teks seperti biasa
+      apiKeu('kirimKwitansi', {id: k.id}).then(function(r){
+        var t = r.ok && r.data && r.data.wa === 'terkirim';
+        el.innerHTML = '<div style="color:#b45309;font-size:12.5px">Gambar belum terkirim: '+esc(h.error || 'gagal')+'.'+(t ? ' Pesan teks sudah dikirim ke WA wali.' : '')+' Tekan <b>Kirim PNG ke WA</b> untuk mencoba lagi atau membagikan manual.</div>';
+      });
+    });
+  }
+  /** Jendela kirim/bagikan kwitansi resmi sebagai gambar PNG. */
+  function bagikanKwitansiResmi(k){
+    var m = keuModal('<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>&#128242; Kwitansi '+esc(k.nomor)+'</b><button class="small secondary" data-tutup>Tutup</button></div>' +
+      '<div id="bkGbr" style="margin:10px 0;text-align:center"><p class="muted">Menyiapkan gambar kwitansi...</p></div>' +
+      '<label>Nomor WhatsApp wali</label><input id="bkNo" inputmode="tel" placeholder="08..." value="'+esc(k.noWa || '')+'">' +
+      '<div id="bkInfo" class="muted" style="font-size:12px;margin-top:4px"></div>' +
+      '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px">' +
+        '<button id="bkKirim" style="background:#16a34a">&#128228; Kirim ke WA wali</button>' +
+        (bisaBagikanFile() ? '<button class="secondary" id="bkBagikan">&#128242; Bagikan...</button>' : '') +
+        '<button class="secondary" id="bkUnduh">&#11015;&#65039; Unduh PNG</button>' +
+        '<button class="secondary" id="bkChat">&#128172; Buka chat WA</button></div>' +
+      '<div id="bkPesan" style="margin-top:6px"></div>' +
+      '<p class="muted" style="font-size:12px;margin:8px 0 0"><b>Kirim ke WA wali</b>: gambar langsung terkirim dari WhatsApp pondok. ' +
+      (bisaBagikanFile() ? '<b>Bagikan</b>: pilih WhatsApp lalu kontak wali (dari WA di HP ini). ' : '') +
+      '<b>Unduh</b> lalu <b>Buka chat WA</b>: lampirkan gambar secara manual.</p>', 520);
+    var el = m.el, ps = el.querySelector('#bkPesan'), pesanBawaan = '';
+    if (k.status !== 'Sah') { el.querySelector('#bkKirim').disabled = true; ps.innerHTML = warnBox('Kwitansi ini dibatalkan; gambar hanya untuk arsip.'); }
+    pngKwitansiResmi(k).then(function(png){
+      var g = el.querySelector('#bkGbr'); if (g) g.innerHTML = '<img src="'+png+'" alt="Kwitansi '+esc(k.nomor)+'" style="width:100%;max-height:52vh;object-fit:contain;border:1px solid #e2e8f0;border-radius:8px">';
+    }).catch(function(e){ var g = el.querySelector('#bkGbr'); if (g) g.innerHTML = errBox(e.message); });
+    apiKeu('infoWaKwitansi', {id: k.id}).then(function(r){
+      if (!r.ok) { if (serverLamaKwt(r)) el.querySelector('#bkInfo').innerHTML = esc(PESAN_SERVER_LAMA_KWT); return; }
+      var i = el.querySelector('#bkNo'); if (i && !i.value) i.value = r.data.noWa || '';
+      pesanBawaan = r.data.pesan || '';
+      el.querySelector('#bkInfo').innerHTML = (r.data.namaSantri ? 'Wali santri <b>'+esc(r.data.namaSantri)+'</b>' : 'Kwitansi tidak terkait santri') + (r.data.noWa ? '' : ' &middot; nomor WA wali belum tercatat di data santri') + (r.data.dikirim ? ' &middot; terakhir dikirim '+esc(r.data.dikirim) : '');
+    });
+    function teksPesan(){ return pesanBawaan || ('Bukti pembayaran: ' + k.untuk + ' sebesar ' + rupiah(k.nominal) + ' (No. Kwitansi ' + k.nomor + '). Jazakumullah khairan.'); }
+    el.querySelector('#bkKirim').onclick = function(){
+      var b = this, no = el.querySelector('#bkNo').value.trim();
+      if (no && kjNomorWa(no).length < 10) { ps.innerHTML = errBox('Tulis nomor WhatsApp yang benar.'); return; }
+      loadingBtn(b, 'Mengirim...'); ps.innerHTML = '';
+      kirimPngKwitansiKeWa(k, no).then(function(h){
+        resetBtn(b, '&#128228; Kirim ke WA wali');
+        if (!h.ok) { ps.innerHTML = errBox((h.lama ? '' : 'Gagal mengirim: ') + (h.error || 'WhatsApp pondok belum diatur') + (h.lama ? '' : '. Gunakan Bagikan / Unduh lalu kirim manual.')); return; }
+        ps.innerHTML = '<div style="color:#166534;font-size:13px">&#10003; '+(h.gambar ? 'Gambar kwitansi terkirim ke ' : 'Terkirim sebagai teks (penyedia WA menolak gambar) ke ')+esc(h.noWa)+'.</div>';
+      }).catch(function(e){ resetBtn(b, '&#128228; Kirim ke WA wali'); ps.innerHTML = errBox(e.message); });
+    };
+    var bb = el.querySelector('#bkBagikan');
+    if (bb) bb.onclick = function(){
+      pngKwitansiResmi(k).then(function(png){
+        return navigator.share({files: [pngKeFile(png, namaPngKwt(k))], title: 'Kwitansi ' + k.nomor, text: teksPesan()});
+      }).catch(function(e){ if (e && e.name !== 'AbortError') ps.innerHTML = errBox('Gagal membagikan: ' + (e.message || e) + '. Gunakan Unduh PNG.'); });
+    };
+    el.querySelector('#bkUnduh').onclick = function(){
+      pngKwitansiResmi(k).then(function(png){
+        if (window.WasiatApp && window.WasiatApp.simpanBerkas) { try { window.WasiatApp.simpanBerkas(namaPngKwt(k), 'image/png', png.split(',')[1]); ps.innerHTML = '<div style="color:#166534;font-size:13px">&#10003; Gambar disimpan di folder Download.</div>'; return; } catch(e){} }
+        unduhDataUrl(png, namaPngKwt(k));
+      }).catch(function(e){ ps.innerHTML = errBox(e.message); });
+    };
+    el.querySelector('#bkChat').onclick = function(){
+      var no = kjNomorWa(el.querySelector('#bkNo').value.trim());
+      window.open('https://wa.me/' + no + '?text=' + encodeURIComponent(teksPesan()), '_blank');
+    };
+  }
+
+  // =====================================================================
   // KWITANSI PEMBAYARAN JASA (Bendahara) -- penerima menandatangani secara elektronik
   // lewat tautan /ttd?t=...; tanda tangan bendahara terpasang otomatis. Gambar PNG
   // dibuat di perangkat ini dan disimpan di Drive, siap diunduh / dikirim ke WA.
@@ -4376,16 +4485,19 @@
         siapkanKwitansiFinal(d).then(function(f){
           return apiKeu('terimaPembayaran',{tanggal:d.tanggal, nisn:pilih?pilih.nisn:'', diterimaDari:d.diterimaDari, kategori:document.getElementById('tpKat').value,
             uraian:isSpp()?'':d.untuk, nominal:d.nominal, sppBulan:isSpp()?bulanDipilih():[], metode:d.metode, kelas:pilih?(pilih.kelasSaatIni||''):'',
-            kirimKeWali:document.getElementById('tpKirim').checked, html:f.html, kodeVerifikasi:f.kode});
+            kirimKeWali:document.getElementById('tpKirim').checked, waGambar:true, html:f.html, kodeVerifikasi:f.kode});
         }).then(function(r){
           resetBtn(btn);
           if(!r.ok){ pesan.innerHTML=errBox(r.error); return; }
           var k=r.data.kwitansi, ki=r.data.kirim||{};
           var m=keuModal('<div style="text-align:center"><div style="font-size:42px">&#9989;</div><h3 style="margin:6px 0">Pembayaran tersimpan</h3>' +
             '<p style="margin:4px 0">Kwitansi <b>'+esc(k.nomor)+'</b><br>'+esc(rupiah(k.nominal))+' — '+esc(k.untuk)+'</p>' +
-            (k.nisn ? '<p class="muted" style="font-size:12.5px">Wali: '+(ki.push?'diberi tahu di aplikasi':'tidak dikirim')+(ki.wa?' · WA '+esc(ki.wa):'')+'</p>' : '') +
-            '<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:12px"><button id="tpLihat">&#128196; Lihat / Cetak Kwitansi</button><button class="secondary" id="tpLagi">Terima pembayaran lain</button></div></div>', 460);
+            (k.nisn ? '<p class="muted" style="font-size:12.5px">Wali: '+(ki.push?'diberi tahu di aplikasi':'tidak dikirim')+(ki.wa&&ki.wa!=='gambar'?' · WA '+esc(ki.wa):'')+'</p>' : '') +
+            '<div id="tpWaGbr" style="margin:4px 0"></div>' +
+            '<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:12px"><button id="tpLihat">&#128196; Lihat / Cetak Kwitansi</button><button style="background:#16a34a" id="tpPng">&#128242; Kirim PNG ke WA</button><button class="secondary" id="tpLagi">Terima pembayaran lain</button></div></div>', 480);
           m.el.querySelector('#tpLihat').onclick=function(){ lihatBerkasKeu(apiKeu('fileKwitansi',{id:k.id}), 'Kwitansi '+k.nomor); };
+          m.el.querySelector('#tpPng').onclick=function(){ bagikanKwitansiResmi(k); };
+          if (ki.wa==='gambar') kirimOtomatisPngKwt(k, m.el.querySelector('#tpWaGbr'));
           m.el.querySelector('#tpLagi').onclick=function(){ m.tutup(); bendTerimaPembayaran(); };
         });
       };
@@ -4418,10 +4530,12 @@
             return '<tr style="'+(k.status!=='Sah'?'opacity:.6':'')+'"><td style="white-space:nowrap;font-weight:600">'+esc(k.nomor)+'</td><td style="white-space:nowrap">'+esc(k.tanggal)+'</td><td>'+esc(k.diterimaDari)+'</td><td style="font-size:12.5px">'+esc(k.untuk)+'</td>' +
               '<td style="font-weight:700;white-space:nowrap">'+rupiah(k.nominal)+'</td><td>'+(k.status==='Sah'?'<span style="color:#16a34a;font-weight:700">Sah</span>'+(k.dikirim?'<div class="muted" style="font-size:11px">terkirim ke wali</div>':''):'<span style="color:#dc2626;font-weight:700">Dibatalkan</span><div class="muted" style="font-size:11px">'+esc(k.alasanBatal)+'</div>')+'</td>' +
               '<td style="white-space:nowrap">'+(k.adaFile?'<button class="small akLihat" data-id="'+esc(k.id)+'" data-no="'+esc(k.nomor)+'">Lihat</button> ':'') +
+              (k.status==='Sah'?'<button class="small akPng" data-id="'+esc(k.id)+'" style="background:#16a34a">&#128242; PNG / WA</button> ':'') +
               (k.status==='Sah'&&k.nisn?'<button class="small secondary akKirim" data-id="'+esc(k.id)+'">Kirim ke wali</button> ':'') +
               (k.status==='Sah'?'<button class="small danger akBatal" data-id="'+esc(k.id)+'" data-no="'+esc(k.nomor)+'">Batalkan</button>':'')+'</td></tr>';
           }).join('')+'</table></div>';
         box.querySelectorAll('.akLihat').forEach(function(b){ b.onclick=function(){ lihatBerkasKeu(apiKeu('fileKwitansi',{id:b.dataset.id}), 'Kwitansi '+b.dataset.no); }; });
+        box.querySelectorAll('.akPng').forEach(function(b){ b.onclick=function(){ var k=r.data.find(function(x){ return x.id===b.dataset.id; }); if(k) bagikanKwitansiResmi(k); }; });
         box.querySelectorAll('.akKirim').forEach(function(b){ b.onclick=function(){ loadingBtn(b,'Mengirim...'); apiKeu('kirimKwitansi',{id:b.dataset.id}).then(function(r){ resetBtn(b); alert(r.ok?('Kwitansi dikirim ke wali'+(r.data.wa?' (WA: '+r.data.wa+')':'')+'.'):r.error); }); }; });
         box.querySelectorAll('.akBatal').forEach(function(b){ b.onclick=function(){
           var alasan=prompt('Batalkan kwitansi '+b.dataset.no+'?\n\nQR kwitansi ini akan menunjukkan DIBATALKAN. Transaksi di Buku Kas Umum TIDAK ikut terhapus — koreksi di menu Catat Transaksi bila perlu.\n\nTulis alasan pembatalan:');
@@ -4477,12 +4591,21 @@
         var b=this; loadingBtn(b,'Membuat kwitansi...');
         var d={tanggal:t.tanggal, diterimaDari:dari, untuk:t.uraian, nominal:t.nominal, metode:box.querySelector('#kkMetode').value, penerima:STATE.user.nama};
         siapkanKwitansiFinal(d).then(function(f){
-          return apiKeu('terbitkanKwitansiKas',{noRef:noRef, nisn:pilih?pilih.nisn:'', diterimaDari:dari, metode:d.metode, kirimKeWali:box.querySelector('#kkKirim').checked, html:f.html, kodeVerifikasi:f.kode});
+          return apiKeu('terbitkanKwitansiKas',{noRef:noRef, nisn:pilih?pilih.nisn:'', diterimaDari:dari, metode:d.metode, kirimKeWali:box.querySelector('#kkKirim').checked, waGambar:true, html:f.html, kodeVerifikasi:f.kode});
         }).then(function(r){
           resetBtn(b);
           if(!r.ok){ box.querySelector('#kkPesan').innerHTML=errBox(r.error); return; }
           m.tutup(); if(setelah) setelah();
-          lihatBerkasKeu(apiKeu('fileKwitansi',{id:r.data.kwitansi.id}), 'Kwitansi '+r.data.kwitansi.nomor);
+          var kw=r.data.kwitansi, ki=r.data.kirim||{};
+          if (kw.nisn || ki.wa==='gambar') {
+            var mm=keuModal('<div style="text-align:center"><div style="font-size:42px">&#9989;</div><h3 style="margin:6px 0">Kwitansi terbit</h3><p>Kwitansi <b>'+esc(kw.nomor)+'</b><br>'+rupiah(kw.nominal)+' — '+esc(kw.untuk)+'</p><div id="kkWaGbr" style="margin:4px 0"></div>' +
+              '<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><button id="kkLihat">&#128196; Lihat Kwitansi</button><button style="background:#16a34a" id="kkPng">&#128242; Kirim PNG ke WA</button><button class="secondary" data-tutup>Tutup</button></div></div>', 480);
+            mm.el.querySelector('#kkLihat').onclick=function(){ lihatBerkasKeu(apiKeu('fileKwitansi',{id:kw.id}), 'Kwitansi '+kw.nomor); };
+            mm.el.querySelector('#kkPng').onclick=function(){ bagikanKwitansiResmi(kw); };
+            if (ki.wa==='gambar') kirimOtomatisPngKwt(kw, mm.el.querySelector('#kkWaGbr'));
+            return;
+          }
+          lihatBerkasKeu(apiKeu('fileKwitansi',{id:kw.id}), 'Kwitansi '+kw.nomor);
         });
       };
     });
@@ -4974,14 +5097,16 @@
       var d={tanggal:todayStr(), diterimaDari:'Wali santri '+k.nama, untuk:untuk(), nominal:nominal(), metode:'Transfer Bank', penerima:STATE.user.nama};
       siapkanKwitansiFinal(d).then(function(f){
         return apiKeu('terimaKonfirmasi',{id:k.id, sppBulan:spp?dipilih().map(function(x){ return Number(x.value); }):null, catatan:el.querySelector('#tkCat').value.trim(),
-          kirimKeWali:el.querySelector('#tkKirim').checked, html:f.html, kodeVerifikasi:f.kode});
+          kirimKeWali:el.querySelector('#tkKirim').checked, waGambar:true, html:f.html, kodeVerifikasi:f.kode});
       }).then(function(r){
         resetBtn(btn,'&#9989; Terima &amp; Terbitkan Kwitansi');
         if(!r.ok){ pesan.innerHTML=errBox(r.error); return; }
         var kw=r.data.kwitansi, ki=r.data.kirim||{};
         el.querySelector('.keu-modal').innerHTML='<div style="text-align:center"><div style="font-size:42px">&#9989;</div><h3 style="margin:6px 0">Pembayaran diterima</h3><p>Kwitansi <b>'+esc(kw.nomor)+'</b><br>'+rupiah(kw.nominal)+' — '+esc(kw.untuk)+'</p>' +
-          '<p class="muted" style="font-size:12.5px">Wali: '+(ki.push?'diberi tahu di aplikasi':'tidak dikirim')+(ki.wa?' · WA '+esc(ki.wa):'')+'</p><div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><button id="tkLihat">&#128196; Lihat Kwitansi</button><button class="secondary" data-tutup>Tutup</button></div></div>';
+          '<p class="muted" style="font-size:12.5px">Wali: '+(ki.push?'diberi tahu di aplikasi':'tidak dikirim')+(ki.wa&&ki.wa!=='gambar'?' · WA '+esc(ki.wa):'')+'</p><div id="tkWaGbr" style="margin:4px 0"></div><div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><button id="tkLihat">&#128196; Lihat Kwitansi</button><button style="background:#16a34a" id="tkPng">&#128242; Kirim PNG ke WA</button><button class="secondary" data-tutup>Tutup</button></div></div>';
         el.querySelector('#tkLihat').onclick=function(){ lihatBerkasKeu(apiKeu('fileKwitansi',{id:kw.id}), 'Kwitansi '+kw.nomor); };
+        el.querySelector('#tkPng').onclick=function(){ bagikanKwitansiResmi(kw); };
+        if (ki.wa==='gambar') kirimOtomatisPngKwt(kw, el.querySelector('#tkWaGbr'));
         el.querySelectorAll('[data-tutup]').forEach(function(b){ b.onclick=m.tutup; });
         if(selesai) selesai();
       });
