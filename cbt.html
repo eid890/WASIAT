@@ -141,7 +141,6 @@ label{display:block;font-weight:700;font-size:14px;margin:14px 0 6px}
     <div id="hNilai"></div>
     <p class="mute">Jazakallahu khairan. Jawabanmu sudah tersimpan dan nilainya masuk ke rapor.</p>
     <button class="btn sek" id="bKeluar">Kembali ke layar masuk</button>
-    <button class="btn" id="bTutupApp" type="button" hidden style="margin-top:10px">Selesai &amp; tutup aplikasi</button>
   </div></main>
 </section>
 
@@ -441,15 +440,14 @@ label{display:block;font-weight:700;font-size:14px;margin:14px 0 6px}
     $('#pSelesai').hidden = true; $('#pDaftar').hidden = true;
     // ujian sudah selesai: kunci perangkat dilepas (Windows tetap di layar penuh sampai keluar dengan PIN)
     $('#pJeda').hidden = true; $('#bKunciKeluar').hidden = true;
-    // Ujian selesai: perangkat tetap terkunci (kembali ke layar masuk), tetapi santri boleh menutup aplikasi tanpa PIN.
+    // Ujian selesai: perangkat TETAP terkunci (kembali ke layar masuk). Keluar aplikasi hanya dengan PIN
+    // Pengawas / PIN Admin Ujian lewat tombol "Keluar dari aplikasi (PIN)" di layar masuk.
     if (APP === 'windows') K.buka();   // Windows: berhenti melaporkan pelanggaran, layar penuh tetap
-    $('#bTutupApp').hidden = !K.app;
     $('#hJudul').textContent = d.judul || 'Ujian selesai';
     $('#hNama').innerHTML = '<b>' + esc(d.nama || '') + '</b><br><span class="mute">' + esc(d.mapel || '') + '</span>';
     $('#hNilai').innerHTML = d.tampilkanNilai && d.nilai != null ? '<div class="nilai">' + String(d.nilai).replace('.', ',') + '</div><div class="mute">Benar ' + d.benar + ' dari ' + d.jumlah + ' soal</div>' : '<p style="margin:14px 0">Nilai akan diumumkan oleh ustadz/ustadzah.</p>';
     tampil('vHasil');
   }
-  $('#bTutupApp').onclick = function(){ bukaDanTutup(); };
   $('#bKeluar').onclick = function(){ try { sessionStorage.removeItem('cbt-masuk'); } catch(e){} S = null; selesai = false; $('#iPin').value = ''; $('#iToken').value = ''; tampil('vMasuk'); };
 
   // keluar dari layar ujian (pindah aplikasi/tab) dicatat; jawaban dikirim saat itu juga
