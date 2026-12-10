@@ -328,7 +328,7 @@
   // MEMASTIKAN versi mana yang sedang berjalan di HP -- bukan menebak. Kalau angka
   // ini tidak berubah setelah upload, berarti berkasnya belum sampai atau browser
   // masih memakai salinan lama.
-  var VERSI_APP = '2026.12.10-a';
+  var VERSI_APP = '2026.12.10-b';
   var root = document.getElementById('absensi-app');
   var STATE = { user: null, pengaturan: {NamaPesantren:'Pondok Pesantren', LogoURL:'', WarnaTema:'#0d9488'} };
 
@@ -3180,6 +3180,7 @@
       {key:'riwayatjurnal',   label:'Riwayat Jurnal',      icon:'&#128221;'},
       {key:'sop',             label:'SOP Mengajar',        icon:'&#128203;'},
       {key:'santrisaya',      label:'Santri Saya',         icon:'&#128101;'},
+      {key:'kartubelanja',      label:'Kartu Belanja Saya', icon:'&#128179;'},
       {key:'profilsaya',      label:'Profil Saya',         icon:'&#128100;'}
     ],
     'WaliKelas': [
@@ -3205,6 +3206,8 @@
       {key:'kwitansijasa',    label:'Kwitansi Pembayaran Jasa', icon:'&#9997;&#65039;'},
       {key:'tambahsaldo',     label:'Tambah Saldo Santri',  icon:'&#128176;'},
       {key:'tarikkasir',      label:'Tarik Saldo Santri',   icon:'&#128717;'},
+      {key:'kartupegawai',    label:'Kartu Belanja Guru',   icon:'&#128179;'},
+      {key:'kartubelanja',    label:'Kartu Belanja Saya',   icon:'&#128179;'},
       {key:'tarikpemilik',    label:'Tarik Saldo Pemilik',  icon:'&#127974;'},
       {key:'riwayatmutasi',   label:'Riwayat Tarik/Tambah', icon:'&#128337;'},
       {key:'bku',             label:'Buku Kas Umum',        icon:'&#128218;'},
@@ -3236,6 +3239,7 @@
       {key:'perizinan',        label:'Perizinan Santri',     icon:'&#128196;'},
       {key:'catatpelanggaran', label:'Catat Pelanggaran',    icon:'&#128221;'},
       {key:'peringatandini',   label:'Peringatan Dini',      icon:'&#9888;&#65039;'},
+      {key:'kartubelanja',       label:'Kartu Belanja Saya', icon:'&#128179;'},
       {key:'profilsaya',       label:'Profil Saya',          icon:'&#128100;'},
     ],
     'PembinaPutri': [
@@ -3245,6 +3249,7 @@
       {key:'perizinan',        label:'Perizinan Santri',     icon:'&#128196;'},
       {key:'catatpelanggaran', label:'Catat Pelanggaran',    icon:'&#128221;'},
       {key:'peringatandini',   label:'Peringatan Dini',      icon:'&#9888;&#65039;'},
+      {key:'kartubelanja',       label:'Kartu Belanja Saya', icon:'&#128179;'},
       {key:'profilsaya',       label:'Profil Saya',          icon:'&#128100;'},
     ],
     'Pembina': [
@@ -3254,6 +3259,7 @@
       {key:'perizinan',        label:'Perizinan Santri',     icon:'&#128196;'},
       {key:'catatpelanggaran', label:'Catat Pelanggaran',    icon:'&#128221;'},
       {key:'peringatandini',   label:'Peringatan Dini',      icon:'&#9888;&#65039;'},
+      {key:'kartubelanja',       label:'Kartu Belanja Saya', icon:'&#128179;'},
       {key:'profilsaya',       label:'Profil Saya',          icon:'&#128100;'},
     ],
     'Admin': [
@@ -3297,7 +3303,7 @@
       hafalan:guruIsiHafalan, riwayathafalan:guruRiwayatHafalan, progresshafalan:function(){ renderRekapProgressHafalan({pengampu:STATE.user.nama}); }, rekaphafalanbulan:halamanRekapHafalanBulanan, kotaksurat:halamanPersuratan, persuratan:halamanPersuratan,
       inputnilai:guruInputNilai, riwayatnilai:guruRiwayatNilai, rekapnilai:guruRekapNilaiRapor, materirapor:halMateriRaporGuru, ujiantahfidz:halUjianTahfidz, cbt:halCbt, rekapsantriguru:guruRekapPerSantri,
       raporkelassaya:guruRaporKelas,
-      pelanggaran:guruCatatPelanggaran, santrisaya:guruSantriSaya, profilsaya:guruProfilSaya,
+      pelanggaran:guruCatatPelanggaran, santrisaya:guruSantriSaya, profilsaya:guruProfilSaya, kartubelanja:halKartuBelanjaSaya, kartupegawai:bendKartuPegawai,
       modulajar:guruModulAjar, riwayatjurnal:guruRiwayatJurnal, sop:guruSOP,
       flyertasmi:halamanFlyerTasmi, riwayattasmi:halamanRiwayatTasmi,
       // Wali Kelas
@@ -5401,6 +5407,215 @@
         bukaDokumenPrm(html);
       });
     };
+  }
+
+  // =====================================================================
+  // KARTU BELANJA GURU / PENGAJAR / PEMBINA
+  // Saldo, top-up, tarik, limit, PIN Transaksi dan riwayat -- sama seperti kartu santri.
+  // Di kasir & menu Tambah/Tarik Saldo, kartu guru ikut tampil di daftar (nomor 99xxxx).
+  // =====================================================================
+  function pesanFiturKartuBaru(r){ return /tidak dikenal/i.test((r&&r.error)||'') ? 'Fitur kartu belanja guru belum aktif di server. Admin perlu memperbarui Code.gs ke versi 2026.12.10-b.' : ((r&&r.error)||'Gagal memuat.'); }
+  function htmlKartuVisual(k, qr, warna){
+    return '<div style="background:linear-gradient(135deg,'+(warna||'#0f766e')+',#134e4a);color:#fff;border-radius:16px;padding:16px 18px;display:flex;gap:14px;align-items:center;flex-wrap:wrap;box-shadow:0 8px 22px rgba(15,118,110,.25)">' +
+      '<div style="flex:1;min-width:170px"><div style="font-size:11px;letter-spacing:2px;opacity:.85">KARTU BELANJA</div>' +
+      '<div style="font-size:18px;font-weight:800;margin-top:2px">'+esc(k.nama)+'</div><div style="font-size:12.5px;opacity:.9">'+esc(k.jabatan||'Guru / Pembina')+'</div>' +
+      '<div style="font-size:12px;opacity:.85;margin-top:10px">Saldo</div><div style="font-size:28px;font-weight:800;line-height:1.1">'+rupiah(k.saldo)+'</div>' +
+      '<div style="font-size:12px;opacity:.9;margin-top:6px">No. Kartu <b style="letter-spacing:1px">'+esc(k.id)+'</b></div></div>' +
+      (qr?'<div style="background:#fff;border-radius:12px;padding:6px;text-align:center"><img src="'+qr+'" alt="QR kartu belanja" style="width:118px;height:118px;display:block"><div style="font-size:10px;color:#475569">Pindai di kasir</div></div>':'') +
+      '</div>';
+  }
+  function tandaRiwayatKantin(x){
+    var masuk = x.kategori==='Top Up Saldo';
+    return {masuk:masuk, warna: masuk?'#16a34a':'#dc2626', tanda: masuk?'+':'-', label: x.kategori==='Kantin' ? (x.namaBarang+(x.jumlah>1?' x'+x.jumlah:'')) : (x.kategori==='Top Up Saldo'?'Top-up saldo':(x.kategori==='Penarikan'?'Penarikan: '+x.namaBarang:x.namaBarang||x.kategori))};
+  }
+
+  function halKartuBelanjaSaya(){
+    var c=getContentEl();
+    c.innerHTML='<div class="card"><h3 style="margin-top:0">&#128179; Kartu Belanja Saya</h3><div id="kbsIsi"><p class="muted">Memuat...</p></div></div>';
+    function muat(){
+      Promise.all([apiPrm('kartuSaya',{}), muatQrKeu(), muatKopKeu()]).then(function(h){
+        var box=document.getElementById('kbsIsi'); if(!box) return;
+        var r=h[0];
+        if(!r.ok){ box.innerHTML=errBox(pesanFiturKartuBaru(r)); return; }
+        var k=r.data;
+        if(!k.ada){ box.innerHTML='<p style="margin-top:0">Anda belum punya kartu belanja.</p><p class="muted" style="font-size:13px">Minta Bendahara membuatkan kartu belanja untuk akun Anda (menu <b>Kartu Belanja Guru</b>). Setelah dibuat, saldo, QR kartu, dan riwayat belanja tampil di sini.</p>'; return; }
+        var qr=''; if(h[1]){ try{ qr=window.QR.dataUrl(String(k.id),240,1); }catch(e){} }
+        var warna=((h[2]||{}).settings||{}).warnaKop||'#0f766e';
+        var sisaLimit = k.limit>0 ? Math.max(k.limit-k.belanjaHariIni,0) : null;
+        var riw=(k.riwayat||[]), pj=(k.pengajuan||[]);
+        box.innerHTML = htmlKartuVisual(k, qr, warna) +
+          (k.status!=='Aktif'?'<div style="margin-top:10px">'+errBox('Kartu ini sedang dinonaktifkan Bendahara. Belum bisa dipakai belanja.')+'</div>':'') +
+          (!k.adaPin?'<div style="margin-top:10px">'+warnBox('Anda belum membuat <b>PIN Transaksi</b>. PIN diminta kasir setiap belanja. Tekan tombol <b>Buat PIN</b> di bawah.')+'</div>':'') +
+          '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-top:12px">' +
+            '<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:9px 12px"><div class="muted" style="font-size:12px">Belanja hari ini</div><b>'+rupiah(k.belanjaHariIni)+'</b></div>' +
+            '<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:9px 12px"><div class="muted" style="font-size:12px">Limit harian</div><b>'+(k.limit>0?rupiah(k.limit):'Tanpa limit')+'</b>'+(sisaLimit!==null?'<div class="muted" style="font-size:11.5px">sisa hari ini '+rupiah(sisaLimit)+'</div>':'')+'</div>' +
+          '</div>' +
+          '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:12px">' +
+            '<button id="kbsTopup">&#128176; Ajukan Top-Up</button>' +
+            '<button class="secondary" id="kbsPin">&#128273; '+(k.adaPin?'Ganti PIN':'Buat PIN')+'</button>' +
+            '<button class="secondary" id="kbsLimit">&#9878;&#65039; Atur Limit Harian</button>' +
+            (qr?'<button class="secondary" id="kbsQr">&#128247; Tampilkan QR Besar</button>':'') +
+          '</div>' +
+          '<p class="muted" style="font-size:12.5px;margin:10px 0 0">Cara belanja: di kasir, tunjukkan QR ini (atau sebutkan No. Kartu <b>'+esc(k.id)+'</b>), lalu ketik PIN Transaksi Anda sendiri. Penarikan saldo tunai dilakukan oleh Bendahara.</p>' +
+          (pj.length?'<h4 style="margin:16px 0 6px">Pengajuan top-up</h4>'+pj.map(function(x){ var w=x.status==='Pending'?'#b45309':(x.status==='Disetujui'?'#16a34a':'#dc2626'); return '<div style="display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px solid #f1f5f9;font-size:13px"><span>'+esc(x.tanggal)+' · '+rupiah(x.nominal)+'</span><b style="color:'+w+'">'+esc(x.status==='Pending'?'Menunggu Bendahara':x.status)+'</b></div>'; }).join(''):'') +
+          '<h4 style="margin:16px 0 6px">Riwayat saldo &amp; belanja (semester ini)</h4>' +
+          (riw.length ? '<div style="overflow-x:auto"><table style="font-size:12.5px"><tr><th>Tanggal</th><th>Keterangan</th><th style="text-align:right">Nominal</th><th style="text-align:right">Saldo</th></tr>' +
+            riw.map(function(x){ var t=tandaRiwayatKantin(x); return '<tr><td style="white-space:nowrap">'+esc(x.tanggal)+'<div class="muted" style="font-size:11px">'+esc(x.waktu)+'</div></td><td>'+esc(t.label)+'</td><td style="text-align:right;color:'+t.warna+';font-weight:700;white-space:nowrap">'+t.tanda+rupiah(x.nominal)+'</td><td style="text-align:right;white-space:nowrap">'+rupiah(x.saldoSekarang)+'</td></tr>'; }).join('') + '</table></div>'
+            : '<p class="muted" style="font-size:13px">Belum ada transaksi di semester ini.</p>');
+
+        document.getElementById('kbsTopup').onclick=function(){
+          var m=keuModal('<h3 style="margin-top:0">&#128176; Ajukan Top-Up Saldo</h3>' +
+            '<label>Nominal (Rp)</label><input id="ktuNom" inputmode="numeric" placeholder="contoh: 100000">' +
+            '<label>Catatan untuk Bendahara (opsional)</label><input id="ktuCat" placeholder="contoh: sudah transfer ke rekening pondok / bayar tunai">' +
+            (k.biayaAdmin>0?'<p class="muted" style="font-size:12.5px">Biaya admin top-up: '+rupiah(k.biayaAdmin)+' (dipotong dari nominal).</p>':'') +
+            '<p class="muted" style="font-size:12.5px">Serahkan uangnya ke Bendahara (tunai atau transfer). Saldo bertambah setelah Bendahara menyetujui pengajuan ini.</p>' +
+            '<div id="ktuPesan"></div><div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px"><button class="secondary" data-tutup>Batal</button><button id="ktuKirim">Kirim Pengajuan</button></div>', 440);
+          m.el.querySelector('#ktuKirim').onclick=function(){
+            var b=this, nom=Number(String(m.el.querySelector('#ktuNom').value).replace(/[^\d]/g,''))||0;
+            if(nom<1000){ m.el.querySelector('#ktuPesan').innerHTML=errBox('Nominal minimal Rp1.000.'); return; }
+            loadingBtn(b,'Mengirim...');
+            apiPrm('kartuSayaTopUp',{nominal:nom, catatan:m.el.querySelector('#ktuCat').value.trim()}).then(function(x){
+              resetBtn(b,'Kirim Pengajuan');
+              if(!x.ok){ m.el.querySelector('#ktuPesan').innerHTML=errBox(x.error); return; }
+              m.tutup(); alert('Pengajuan top-up '+rupiah(nom)+' terkirim ke Bendahara.'); muat();
+            });
+          };
+        };
+        document.getElementById('kbsPin').onclick=function(){
+          var m=keuModal('<h3 style="margin-top:0">&#128273; '+(k.adaPin?'Ganti':'Buat')+' PIN Transaksi</h3>' +
+            (k.adaPin?'<label>PIN lama</label><input id="kpLama" type="password" inputmode="numeric" maxlength="6" autocomplete="off">':'') +
+            '<label>PIN baru (4-6 angka)</label><input id="kpBaru" type="password" inputmode="numeric" maxlength="6" autocomplete="off">' +
+            '<label>Ulangi PIN baru</label><input id="kpUlang" type="password" inputmode="numeric" maxlength="6" autocomplete="off">' +
+            '<p class="muted" style="font-size:12.5px">PIN ini hanya untuk belanja di kasir, terpisah dari PIN masuk WASIAT. Jangan beritahukan ke orang lain.</p>' +
+            '<div id="kpPesan"></div><div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px"><button class="secondary" data-tutup>Batal</button><button id="kpSimpan">Simpan PIN</button></div>', 400);
+          m.el.querySelector('#kpSimpan').onclick=function(){
+            var b=this, baru=m.el.querySelector('#kpBaru').value.trim(), ulang=m.el.querySelector('#kpUlang').value.trim(), lama=k.adaPin?m.el.querySelector('#kpLama').value.trim():'';
+            if(!/^\d{4,6}$/.test(baru)){ m.el.querySelector('#kpPesan').innerHTML=errBox('PIN baru harus 4-6 angka.'); return; }
+            if(baru!==ulang){ m.el.querySelector('#kpPesan').innerHTML=errBox('Ulangan PIN tidak sama.'); return; }
+            loadingBtn(b,'Menyimpan...');
+            apiPrm('kartuSayaPin',{pinLama:lama, pinBaru:baru}).then(function(x){
+              resetBtn(b,'Simpan PIN');
+              if(!x.ok){ m.el.querySelector('#kpPesan').innerHTML=errBox(x.error); return; }
+              m.tutup(); alert('PIN Transaksi tersimpan.'); muat();
+            });
+          };
+        };
+        document.getElementById('kbsLimit').onclick=function(){
+          var m=keuModal('<h3 style="margin-top:0">&#9878;&#65039; Limit Belanja Harian</h3><label>Batas belanja per hari (Rp, 0 = tanpa limit)</label><input id="klNom" inputmode="numeric" value="'+(k.limit||0)+'">' +
+            '<div id="klPesan"></div><div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px"><button class="secondary" data-tutup>Batal</button><button id="klSimpan">Simpan</button></div>', 400);
+          m.el.querySelector('#klSimpan').onclick=function(){
+            var b=this, nom=Number(String(m.el.querySelector('#klNom').value).replace(/[^\d]/g,''))||0;
+            loadingBtn(b,'Menyimpan...');
+            apiPrm('kartuSayaLimit',{limit:nom}).then(function(x){ resetBtn(b,'Simpan'); if(!x.ok){ m.el.querySelector('#klPesan').innerHTML=errBox(x.error); return; } m.tutup(); muat(); });
+          };
+        };
+        var bq=document.getElementById('kbsQr');
+        if(bq) bq.onclick=function(){
+          var big=''; try{ big=window.QR.dataUrl(String(k.id),520,2); }catch(e){}
+          keuModal('<div style="text-align:center"><b>'+esc(k.nama)+'</b><div class="muted" style="font-size:12.5px">No. Kartu '+esc(k.id)+'</div><img src="'+big+'" alt="QR kartu belanja" style="width:100%;max-width:320px;margin:10px auto;display:block"><p class="muted" style="font-size:12.5px">Tunjukkan ke kasir untuk dipindai.</p><button class="secondary" data-tutup>Tutup</button></div>', 380);
+        };
+      });
+    }
+    muat();
+  }
+
+  function cetakKartuPegawai(daftar){
+    Promise.all([muatKopKeu(), muatQrKeu()]).then(function(h){
+      if(!h[1]){ alert('Pustaka QR gagal dimuat. Periksa koneksi lalu coba lagi.'); return; }
+      var logo=(h[0].images||{}).logo||'', warna=(h[0].settings||{}).warnaKop||'#0f766e', lembaga=(h[0].settings||{}).namaResmi||((STATE.pengaturan||{}).NamaPesantren)||'';
+      var kartu=daftar.map(function(k){
+        var qr=''; try{ qr=window.QR.dataUrl(String(k.id), 200, 1); }catch(e){}
+        return '<div class="k"><div class="h" style="background:'+esc(warna)+'">'+(logo?'<img src="'+logo+'">':'')+'<div><b>KARTU BELANJA</b><br><span>'+esc(lembaga)+'</span></div></div>' +
+          '<div class="b"><div class="t"><div class="n">'+esc(k.nama)+'</div><table><tr><td>Jabatan</td><td>: '+esc(k.jabatan||'Guru / Pembina')+'</td></tr><tr><td>No. Kartu</td><td>: <b>'+esc(k.id)+'</b></td></tr></table><div style="font-size:6.3pt;color:#64748b;margin-top:2mm">Belanja di kasir: pindai QR lalu masukkan PIN Transaksi pemilik kartu.</div></div>' +
+          '<div class="q">'+(qr?'<img src="'+qr+'">':'')+'<span>Pindai di kasir</span></div></div></div>';
+      }).join('');
+      var html='<!DOCTYPE html><html><head><meta charset="utf-8"><title>Kartu Belanja Guru</title><style>@page{size:A4;margin:8mm}*{box-sizing:border-box}body{margin:0;font-family:Arial,Helvetica,sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}' +
+        '.g{display:grid;grid-template-columns:repeat(2,85.6mm);gap:4mm;justify-content:center}.k{width:85.6mm;height:54mm;border:0.3mm solid #cbd5e1;border-radius:3mm;overflow:hidden;break-inside:avoid;display:flex;flex-direction:column}' +
+        '.h{color:#fff;display:flex;gap:2mm;align-items:center;padding:1.8mm 3mm;height:12mm}.h img{height:8.5mm;width:8.5mm;object-fit:contain;background:#fff;border-radius:50%;padding:0.5mm}.h b{font-size:8pt;letter-spacing:1px}.h span{font-size:6.5pt}' +
+        '.b{flex:1;display:flex;padding:2mm 3mm;gap:2mm}.t{flex:1;min-width:0}.n{font-weight:bold;font-size:10pt;line-height:1.15;margin-bottom:1.2mm}table{font-size:7.2pt;border-collapse:collapse}td{padding:0.3mm 0;vertical-align:top}td:first-child{width:14mm;color:#475569}' +
+        '.q{width:27mm;text-align:center;font-size:5.8pt;color:#64748b}.q img{width:25mm;height:25mm;display:block;margin:0 auto 0.5mm}</style></head><body><div class="g">'+kartu+'</div><script>setTimeout(function(){window.print();},800);<\/script></body></html>';
+      bukaDokumenPrm(html);
+    });
+  }
+
+  function bendKartuPegawai(){
+    var c=getContentEl();
+    c.innerHTML='<div class="card"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center"><h3 style="margin:0">&#128179; Kartu Belanja Guru &amp; Pembina</h3>' +
+      '<div style="display:flex;gap:6px;flex-wrap:wrap"><button class="small" id="kpgBaru">+ Buat Kartu</button><button class="small secondary" id="kpgCetak">&#128424;&#65039; Cetak Semua Kartu</button></div></div>' +
+      '<p class="muted" style="font-size:13px;margin:8px 0">Guru, pengajar, dan pembina belanja di kasir seperti santri: pindai QR kartu / ketik No. Kartu, lalu PIN Transaksi. Top-up dan tarik saldo memakai menu <b>Tambah Saldo</b> / <b>Tarik Saldo</b> (kartu guru ikut tampil di daftar) atau tombol di tabel ini. Pengajuan top-up dari guru masuk ke <b>Persetujuan Saldo</b>.</p>' +
+      '<div id="kpgIsi"><p class="muted">Memuat...</p></div></div>';
+    var data={kartu:[], akun:[]};
+    function muat(){
+      apiPrm('kartuPegawaiList',{}).then(function(r){
+        var box=document.getElementById('kpgIsi'); if(!box) return;
+        if(!r.ok){ box.innerHTML=errBox(pesanFiturKartuBaru(r)); return; }
+        data=r.data;
+        var total=data.kartu.reduce(function(s,k){ return s+(k.status==='Aktif'?k.saldo:0); },0);
+        if(!data.kartu.length){ box.innerHTML='<p class="muted">Belum ada kartu belanja guru. Tekan <b>+ Buat Kartu</b>.</p>'; return; }
+        box.innerHTML='<p style="font-size:13px;margin:0 0 8px"><b>'+data.kartu.length+'</b> kartu · total saldo aktif <b>'+rupiah(total)+'</b></p><div style="overflow-x:auto"><table style="font-size:13px"><tr><th>No. Kartu</th><th>Pemilik</th><th style="text-align:right">Saldo</th><th>Limit/hari</th><th>PIN</th><th>Status</th><th>Aksi</th></tr>' +
+          data.kartu.map(function(k){
+            return '<tr style="'+(k.status!=='Aktif'?'opacity:.6':'')+'"><td style="font-weight:700;white-space:nowrap">'+esc(k.id)+'</td><td><b>'+esc(k.nama)+'</b><div class="muted" style="font-size:11.5px">'+esc(k.jabatan||'-')+' · akun '+esc(k.akun)+'</div></td>' +
+              '<td style="text-align:right;font-weight:700;white-space:nowrap">'+rupiah(k.saldo)+'</td><td style="white-space:nowrap">'+(k.limit>0?rupiah(k.limit):'-')+'</td>' +
+              '<td>'+(k.adaPin?'<span style="color:#16a34a">Ada</span>':'<span style="color:#b45309">Belum</span>')+'</td><td>'+(k.status==='Aktif'?'<span style="color:#16a34a;font-weight:700">Aktif</span>':'<span style="color:#dc2626;font-weight:700">Nonaktif</span>')+'</td>' +
+              '<td style="white-space:nowrap"><button class="small kpgTambah" data-id="'+esc(k.id)+'" style="background:#16a34a">+ Saldo</button> <button class="small secondary kpgTarik" data-id="'+esc(k.id)+'">Tarik</button> <button class="small secondary kpgUbah" data-id="'+esc(k.id)+'">Ubah</button> <button class="small secondary kpgCetak1" data-id="'+esc(k.id)+'">Cetak</button></td></tr>';
+          }).join('')+'</table></div>';
+        function cari(id){ return data.kartu.find(function(x){ return x.id===id; }); }
+        box.querySelectorAll('.kpgUbah').forEach(function(b){ b.onclick=function(){ form(cari(b.dataset.id)); }; });
+        box.querySelectorAll('.kpgCetak1').forEach(function(b){ b.onclick=function(){ cetakKartuPegawai([cari(b.dataset.id)]); }; });
+        box.querySelectorAll('.kpgTambah').forEach(function(b){ b.onclick=function(){ mutasi(cari(b.dataset.id), true); }; });
+        box.querySelectorAll('.kpgTarik').forEach(function(b){ b.onclick=function(){ mutasi(cari(b.dataset.id), false); }; });
+      });
+    }
+    function mutasi(k, tambah){
+      var m=keuModal('<h3 style="margin-top:0">'+(tambah?'&#128176; Tambah Saldo':'&#128717; Tarik Saldo')+' — '+esc(k.nama)+'</h3><p class="muted" style="font-size:13px;margin-top:-4px">Saldo sekarang: <b>'+rupiah(k.saldo)+'</b></p>' +
+        '<label>Nominal (Rp)</label><input id="kmNom" inputmode="numeric">' +
+        '<label>Keterangan</label><input id="kmKet" value="'+(tambah?'Top-Up Saldo Kantin':'Tarik Tunai')+'">' +
+        '<div id="kmPesan"></div><div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px"><button class="secondary" data-tutup>Batal</button><button id="kmOk">'+(tambah?'Tambah Saldo':'Tarik Saldo')+'</button></div>', 420);
+      m.el.querySelector('#kmOk').onclick=function(){
+        var b=this, nom=Number(String(m.el.querySelector('#kmNom').value).replace(/[^\d]/g,''))||0, ket=m.el.querySelector('#kmKet').value.trim();
+        if(nom<=0){ m.el.querySelector('#kmPesan').innerHTML=errBox('Isi nominal yang valid.'); return; }
+        if(!tambah && nom>k.saldo){ m.el.querySelector('#kmPesan').innerHTML=errBox('Saldo hanya '+rupiah(k.saldo)+'.'); return; }
+        if(!confirm((tambah?'Tambah':'Tarik')+' saldo '+k.nama+' sebesar '+rupiah(nom)+'?')) return;
+        loadingBtn(b,'Memproses...');
+        api(tambah?'tambahSaldoSantriManual':'tarikSaldoSantriBendahara',{nisn:k.id, nominal:nom, keterangan:ket||(tambah?'Top-Up Saldo Kantin':'Tarik Tunai'), oleh:STATE.user.nama}).then(function(r){
+          resetBtn(b, tambah?'Tambah Saldo':'Tarik Saldo');
+          if(!r.ok){ m.el.querySelector('#kmPesan').innerHTML=errBox(r.error); return; }
+          m.tutup(); alert('Berhasil. Saldo '+k.nama+' sekarang '+rupiah(tambah?r.saldoBaru:r.saldoSekarang)+'.'); muat();
+        }).catch(function(){ resetBtn(b, tambah?'Tambah Saldo':'Tarik Saldo'); m.el.querySelector('#kmPesan').innerHTML=errBox('Gagal terhubung. Coba lagi.'); });
+      };
+    }
+    function form(k){
+      var baru=!k;
+      var akunOpsi=data.akun.filter(function(a){ return !a.idKartu || (k && a.idKartu===k.id); });
+      if(baru && !akunOpsi.length){ alert('Semua akun guru/pembina sudah punya kartu.'); return; }
+      var m=keuModal('<h3 style="margin-top:0">'+(baru?'Buat Kartu Belanja':'Ubah Kartu '+esc(k.id))+'</h3>' +
+        '<label>Akun WASIAT pemilik kartu</label><select id="kfAkun">'+akunOpsi.map(function(a){ return '<option value="'+esc(a.nama)+'"'+(k&&k.akun===a.nama?' selected':'')+'>'+esc(a.nama)+' ('+esc(a.roles.join(', '))+')</option>'; }).join('')+'</select>' +
+        '<label>Nama di kartu</label><input id="kfNama" value="'+esc(k?k.nama:'')+'" placeholder="kosongkan = sama dengan nama akun">' +
+        '<label>Jabatan</label><input id="kfJab" list="kfJabList" value="'+esc(k?k.jabatan:'')+'" placeholder="Guru / Pengajar / Pembina"><datalist id="kfJabList"><option>Guru</option><option>Pengajar</option><option>Pembina</option><option>Musyrif</option><option>Musyrifah</option><option>Staf</option></datalist>' +
+        '<label>No. WhatsApp (notifikasi saldo)</label><input id="kfWa" inputmode="tel" value="'+esc(k?k.noWa:'')+'" placeholder="kosongkan = No WA akun">' +
+        '<label>Limit belanja harian (Rp, 0 = tanpa limit)</label><input id="kfLimit" inputmode="numeric" value="'+(k?k.limit:0)+'">' +
+        '<label>'+(baru?'PIN Transaksi (4-6 angka, boleh dikosongkan agar dibuat sendiri oleh pemilik)':'Atur ulang PIN Transaksi (kosongkan bila tidak diubah)')+'</label><input id="kfPin" type="password" inputmode="numeric" maxlength="6" autocomplete="off">' +
+        (baru?'':'<label>Status</label><select id="kfStatus"><option'+(k.status==='Aktif'?' selected':'')+'>Aktif</option><option'+(k.status!=='Aktif'?' selected':'')+'>Nonaktif</option></select>') +
+        '<div id="kfPesan"></div><div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px"><button class="secondary" data-tutup>Batal</button><button id="kfSimpan">Simpan</button></div>', 480);
+      var selAkun=m.el.querySelector('#kfAkun');
+      function isiDariAkun(){ var a=data.akun.find(function(x){ return x.nama===selAkun.value; }); if(!a||!baru) return; if(!m.el.querySelector('#kfWa').value) m.el.querySelector('#kfWa').placeholder=a.noWa||'kosongkan = No WA akun'; var jab=m.el.querySelector('#kfJab'); if(!jab.value) jab.value=a.roles.some(function(r){ return /Pembina/.test(r); })?'Pembina':(a.roles.indexOf('Guru')>=0?'Guru':''); }
+      selAkun.onchange=isiDariAkun; isiDariAkun();
+      m.el.querySelector('#kfSimpan').onclick=function(){
+        var b=this, pin=m.el.querySelector('#kfPin').value.trim();
+        if(pin && !/^\d{4,6}$/.test(pin)){ m.el.querySelector('#kfPesan').innerHTML=errBox('PIN harus 4-6 angka.'); return; }
+        loadingBtn(b,'Menyimpan...');
+        apiPrm('kartuPegawaiSimpan',{id:k?k.id:'', akun:selAkun.value, nama:m.el.querySelector('#kfNama').value.trim(), jabatan:m.el.querySelector('#kfJab').value.trim(),
+          noWa:m.el.querySelector('#kfWa').value.trim(), limit:Number(String(m.el.querySelector('#kfLimit').value).replace(/[^\d]/g,''))||0, pin:pin,
+          status: baru?'Aktif':m.el.querySelector('#kfStatus').value}).then(function(r){
+          resetBtn(b,'Simpan');
+          if(!r.ok){ m.el.querySelector('#kfPesan').innerHTML=errBox(r.error); return; }
+          m.tutup(); if(baru) alert('Kartu belanja dibuat. No. Kartu: '+r.data.id+(pin?'':'\nPemilik kartu perlu membuat PIN Transaksi di menu Kartu Belanja Saya.')); muat();
+        });
+      };
+    }
+    document.getElementById('kpgBaru').onclick=function(){ form(null); };
+    document.getElementById('kpgCetak').onclick=function(){ var a=data.kartu.filter(function(k){ return k.status==='Aktif'; }); if(!a.length){ alert('Belum ada kartu aktif.'); return; } cetakKartuPegawai(a); };
+    muat();
   }
 
   // ---------------- 6) RAPOR RESMI ber-QR ----------------
@@ -9464,13 +9679,14 @@
       {key:'riwayatjurnal', label:'Riwayat Jurnal', icon:'&#128221;'},
       {key:'sop', label:'SOP Mengajar', icon:'&#128203;'},
       {key:'santrisaya', label:'Santri Saya', icon:'&#128101;'},
+      {key:'kartubelanja', label:'Kartu Belanja Saya', icon:'&#128179;'},
       {key:'profilsaya', label:'Profil Saya', icon:'&#128100;'}
     ];
     var map = {
       jadwal:guruJadwal, jammengajar:guruJamMengajar, izinsaya:guruIzinSaya, riwayatabsen:guruRiwayat, rekapabsen:guruRekapAbsensi,
       hafalan:guruIsiHafalan, riwayathafalan:guruRiwayatHafalan, progresshafalan:function(){ renderRekapProgressHafalan({pengampu:STATE.user.nama}); }, rekaphafalanbulan:halamanRekapHafalanBulanan, kotaksurat:halamanPersuratan, persuratan:halamanPersuratan,
       inputnilai:guruInputNilai, riwayatnilai:guruRiwayatNilai, rekapnilai:guruRekapNilaiRapor, materirapor:halMateriRaporGuru, ujiantahfidz:halUjianTahfidz, cbt:halCbt, rekapsantriguru:guruRekapPerSantri,
-      pelanggaran:guruCatatPelanggaran, santrisaya:guruSantriSaya, profilsaya:guruProfilSaya,
+      pelanggaran:guruCatatPelanggaran, santrisaya:guruSantriSaya, profilsaya:guruProfilSaya, kartubelanja:halKartuBelanjaSaya,
       modulajar:guruModulAjar, riwayatjurnal:guruRiwayatJurnal, sop:guruSOP
     };
     activeKey = activeKey && map[activeKey] ? activeKey : 'jadwal';
@@ -14366,6 +14582,8 @@
       {key:'kwitansijasa', label:'Kwitansi Pembayaran Jasa', icon:'&#9997;&#65039;'},
       {key:'tambahsaldo',  label:'Tambah Saldo Santri',   icon:'&#128176;'},
       {key:'tarikkasir',   label:'Tarik Saldo Santri',    icon:'&#128717;'},
+      {key:'kartupegawai', label:'Kartu Belanja Guru',    icon:'&#128179;'},
+      {key:'kartubelanja', label:'Kartu Belanja Saya',    icon:'&#128179;'},
       {key:'tarikpemilik', label:'Tarik Saldo Pemilik',   icon:'&#127974;'},
       {key:'riwayatmutasi',label:'Riwayat Tarik/Tambah',  icon:'&#128337;'},
       {key:'bku',          label:'Buku Kas Umum',         icon:'&#128218;'},
@@ -14383,7 +14601,7 @@
     var map = {
       dasbor:bendDasbor, transaksi:bendTransaksi,
       tambahsaldo:bendTambahSaldoSantri,
-      tarikkasir:bendTarikSaldoSantri, tarikpemilik:tarikSaldoPemilikManual,
+      tarikkasir:bendTarikSaldoSantri, tarikpemilik:tarikSaldoPemilikManual, kartupegawai:bendKartuPegawai, kartubelanja:halKartuBelanjaSaya,
       riwayatmutasi:bendRiwayatMutasiSaldo,
       bku:bendBKU, laporan:bendLaporan, pendapatan:bendPendapatanPondok,
       anggaran:bendAnggaran,
@@ -14516,11 +14734,11 @@
   function bendTarikSaldoSantri(){
     var c=getContentEl();
     c.innerHTML='<p>Memuat...</p>';
-    api('getSantriUntukTransaksiKantin',{}).then(function(res){
+    api('getSantriUntukTransaksiKantin',{denganPegawai:true}).then(function(res){
       if(!res.ok){c.innerHTML=errBox(res.error);return;}
       var daftar=res.data;
       c.innerHTML='<div class="card"><h3>&#128717; Tarik Saldo Santri</h3>'+
-        warnBox('Untuk mencatat penarikan/penggunaan saldo santri selain belanja kantin. Saldo santri akan berkurang dan notifikasi otomatis terkirim ke orang tua.')+
+        warnBox('Untuk mencatat penarikan/penggunaan saldo santri selain belanja kantin. Saldo santri akan berkurang dan notifikasi otomatis terkirim ke orang tua. Kartu belanja guru/pembina (No. 99xxxx) juga bisa dipilih di sini.')+
         // Memakai pemilih santri yang sama dengan kasir: daftar langsung terlihat,
         // bisa dicari, bisa dipindai QR. Sebelumnya memakai datalist yang di HP
         // sering tidak memunculkan saran sama sekali.
@@ -14688,11 +14906,11 @@
   function bendTambahSaldoSantri(){
     var c = getContentEl();
     c.innerHTML = '<p>Memuat...</p>';
-    api('getSantriUntukTransaksiKantin', {}).then(function(res){
+    api('getSantriUntukTransaksiKantin', {denganPegawai:true}).then(function(res){
       if (!res.ok){ c.innerHTML = errBox(res.error); return; }
       var daftar = res.data;
       c.innerHTML = '<div class="card"><h3>&#128176; Tambah Saldo Santri</h3>' +
-        warnBox('Bendahara dapat langsung menambah saldo santri tanpa menunggu pengajuan orang tua. Notifikasi otomatis terkirim ke orang tua setelah saldo ditambahkan.') +
+        warnBox('Bendahara dapat langsung menambah saldo santri tanpa menunggu pengajuan orang tua. Notifikasi otomatis terkirim ke orang tua setelah saldo ditambahkan. Kartu belanja guru/pembina (No. 99xxxx) juga bisa dipilih di sini.') +
         // Pemilih santri yang sama dengan kasir: daftar langsung terlihat, bisa
         // dicari, bisa dipindai QR. Datalist sebelumnya sering tidak memunculkan
         // saran di HP sehingga santri terasa "tidak bisa dipilih".
@@ -15449,7 +15667,7 @@
   // ---- Daftar santri untuk kasir: dimuat di latar & disimpan sementara ----
   var _santriKasir = null, _santriKasirJanji = null, _santriKasirWaktu = 0;
   function segarkanSantriKasir(){
-    _santriKasirJanji = api('getSantriUntukTransaksiKantin', {}).then(function(res){
+    _santriKasirJanji = api('getSantriUntukTransaksiKantin', {denganPegawai:true}).then(function(res){
       if (res && res.ok) {
         if (_santriKasir) { _santriKasir.length = 0; Array.prototype.push.apply(_santriKasir, res.data); } // perbarui di tempat
         else _santriKasir = res.data;
@@ -16882,6 +17100,7 @@
       {key:'rekap_harian',     label:'Rekap Kehadiran',                     icon:'&#128202;'},
       {key:'perizinan',        label:'Perizinan Santri',                    icon:'&#128196;'},
       {key:'catatpelanggaran', label:'Catat Pelanggaran',                   icon:'&#128221;'},
+      {key:'kartubelanja',       label:'Kartu Belanja Saya', icon:'&#128179;'},
       {key:'profilsaya',       label:'Profil Saya',                         icon:'&#128100;'}
     ];
     var map = {
@@ -16891,6 +17110,7 @@
       perizinan:    function(){ pembinaPerizinan(gender); },
       catatpelanggaran: function(){ renderFormCatatPelanggaran('dpb-content'); },
       profilsaya:   guruProfilSaya,
+      kartubelanja: halKartuBelanjaSaya,
     };
     activeKey = activeKey && map[activeKey] ? activeKey : 'tugasharian';
     renderSidebarShell({title:'Dashboard Pembina'+(labelG?' '+labelG:''), navItems:navItems, activeKey:activeKey, contentId:'dpb-content', onSelect:function(key){ map[key](); }});
@@ -18231,6 +18451,7 @@
       {key:'riwayattasmi', label:'Riwayat Tasmi\'', icon:'&#128218;'},
       {key:'barangkantin', label:'Kelola Barang Kantin', icon:'&#127850;'},
       {key:'persetujuansaldo', label:'Persetujuan Saldo Kantin', icon:'&#9989;'},
+      {key:'kartupegawai', label:'Kartu Belanja Guru', icon:'&#128179;'},
       {key:'tarikpemilik', label:'Tarik Saldo Pemilik', icon:'&#127974;'},
       {key:'pengaturankasir', label:'Cara Bayar Kasir', icon:'&#128179;'},
       {key:'spp', label:'SPP Santri', icon:'&#128179;'},
@@ -18271,7 +18492,7 @@
       persetujuankeu:halPersetujuanKeuangan, pengajuandana:halPengajuanDana, konfirmasitf:bendKonfirmasiTransfer, logaktivitas:adminLogAktivitas,
       kondisipondok:halKondisiPondok, peringatandini:halPeringatanDini, laporansantri:halLaporanSantri, otomatis:halOtomatisasi, kartusantri:halKartuSantri, ppdb:halPpdb, raporwu:function(){ halRaporWU(); }, ujiantahfidz:halUjianTahfidz, cbt:halCbt,
       templateflyer:adminTemplateFlyer, flyertasmi:halamanFlyerTasmi, riwayattasmi:halamanRiwayatTasmi, artikel:adminArtikel, fiturberanda:adminFiturBeranda, barangkantin:adminBarangKantin,
-      persetujuansaldo:function(){ renderPersetujuanSaldo('da-content'); }, tarikpemilik:tarikSaldoPemilikManual, spp:function(){ renderSppSantri('da-content'); },
+      persetujuansaldo:function(){ renderPersetujuanSaldo('da-content'); }, kartupegawai:bendKartuPegawai, tarikpemilik:tarikSaldoPemilikManual, spp:function(){ renderSppSantri('da-content'); },
       modulajar:adminModulAjar, rekapjurnal:adminRekapJurnal, rekaphalaqoh:adminRekapHalaqoh,
       raporkelas:adminRaporKelas, kelompokpapel:adminKelompokMapel, sop:adminSOP, defaultjurnal:adminDefaultJurnal,
       website:adminInfoWebsite, spreadsheet:adminSpreadsheet,
