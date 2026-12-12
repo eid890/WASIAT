@@ -1,0 +1,23 @@
+Data Mushaf Madinah untuk WASIAT (menu Al-Qur'an & panel mushaf saat mencatat hafalan)
+=====================================================================================
+Disusun otomatis dari sumber terbuka berikut, tanpa mengubah teks Al-Qur'an:
+
+1. Teks Al-Qur'an & huruf (font)
+   KFGQPC Uthmanic Script HAFS versi 18 beserta teks Utsmani yang sesuai dengan font tersebut,
+   terbitan Mujamma' Al-Malik Fahd li Thiba'at Al-Mushaf Asy-Syarif (King Fahd Glorious Qur'an
+   Printing Complex), Madinah. https://qurancomplex.gov.sa/en/techquran/dev/
+   (salinan: github.com/thetruetruth/quran-data-kfgqpc, folder hafs/)
+   Digunakan untuk keperluan non-komersial pendidikan, tanpa modifikasi.
+
+2. Tata letak halaman (604 halaman, 15 baris, Mushaf Madinah cetakan 1405 H) dan posisi tiap kata
+   github.com/zonetecde/mushaf-layout
+   (koreksi kecil: letak judul surah Yunus, At-Takwir, Al-Infithar, Al-Buruj, At-Thariq).
+
+3. Terjemahan Al-Qur'an bahasa Indonesia
+   Kementerian Agama Republik Indonesia (https://quran.kemenag.go.id),
+   melalui github.com/rioastamal/quran-json
+
+Berkas:
+  h0.json .. h30.json  : halaman mushaf, tiap berkas 20 halaman (h0 = hal 1-20, ..., h30 = hal 601-604)
+  t0.json .. t30.json  : terjemahan Kemenag per ayat, dikelompokkan sama seperti halaman
+  UthmanicHafs.woff2   : font KFGQPC Uthmanic Script HAFS v18
