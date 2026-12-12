@@ -328,7 +328,7 @@
   // MEMASTIKAN versi mana yang sedang berjalan di HP -- bukan menebak. Kalau angka
   // ini tidak berubah setelah upload, berarti berkasnya belum sampai atau browser
   // masih memakai salinan lama.
-  var VERSI_APP = '2026.12.10-b';
+  var VERSI_APP = '2026.12.12-a';
   var root = document.getElementById('absensi-app');
   var STATE = { user: null, pengaturan: {NamaPesantren:'Pondok Pesantren', LogoURL:'', WarnaTema:'#0d9488'} };
 
@@ -3174,7 +3174,6 @@
       {key:'ujiantahfidz',    label:'Ujian Tahfidz',        icon:'&#128214;'},
       {key:'cbt',             label:'CBT Ujian Online',     icon:'&#128187;'},
       {key:'rekapsantriguru', label:'Rekap Per Santri',    icon:'&#128209;'},
-      {key:'raporkelassaya',  label:'Rapor Santri',        icon:'&#128203;'},
       {key:'pelanggaran',     label:'Catat Pelanggaran',   icon:'&#9888;&#65039;'},
       {key:'modulajar',       label:'Modul Ajar & RPP',    icon:'&#128218;'},
       {key:'riwayatjurnal',   label:'Riwayat Jurnal',      icon:'&#128221;'},
@@ -3189,7 +3188,6 @@
       {key:'wk_santri',       label:'Data Santri Kelas',   icon:'&#128101;'},
       {key:'wk_hafalan',      label:'Rekap Hafalan',       icon:'&#128214;'},
       {key:'wk_pelanggaran',  label:'Rekap Pelanggaran',   icon:'&#9888;&#65039;'},
-      {key:'wk_rapor',        label:'Rapor Santri',        icon:'&#128203;'},
       {key:'wk_raporwu',      label:'Rapor Semester (K13 / Kurmer)', icon:'&#128216;'},
       {key:'wk_kas',          label:'Kas Kelas',           icon:'&#128176;'},
       {key:'wk_laporan',      label:'Laporan Bulanan Santri', icon:'&#128202;'},
@@ -3265,7 +3263,6 @@
     'Admin': [
       {key:'adminpenuh',      label:'Dashboard Admin',     icon:'&#9881;&#65039;'},
       {key:'kondisipondok',   label:'Kondisi Pondok Hari Ini', icon:'&#127979;'},
-      {key:'raporkelas',      label:'Rapor Santri',        icon:'&#128203;'},
       {key:'raporwu',         label:'Rapor Semester (K13 / Kurmer)', icon:'&#128216;'},
       {key:'ujiantahfidz',    label:'Ujian Tahfidz', icon:'&#128214;'},
       {key:'cbt',             label:'CBT Ujian Online', icon:'&#128187;'},
@@ -3279,7 +3276,6 @@
     'Mudir': [
       {key:'adminpenuh',      label:'Dashboard Mudir',     icon:'&#9881;&#65039;'},
       {key:'kondisipondok',   label:'Kondisi Pondok Hari Ini', icon:'&#127979;'},
-      {key:'raporkelas',      label:'Rapor Santri',        icon:'&#128203;'},
       {key:'raporwu',         label:'Rapor Semester (K13 / Kurmer)', icon:'&#128216;'},
       {key:'ujiantahfidz',    label:'Ujian Tahfidz', icon:'&#128214;'},
       {key:'cbt',             label:'CBT Ujian Online', icon:'&#128187;'},
@@ -5986,7 +5982,7 @@
   }
   function halRaporWU(kelasTetap){
     var c = getContentEl();
-    c.innerHTML = '<div class="card"><h3 style="margin-top:0">&#128216; Rapor Santri<#128216; Rapor Semester</h3><p class="muted">Memuat...</p></div>';
+    c.innerHTML = '<div class="card"><h3 style="margin-top:0">&#128216; Rapor Semester (K13 / Kurmer)</h3><p class="muted">Memuat...</p></div>';
     apiPrm('raporWuInfo', {}).then(function(r){
       if (!r.ok) { c.innerHTML = '<div class="card">'+errBox(r.error)+'</div>'; return; }
       var info = r.data; info.kmServerLama = !Object.prototype.hasOwnProperty.call(info, 'aturanKm'); info.aturan = info.aturan || {}; info.aturanKm = info.aturanKm || {};
@@ -5996,7 +5992,7 @@
       var simpanan = ''; try { simpanan = localStorage.getItem('wasiat-rapor-jenis') || ''; } catch(e){}
       var jenis = (simpanan === 'km' || simpanan === 'k13') && per[simpanan].length ? simpanan : (per.k13.length || !per.km.length ? 'k13' : 'km');
       var ulang = function(){ halRaporWU(kelasTetap); };
-      c.innerHTML = '<div class="card"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center"><h3 style="margin:0">&#128216; Rapor Santri<#128216; Rapor Semester</h3>' +
+      c.innerHTML = '<div class="card"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center"><h3 style="margin:0">&#128216; Rapor Semester (K13 / Kurmer)</h3>' +
         (info.bolehAtur ? '<span style="display:flex;gap:6px;flex-wrap:wrap"><button class="small secondary" id="rapJenis">&#128450;&#65039; Jenis rapor per kelas</button><button class="small secondary" id="rapAtur">&#9881;&#65039; Pengaturan</button></span>' : '') + '</div>' +
         '<div class="rap-tab" style="display:flex;gap:6px;margin:12px 0 4px;flex-wrap:wrap">' +
           [['k13','Rapor K13 (PK PPS Wustha)'],['km','Rapor Kurikulum Merdeka']].map(function(t){ return '<button class="small'+(t[0]===jenis?'':' secondary')+'" data-jenis="'+t[0]+'">'+t[1]+' <span style="opacity:.75">('+per[t[0]].length+' kelas)</span></button>'; }).join('') + '</div>' +
@@ -18439,7 +18435,6 @@
       {key:'rekapguru', label:'Rekap Guru', icon:'&#128104;&#8205;&#127979;'},
       {key:'rekapsantri', label:'Rekap Santri', icon:'&#127891;'},
       {key:'rekaphafalanbulan', label:'Rekap Hafalan Bulanan', icon:'&#128202;'},
-      {key:'rapor', label:'Nilai & Rapor', icon:'&#128196;'},
       {key:'catatpelanggaran', label:'Catat Pelanggaran', icon:'&#9888;&#65039;'},
       {key:'pelanggaran', label:'Kelola Pelanggaran', icon:'&#128220;'},
       {key:'slide', label:'Kelola Slide', icon:'&#128444;&#65039;'},
@@ -18462,8 +18457,6 @@
       {key:'kelolatugas', label:'Tugas Pembina', icon:'&#9989;'},
       {key:'rekaptugas', label:'Rekap Tugas Pembina', icon:'&#128202;'},
       {key:'rekaphalaqoh', label:'Rekap Halaqoh', icon:'&#128218;'},
-      {key:'raporkelas', label:'Rapor Santri', icon:'&#128203;'},
-      {key:'kelompokpapel', label:'Kelompok Mata Pelajaran', icon:'&#128204;'},
       {key:'sop', label:'SOP Guru', icon:'&#128203;'},
       {key:'defaultjurnal', label:'Default Jurnal Mengajar', icon:'&#128221;'},
       {key:'progresshafalan', label:'Progres Hafalan', icon:'&#128218;'},
