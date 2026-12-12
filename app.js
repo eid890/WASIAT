@@ -328,7 +328,7 @@
   // MEMASTIKAN versi mana yang sedang berjalan di HP -- bukan menebak. Kalau angka
   // ini tidak berubah setelah upload, berarti berkasnya belum sampai atau browser
   // masih memakai salinan lama.
-  var VERSI_APP = '2026.12.12-c';
+  var VERSI_APP = '2026.12.12-d';
   var root = document.getElementById('absensi-app');
   var STATE = { user: null, pengaturan: {NamaPesantren:'Pondok Pesantren', LogoURL:'', WarnaTema:'#0d9488'} };
 
@@ -360,6 +360,7 @@
   // Dipanggil tombol Keluar. Antrian data TIDAK dihapus saat keluar (tetap dikirim
   // otomatis begitu online) -- pengguna cukup diberi tahu supaya tidak khawatir.
   function konfirmasiKeluarAkun(){
+    if (belanjaTerkunci()) { alert('Layar belanja sedang dikunci. Buka kunci dulu dengan PIN pemilik barang (tombol \uD83D\uDD12 Terkunci di pojok kanan atas).'); return false; }
     var tunggu = 0;
     try { tunggu = getOutbox().filter(function(x){ return x.status !== 'ditolak'; }).length; } catch(e){}
     if (!tunggu) return true;
@@ -2000,7 +2001,7 @@
   // beban ke kuota Apps Script tetap kecil walau dipakai banyak perangkat sekaligus.
   setInterval(cekPembaruanData, 3 * 60 * 1000);
 
-  function render(html){ root.innerHTML = html; }
+  function render(html){ root.innerHTML = html; try { perbaruiKunciBelanja(); } catch(e){} }
   function setHtmlSafe(id, html){ var el = document.getElementById(id); if (el) el.innerHTML = html; return !!el; }
   function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
   function errBox(msg){ return '<div class="err">&#9888;&#65039; ' + esc(msg) + '</div>'; }
@@ -15916,6 +15917,137 @@
       var el = modal.querySelector('#pinPemilikInput');
       if (el) el.focus();
     }, 100);
+  }
+
+  // ---- KUNCI LAYAR APLIKASI BELANJA (seperti aplikasi ujian CBT) ----
+  // Tombol di pojok kanan atas aplikasi belanja. Saat dikunci:
+  //  * di aplikasi WASIAT Android: layar disematkan (lock task, sama dengan mode ujian)
+  //    sehingga HP tidak bisa berpindah ke aplikasi lain, tombol Beranda/Terbaru mati;
+  //  * di dalam WASIAT: hanya tampilan belanja (Kasir & Akun Santri) yang bisa dibuka,
+  //    tidak bisa keluar akun atau pindah peran/menu lain;
+  //  * kunci hanya dibuka dengan PIN login pemilik barang yang mengunci. Salah PIN tidak
+  //    membuat terblokir. Status kunci disimpan di HP sehingga tetap terkunci walau
+  //    aplikasi dimuat ulang. Sidik PIN (bukan PIN-nya) disimpan agar kunci tetap bisa
+  //    dibuka saat internet putus.
+  function stKunciBelanja(){ try { return JSON.parse(localStorage.getItem('wasiatKunciBelanjaV1') || 'null'); } catch(e){ return null; } }
+  function belanjaTerkunci(){ var st = stKunciBelanja(); return !!(st && st.nama); }
+  function hashPinBelanja(nama, pin){
+    if (!(window.crypto && crypto.subtle && window.TextEncoder)) return Promise.resolve('');
+    return crypto.subtle.digest('SHA-256', new TextEncoder().encode('wasiat-belanja|' + String(nama).trim().toLowerCase() + '|' + pin))
+      .then(function(b){ return Array.prototype.map.call(new Uint8Array(b), function(x){ return ('0' + x.toString(16)).slice(-2); }).join(''); })
+      .catch(function(){ return ''; });
+  }
+  function adaKunciAndroid(){ return !!(window.WasiatApp && typeof window.WasiatApp.ujianKunci === 'function'); }
+  function kunciPerangkatBelanja(){
+    if (adaKunciAndroid()) { try { window.WasiatApp.ujianKunci(); } catch(e){} return; }
+    try { var d = document.documentElement; if (!document.fullscreenElement && d.requestFullscreen) d.requestFullscreen().catch(function(){}); } catch(e){}
+  }
+  function bukaPerangkatBelanja(){
+    if (adaKunciAndroid()) { try { window.WasiatApp.ujianBuka(); } catch(e){} }
+    try { if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(function(){}); } catch(e){}
+  }
+  function diTampilanBelanja(){ return !!(document.getElementById('dp-content') || document.getElementById('btnKembaliKasir')); }
+  function bolehKunciBelanja(){
+    if (!STATE.user) return false;
+    var r = STATE.user.roles || [];
+    return STATE.user.level === 'PemilikBarang' || r.indexOf('PemilikBarang') !== -1;
+  }
+  var _kunciBelanjaDipasang = false; // perangkat sudah dikunci ulang sejak halaman dimuat
+  function perbaruiKunciBelanja(){
+    var st = stKunciBelanja(), kunci = !!(st && st.nama);
+    if (!document.getElementById('gayaKunciBelanja')) {
+      var gy = document.createElement('style'); gy.id = 'gayaKunciBelanja';
+      gy.textContent =
+        '#fabKunciBelanja{position:fixed;top:10px;right:10px;z-index:99990;border:0;border-radius:999px;padding:8px 14px;margin:0;' +
+        'font:600 13px/1.2 "Segoe UI",Roboto,Arial,sans-serif;background:#0f766e;color:#fff;box-shadow:0 2px 10px rgba(0,0,0,.25);cursor:pointer}' +
+        '#fabKunciBelanja.terkunci{background:#b91c1c}' +
+        'html.wasiat-kunci-belanja #sbLogout,html.wasiat-kunci-belanja #sbGantiRole,html.wasiat-kunci-belanja .tab-role-btn{display:none!important}';
+      document.head.appendChild(gy);
+    }
+    document.documentElement.classList.toggle('wasiat-kunci-belanja', kunci);
+    if (kunci) {
+      if (!_kunciBelanjaDipasang) { _kunciBelanjaDipasang = true; kunciPerangkatBelanja(); }
+      // Selama terkunci, akun pemilik hanya boleh berada di tampilan belanja
+      if (STATE.user && String(STATE.user.nama) === String(st.nama) && !diTampilanBelanja()) {
+        setTimeout(function(){ if (belanjaTerkunci() && STATE.user && !diTampilanBelanja()) dashboardPemilikBarang('kasir'); }, 0);
+      }
+    }
+    var tampil = kunci || (diTampilanBelanja() && bolehKunciBelanja());
+    var fab = document.getElementById('fabKunciBelanja');
+    if (!tampil) { if (fab) fab.parentNode.removeChild(fab); return; }
+    if (!fab) {
+      fab = document.createElement('button'); fab.type = 'button'; fab.id = 'fabKunciBelanja';
+      fab.onclick = function(){ if (belanjaTerkunci()) mintaBukaKunciBelanja(); else mintaKunciBelanja(); };
+      document.body.appendChild(fab);
+    }
+    fab.className = kunci ? 'terkunci' : '';
+    fab.innerHTML = kunci ? '&#128274; Terkunci' : '&#128275; Kunci layar';
+    fab.title = kunci ? 'Buka kunci dengan PIN pemilik barang' : 'Kunci HP hanya di aplikasi belanja';
+  }
+  function cekKunciAndroidBelanja(){
+    if (!belanjaTerkunci() || !adaKunciAndroid()) return;
+    var status = ''; try { status = window.WasiatApp.ujianStatus(); } catch(e){}
+    if (status === 'terkunci') return;
+    var m = openModal('Kunci layar belum aktif',
+      '<p style="font-size:14px;line-height:1.6">HP belum tersemat di aplikasi WASIAT. Tekan <b>Coba lagi</b>, lalu pilih <b>Sematkan / Pin / Mulai</b> pada pertanyaan yang muncul.</p>' +
+      '<p style="font-size:13px;line-height:1.6">Bila pertanyaan itu tidak muncul, buka pengaturan HP, cari <b>Sematkan aplikasi / Penyematan layar / Screen pinning</b> lalu aktifkan, kemudian kembali ke sini.</p>' +
+      '<button type="button" class="secondary" id="btnPengaturanSemat">Buka pengaturan HP</button>',
+      function(){ kunciPerangkatBelanja(); setTimeout(cekKunciAndroidBelanja, 2500); });
+    m.querySelector('#modalSimpan').textContent = 'Coba lagi';
+    m.querySelector('#modalBatal').textContent = 'Nanti';
+    m.querySelector('#btnPengaturanSemat').onclick = function(){ try { window.WasiatApp.ujianBukaPengaturan(); } catch(e){} };
+  }
+  function mintaKunciBelanja(){
+    if (!STATE.user) return;
+    var nama = STATE.user.nama;
+    var fields =
+      warnBox('HP akan dikunci di aplikasi belanja ini: tidak bisa pindah ke aplikasi lain, ke menu lain, atau keluar akun. Kunci hanya bisa dibuka dengan PIN login Anda.') +
+      (adaKunciAndroid() ? '' : warnBox('Kunci penuh hanya bekerja di aplikasi WASIAT Android. Di browser, layar dibuat penuh dan menu lain ditutup, tetapi HP masih bisa berpindah aplikasi.')) +
+      '<label>PIN Login Anda</label>' + htmlPinAman('pinKunciBelanja', 'PIN akun Anda');
+    var m = openModal('Kunci Layar Belanja', fields, function(md){
+      var pin = md.querySelector('#pinKunciBelanja').value.trim();
+      if (!pin) { alert('PIN wajib diisi.'); return false; }
+      return api('validasiPinPengguna', {nama: nama, pin: pin}).then(function(r){
+        if (!r || !r.ok) { var e1 = (r && r.error) || 'PIN tidak dapat diperiksa. Periksa internet.'; alert(e1); throw new Error(e1); }
+        return hashPinBelanja(nama, pin).then(function(h){
+          try { localStorage.setItem('wasiatKunciBelanjaV1', JSON.stringify({nama: nama, h: h, sejak: Date.now()})); } catch(e){}
+          _kunciBelanjaDipasang = true;
+          kunciPerangkatBelanja();
+          perbaruiKunciBelanja();
+          if (adaKunciAndroid()) setTimeout(cekKunciAndroidBelanja, 2500);
+        });
+      });
+    });
+    m.querySelector('#modalSimpan').textContent = 'Kunci sekarang';
+    setTimeout(function(){ var el = m.querySelector('#pinKunciBelanja'); if (el) el.focus(); }, 100);
+  }
+  function mintaBukaKunciBelanja(){
+    var st = stKunciBelanja(); if (!st) { perbaruiKunciBelanja(); return; }
+    var m = openModal('Buka Kunci Layar',
+      '<p style="font-size:14px">Masukkan PIN login <b>' + esc(st.nama) + '</b> (pemilik barang) untuk membuka kunci.</p>' +
+      '<label>PIN Pemilik Barang</label>' + htmlPinAman('pinBukaBelanja', 'PIN pemilik barang'),
+      function(md){
+        var pin = md.querySelector('#pinBukaBelanja').value.trim();
+        if (!pin) { alert('PIN wajib diisi.'); return false; }
+        var selesai = function(){
+          try { localStorage.removeItem('wasiatKunciBelanjaV1'); } catch(e){}
+          _kunciBelanjaDipasang = false;
+          bukaPerangkatBelanja();
+          perbaruiKunciBelanja();
+        };
+        var lewatServer = navigator.onLine === false ? Promise.resolve(null)
+          : api('validasiPinPengguna', {nama: st.nama, pin: pin}).catch(function(){ return null; });
+        return lewatServer.then(function(r){
+          if (r && r.ok) { selesai(); return; }
+          return hashPinBelanja(st.nama, pin).then(function(h){
+            if (st.h && h && h === st.h) { selesai(); return; }
+            var e2 = (r && r.error && /PIN/i.test(r.error)) ? r.error : 'PIN salah.';
+            alert(e2); throw new Error(e2);
+          });
+        });
+      });
+    m.querySelector('#modalSimpan').textContent = 'Buka kunci';
+    setTimeout(function(){ var el = m.querySelector('#pinBukaBelanja'); if (el) el.focus(); }, 100);
   }
 
   function dashboardPemilikBarang(activeKey){
