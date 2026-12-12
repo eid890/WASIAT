@@ -328,7 +328,7 @@
   // MEMASTIKAN versi mana yang sedang berjalan di HP -- bukan menebak. Kalau angka
   // ini tidak berubah setelah upload, berarti berkasnya belum sampai atau browser
   // masih memakai salinan lama.
-  var VERSI_APP = '2026.12.12-b';
+  var VERSI_APP = '2026.12.12-c';
   var root = document.getElementById('absensi-app');
   var STATE = { user: null, pengaturan: {NamaPesantren:'Pondok Pesantren', LogoURL:'', WarnaTema:'#0d9488'} };
 
@@ -3296,7 +3296,7 @@
     var m = {
       // Guru
       jadwal:guruJadwal, jammengajar:guruJamMengajar, izinsaya:guruIzinSaya, riwayatabsen:guruRiwayat, rekapabsen:guruRekapAbsensi,
-      hafalan:guruIsiHafalan, riwayathafalan:guruRiwayatHafalan, progresshafalan:function(){ renderRekapProgressHafalan({pengampu:STATE.user.nama}); }, rekaphafalanbulan:halamanRekapHafalanBulanan, kotaksurat:halamanPersuratan, persuratan:halamanPersuratan,
+      hafalan:guruIsiHafalan, alquran:function(){ halAlQuran(); }, riwayathafalan:guruRiwayatHafalan, progresshafalan:function(){ renderRekapProgressHafalan({pengampu:STATE.user.nama}); }, rekaphafalanbulan:halamanRekapHafalanBulanan, kotaksurat:halamanPersuratan, persuratan:halamanPersuratan,
       inputnilai:guruInputNilai, riwayatnilai:guruRiwayatNilai, rekapnilai:guruRekapNilaiRapor, materirapor:halMateriRaporGuru, ujiantahfidz:halUjianTahfidz, cbt:halCbt, rekapsantriguru:guruRekapPerSantri,
       raporkelassaya:guruRaporKelas,
       pelanggaran:guruCatatPelanggaran, santrisaya:guruSantriSaya, profilsaya:guruProfilSaya, kartubelanja:halKartuBelanjaSaya, kartupegawai:bendKartuPegawai,
@@ -9612,7 +9612,7 @@
     var k = {}, isi = {
       beranda:  'adminpenuh ringkasan kondisipondok dasbor peringatandini wk_peringatan',
       absensi:  'jadwal jammengajar izinsaya riwayatabsen rekapabsen wk_rekapabsen absen_harian rekap_harian rekapharianasrama kehadiranguru absensusulan pengganti cetakjadwal rekapguru',
-      hafalan:  'hafalan riwayathafalan progresshafalan rekaphafalanbulan wk_hafalan rekaphalaqoh ujiantahfidz templateflyer flyertasmi riwayattasmi',
+      hafalan:  'alquran hafalan riwayathafalan progresshafalan rekaphafalanbulan wk_hafalan rekaphalaqoh ujiantahfidz templateflyer flyertasmi riwayattasmi',
       nilai:    'inputnilai riwayatnilai rekapnilai wk_rekapnilai materirapor raporwu wk_raporwu cbt rekapsantriguru',
       mengajar: 'modulajar riwayatjurnal rekapjurnal sop defaultjurnal',
       santri:   'santrisaya wk_santri catatpelanggaran pelanggaran wk_pelanggaran perizinan laporansantri wk_laporan tugasharian kelolatugas rekaptugas rekapsantri kartusantri',
@@ -9636,6 +9636,13 @@
   }
   var MIN_MENU_BERKELOMPOK = 8; // bagian dengan menu lebih sedikit ditampilkan apa adanya
   function htmlNavBerkelompok(items, activeKey){
+    // Menu Al-Qur'an (Mushaf Madinah) tersedia untuk semua akun
+    items = (items || []).slice();
+    if (STATE.user && !items.some(function(n){ return n.key === 'alquran'; })) {
+      var itQ = {key:'alquran', label:"Al-Qur'an (Mushaf)", icon:'&#128214;'};
+      var idxQ = -1; items.forEach(function(n, i){ if (idxQ === -1 && i > 0 && n.judul) idxQ = i; });
+      if (idxQ === -1) items.push(itQ); else items.splice(idxQ, 0, itQ);
+    }
     var itemHtml = function(n){ return '<div class="nav-item'+(n.key===activeKey?' active':'')+'" data-key="'+n.key+'" data-cari="'+esc(String(n.label||'').replace(/&[^;]+;/g,'').toLowerCase())+'"><span class="ic">'+n.icon+'</span><span>'+esc(n.label)+'</span></div>'; };
     // pecah menjadi bagian menurut pembatas {judul}
     var bagian = [{judul:'', isi:[]}];
@@ -9664,6 +9671,18 @@
   }
   function pasangNavBerkelompok(wadah){
     if (!wadah) return;
+    // Klik menu Al-Qur'an ditangani di sini (berlaku untuk semua jenis dashboard)
+    wadah.addEventListener('click', function(e){
+      var it = e.target && e.target.closest ? e.target.closest('.nav-item[data-key="alquran"]') : null;
+      if (!it || !wadah.contains(it)) return;
+      e.stopPropagation(); e.preventDefault();
+      document.querySelectorAll('.nav-item').forEach(function(x){ x.classList.remove('active'); });
+      it.classList.add('active');
+      var sb = document.getElementById('sbNav'), ov = document.getElementById('sbOverlay'), hb = document.getElementById('btnHamburger');
+      if (sb) sb.classList.remove('open'); if (ov) ov.classList.remove('show'); if (hb) hb.innerHTML = '&#9776;';
+      segarkanWadahKonten();
+      halAlQuran();
+    }, true);
     if (!document.getElementById('gayaNavGrup')) {
       var st = document.createElement('style'); st.id = 'gayaNavGrup';
       st.textContent =
@@ -9810,7 +9829,7 @@
     ];
     var map = {
       jadwal:guruJadwal, jammengajar:guruJamMengajar, izinsaya:guruIzinSaya, riwayatabsen:guruRiwayat, rekapabsen:guruRekapAbsensi,
-      hafalan:guruIsiHafalan, riwayathafalan:guruRiwayatHafalan, progresshafalan:function(){ renderRekapProgressHafalan({pengampu:STATE.user.nama}); }, rekaphafalanbulan:halamanRekapHafalanBulanan, kotaksurat:halamanPersuratan, persuratan:halamanPersuratan,
+      hafalan:guruIsiHafalan, alquran:function(){ halAlQuran(); }, riwayathafalan:guruRiwayatHafalan, progresshafalan:function(){ renderRekapProgressHafalan({pengampu:STATE.user.nama}); }, rekaphafalanbulan:halamanRekapHafalanBulanan, kotaksurat:halamanPersuratan, persuratan:halamanPersuratan,
       inputnilai:guruInputNilai, riwayatnilai:guruRiwayatNilai, rekapnilai:guruRekapNilaiRapor, materirapor:halMateriRaporGuru, ujiantahfidz:halUjianTahfidz, cbt:halCbt, rekapsantriguru:guruRekapPerSantri,
       pelanggaran:guruCatatPelanggaran, santrisaya:guruSantriSaya, profilsaya:guruProfilSaya, kartubelanja:halKartuBelanjaSaya,
       modulajar:guruModulAjar, riwayatjurnal:guruRiwayatJurnal, sop:guruSOP
@@ -11252,12 +11271,139 @@
   // ---- Isi Hafalan ----
   // opsSusulan (opsional): {tanggal, waktu, halaqoh} -- membuka form langsung untuk sesi
   // yang terlewat. Tanggal dikunci ke tanggal itu supaya tidak tercatat di hari lain.
+  // =====================================================================
+  // AL-QUR'AN -- Mushaf Madinah 604 halaman (mesin di /mushaf.js, data di /quran/)
+  // =====================================================================
+  var _mushafJanji = null;
+  function muatMushaf(){
+    if (window.MushafWU) return Promise.resolve(true);
+    if (!_mushafJanji) _mushafJanji = new Promise(function(res){
+      var sc = document.createElement('script'); sc.src = '/mushaf.js?v=' + VERSI_APP;
+      sc.onload = function(){ res(!!window.MushafWU); };
+      sc.onerror = function(){ _mushafJanji = null; res(false); };
+      document.head.appendChild(sc);
+    });
+    return _mushafJanji;
+  }
+  function halAlQuran(){
+    var c = getContentEl();
+    c.innerHTML = '<div class="card" style="padding:0;overflow:hidden">' +
+      '<div style="padding:12px 16px 6px"><h3 style="margin:0">&#128214; Al-Qur\'an &mdash; Mushaf Madinah</h3>' +
+      '<p class="muted" style="font-size:12.5px;margin:4px 0 0">604 halaman, 15 baris. Ketik nomor halaman untuk langsung pindah, atau pilih surah/juz. Di HP, geser layar ke kanan untuk halaman berikutnya.</p></div>' +
+      '<div id="mwuPenuh" style="height:calc(100vh - 150px);min-height:460px"><p class="muted" style="padding:16px">Memuat mushaf...</p></div></div>';
+    muatMushaf().then(function(ok){
+      var el = document.getElementById('mwuPenuh'); if (!el) return;
+      if (!ok) { el.innerHTML = '<div style="padding:12px">' + errBox('Mushaf belum bisa dimuat. Periksa internet lalu buka lagi menu ini.') + '</div>'; return; }
+      MushafWU.pasang(el, {mode:'penuh'});
+    });
+  }
+
+  // ---- Layar terbagi saat mencatat hafalan: kiri catatan, kanan mushaf ----
+  function gayaSplitHafalan(){
+    if (document.getElementById('gayaHfSplit')) return;
+    var st = document.createElement('style'); st.id = 'gayaHfSplit';
+    st.textContent =
+      '#absensi-app .hf-split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:start}' +
+      '#absensi-app .hf-kiri{min-width:0}' +
+      '#absensi-app .hf-kanan{position:sticky;top:8px;height:calc(100vh - 16px);min-height:420px;min-width:0;margin-bottom:14px}' +
+      '#absensi-app .hf-mushaf{height:100%;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;background:#fff;box-shadow:0 1px 4px rgba(15,118,110,.07)}' +
+      '@media (max-width:640px){#absensi-app .hf-split{grid-template-columns:minmax(0,1fr)}#absensi-app .hf-kanan{order:-1;top:0;height:56vh;min-height:300px;z-index:30}}';
+    document.head.appendChild(st);
+  }
+  function mushafSampingAktif(){ var c = getContentEl(); return !!(c && c.querySelector('.hf-split')); }
+  function bukaMushafSamping(halaman){
+    var c = getContentEl(); if (!c) return Promise.resolve(null);
+    var kartu = c.querySelector('.hf-kartu'); if (!kartu) return Promise.resolve(null);
+    gayaSplitHafalan();
+    if (!c.querySelector('.hf-split')) {
+      var wrap = document.createElement('div'); wrap.className = 'hf-split';
+      var kiri = document.createElement('div'); kiri.className = 'hf-kiri';
+      var kanan = document.createElement('div'); kanan.className = 'hf-kanan';
+      kanan.innerHTML = '<div class="hf-mushaf" id="hfMushaf"><p class="muted" style="padding:16px">Memuat mushaf...</p></div>';
+      kartu.parentNode.insertBefore(wrap, kartu);
+      kiri.appendChild(kartu); wrap.appendChild(kiri); wrap.appendChild(kanan);
+    }
+    try { localStorage.setItem('wasiatHfMushaf', '1'); } catch(e){}
+    var b = document.getElementById('btnMushafSamping'); if (b) b.innerHTML = '&#128214; Sembunyikan Mushaf';
+    return muatMushaf().then(function(ok){
+      var el = document.getElementById('hfMushaf'); if (!el) return null;
+      if (!ok) { el.innerHTML = '<div style="padding:12px">' + errBox('Mushaf belum bisa dimuat. Periksa internet.') + '</div>'; return null; }
+      if (STATE._hfMushaf && STATE._hfMushaf.hidup()) { if (halaman) STATE._hfMushaf.ke(halaman); return STATE._hfMushaf; }
+      STATE._hfMushaf = MushafWU.pasang(el, {mode:'panel', halaman: halaman || undefined, onTutup: tutupMushafSamping});
+      return STATE._hfMushaf;
+    });
+  }
+  function tutupMushafSamping(){
+    var c = getContentEl(), wrap = c && c.querySelector('.hf-split');
+    if (wrap) { var kartu = wrap.querySelector('.hf-kartu'); if (kartu) wrap.parentNode.insertBefore(kartu, wrap); wrap.parentNode.removeChild(wrap); }
+    if (STATE._hfMushaf) { try { STATE._hfMushaf.lepas(); } catch(e){} STATE._hfMushaf = null; }
+    try { localStorage.setItem('wasiatHfMushaf', '0'); } catch(e){}
+    var b = document.getElementById('btnMushafSamping'); if (b) b.innerHTML = '&#128214; Tampilkan Mushaf';
+  }
+  // Halaman & ayat yang sedang diisi pada baris santri -> untuk ditampilkan/ditandai di mushaf
+  function targetMushafBaris(row){
+    var nilai = function(sel){ var el = row.querySelector(sel); return el ? el.value : ''; };
+    var mode = nilai('.modeInput') || 'ayat', hal = null, sorot = [];
+    if (mode === 'ayat') {
+      var nm = nilai('.surahInput'), s = QURAN_DB.find(function(x){ return x[1] === nm; });
+      var a1 = Number(nilai('.ayatAwalInput')) || 0, a2 = Number(nilai('.ayatAkhirInput')) || 0;
+      if (s) {
+        hal = Number(hitungHalamanDariAyat(nm, a1 || 1)) || (window.MushafWU ? MushafWU.halamanSurah(s[0]) : null);
+        if (a1) sorot = [{s: s[0], a1: a1, a2: Math.max(a1, a2 || a1)}];
+      }
+    } else if (mode === 'halaman') {
+      hal = Number(nilai('.halPanelDari')) || null;
+    } else if (mode === 'juz') {
+      var cb = row.querySelector('.juzCheck:checked'); if (cb) hal = JUZ_AWAL_HALAMAN[Number(cb.value)] || null;
+    } else if (mode === 'multi') {
+      var op = row.querySelector('.multiSurahPanel option:checked');
+      var sm = op ? QURAN_DB.find(function(x){ return x[1] === op.value; }) : null;
+      if (sm) { hal = sm[4]; if (window.MushafWU) hal = MushafWU.halamanSurah(sm[0]) || hal; }
+    }
+    if (hal && (hal < 1 || hal > 604)) hal = null;
+    return {hal: hal, sorot: sorot};
+  }
+  function mushafIkutBaris(row, paksa){
+    if (!row) return;
+    var t = targetMushafBaris(row);
+    var aktif = STATE._hfMushaf && STATE._hfMushaf.hidup();
+    if (!aktif && !paksa) return;
+    var terapkan = function(m){ if (!m) return; m.sorot(t.sorot); if (t.hal) m.ke(t.hal); };
+    if (aktif) terapkan(STATE._hfMushaf); else bukaMushafSamping(t.hal).then(terapkan);
+    if (paksa && !t.hal) {
+      var p = document.getElementById('pesanSimpanHafalan');
+      if (p) p.innerHTML = '';
+    }
+  }
+  // Mushaf otomatis mengikuti surah/ayat/halaman yang sedang diketik pengampu
+  function pasangIkutMushaf(wrap){
+    if (!wrap || wrap.dataset.ikutMushaf) return;
+    wrap.dataset.ikutMushaf = '1';
+    var tunda = null;
+    var ikut = function(e){
+      var t = e.target; if (!t || !t.closest) return;
+      var row = t.closest('.santriRowHafalan'); if (!row) return;
+      if (!/surahInput|surahCari|ayatAwalInput|ayatAkhirInput|halPanelDari|juzCheck|modeInput|multiSurahPanel/.test(t.className || '')) return;
+      clearTimeout(tunda);
+      tunda = setTimeout(function(){ mushafIkutBaris(row, false); }, 700);
+    };
+    wrap.addEventListener('input', ikut);
+    wrap.addEventListener('change', ikut);
+    wrap.addEventListener('click', function(e){
+      var b = e.target && e.target.closest ? e.target.closest('.btnMushafBaris') : null;
+      if (!b) return;
+      e.preventDefault();
+      mushafIkutBaris(b.closest('.santriRowHafalan'), true);
+    });
+  }
+
   function guruIsiHafalan(opsSusulan){
     if (opsSusulan && !opsSusulan.tanggal) opsSusulan = null; // pemanggilan dari menu (bukan susulan)
     var c = getContentEl();
     var tglAwalHf = opsSusulan ? opsSusulan.tanggal : todayStr();
     var kunciTgl = opsSusulan ? true : !STATE.pengaturan.IzinkanGantiTanggal;
-    c.innerHTML = '<div class="card"><h3>Isi Hafalan'+(opsSusulan?' (Susulan)':'')+'</h3>' +
+    c.innerHTML = '<div class="card hf-kartu"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px"><h3 style="margin:0">Isi Hafalan'+(opsSusulan?' (Susulan)':'')+'</h3>' +
+      '<button type="button" class="small secondary" id="btnMushafSamping" style="margin:0" title="Tampilkan Mushaf Madinah di samping catatan hafalan">&#128214; Tampilkan Mushaf</button></div>' +
       (opsSusulan ? warnBox('Mengisi hafalan yang terlewat untuk tanggal <b>'+esc(opsSusulan.tanggal)+'</b>. Tanggal dikunci sesuai izin yang disetujui.') : '') +
       '<div class="grid2"><div><label>Tanggal</label><input type="date" id="hfTanggal" value="'+tglAwalHf+'" max="'+todayStr()+'" '+(kunciTgl?'disabled':'')+'></div>' +
       '<div><label>Waktu Halaqoh</label><select id="hfWaktu">' + WAKTU_HALAQOH.map(function(w){return '<option value="'+w+'">'+w+'</option>';}).join('') + '</select></div></div>' +
@@ -11265,6 +11411,9 @@
       (opsSusulan || STATE.pengaturan.IzinkanGantiTanggal ? '' : '<p class="faded">Tanggal terkunci ke hari ini. Admin/Mudir bisa mengaktifkan izin ganti tanggal di menu Tampilan/Logo.</p>') +
       '<button id="btnTampilkanHalaqoh">Tampilkan Santri</button>' +
       '<div id="pilihHalaqohWrap"></div><div id="formHafalanWrap"></div></div>';
+    document.getElementById('btnMushafSamping').onclick = function(){ if (mushafSampingAktif()) tutupMushafSamping(); else bukaMushafSamping(); };
+    if (STATE._hfMushaf) { try { STATE._hfMushaf.lepas(); } catch(e){} STATE._hfMushaf = null; }
+    try { if (localStorage.getItem('wasiatHfMushaf') === '1') bukaMushafSamping(); } catch(e){}
     if (opsSusulan) {
       // Langsung ke form halaqoh yang dimaksud -- guru tidak perlu memilih ulang
       if (opsSusulan.waktu) document.getElementById('hfWaktu').value = opsSusulan.waktu;
@@ -11416,7 +11565,8 @@
         '<div id="formHafalan">';
       res.data.forEach(function(s){
         html += '<div class="santriRowHafalan" data-nisn="'+esc(s.nisn)+'" data-nama="'+esc(s.nama)+'">' +
-          '<b>'+esc(s.nama)+'</b> <span class="muted">('+esc(s.nisn)+')</span><br>' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap"><div><b>'+esc(s.nama)+'</b> <span class="muted">('+esc(s.nisn)+')</span></div>' +
+          '<button type="button" class="small secondary btnMushafBaris" style="margin:0;padding:4px 10px;font-size:12px" title="Buka halaman setoran santri ini di mushaf">&#128214; Lihat di mushaf</button></div>' +
           '<p class="faded hintHafalan">Memuat riwayat...</p>' +
           '<label class="muted">Jenis Hafalan</label>' +
           '<select class="jenisSelect">' + aturanJenis.pilihan.map(function(j){return '<option value="'+j+'"'+(j===aturanJenis.bawaan?' selected':'')+'>'+j+'</option>';}).join('') + '</select>' +
@@ -11498,6 +11648,7 @@
       }
       wrap.addEventListener('input', tandaiDisentuh, true);
       wrap.addEventListener('change', tandaiDisentuh, true);
+      pasangIkutMushaf(wrap);
 
       function toggleDetail(row){
         var jenis = row.querySelector('.jenisSelect').value;
@@ -18613,7 +18764,7 @@
       catatpelanggaran:function(){ renderFormCatatPelanggaran('da-content'); }, pelanggaran:adminKelolaPelanggaran,
       slide:adminSlide, websitebuilder:adminWebsiteBuilder, persuratan:halamanPersuratan, notifpush:adminNotifikasiPush,
       persetujuankeu:halPersetujuanKeuangan, pengajuandana:halPengajuanDana, konfirmasitf:bendKonfirmasiTransfer, logaktivitas:adminLogAktivitas,
-      kondisipondok:halKondisiPondok, peringatandini:halPeringatanDini, laporansantri:halLaporanSantri, otomatis:halOtomatisasi, kartusantri:halKartuSantri, ppdb:halPpdb, raporwu:function(){ halRaporWU(); }, ujiantahfidz:halUjianTahfidz, cbt:halCbt,
+      kondisipondok:halKondisiPondok, alquran:function(){ halAlQuran(); }, peringatandini:halPeringatanDini, laporansantri:halLaporanSantri, otomatis:halOtomatisasi, kartusantri:halKartuSantri, ppdb:halPpdb, raporwu:function(){ halRaporWU(); }, ujiantahfidz:halUjianTahfidz, cbt:halCbt,
       templateflyer:adminTemplateFlyer, flyertasmi:halamanFlyerTasmi, riwayattasmi:halamanRiwayatTasmi, artikel:adminArtikel, fiturberanda:adminFiturBeranda, barangkantin:adminBarangKantin,
       persetujuansaldo:function(){ renderPersetujuanSaldo('da-content'); }, kartupegawai:bendKartuPegawai, tarikpemilik:tarikSaldoPemilikManual, spp:function(){ renderSppSantri('da-content'); },
       modulajar:adminModulAjar, rekapjurnal:adminRekapJurnal, rekaphalaqoh:adminRekapHalaqoh,

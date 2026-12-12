@@ -10,7 +10,7 @@
 //
 // CACHE_VERSION diisi otomatis saat build — ubah ini kalau mau paksa re-cache semua.
 
-const CACHE_VERSION = 'wasiat-offline-v96'; // diupdate otomatis tiap build
+const CACHE_VERSION = 'wasiat-offline-v97'; // diupdate otomatis tiap build
 const CACHE_NAME = CACHE_VERSION;
 // Cache foto (produk kantin, galeri, logo) SENGAJA tidak diberi nomor versi aplikasi.
 // Kalau ikut versi, setiap kali aplikasi diperbarui semua foto akan terhapus dan
@@ -18,6 +18,9 @@ const CACHE_NAME = CACHE_VERSION;
 // pembaruan. Isi cache ini aman dipertahankan karena foto yang diganti selalu
 // menghasilkan URL baru (ID file Drive-nya berbeda).
 const CACHE_IMG = 'wasiat-img-v1';
+// Data Mushaf Madinah (/quran/): disimpan di cache terpisah supaya TIDAK ikut
+// terhapus setiap kali aplikasi diperbarui -- isinya tetap, cukup diunduh sekali.
+const CACHE_QURAN = 'wasiat-quran-v1';
 const APP_SHELL = [
   '/',
   '/index.html',
@@ -66,7 +69,7 @@ self.addEventListener('activate', function(e) {
     caches.keys().then(function(keys) {
       return Promise.all(
         keys
-          .filter(function(k) { return k !== CACHE_NAME && k !== CACHE_IMG; })
+          .filter(function(k) { return k !== CACHE_NAME && k !== CACHE_IMG && k !== CACHE_QURAN; })
           .map(function(k) { return caches.delete(k); })
       );
     }).then(function() {
@@ -106,6 +109,22 @@ self.addEventListener('fetch', function(e) {
             // Offline dan belum pernah di-cache: biarkan gambar kosong, jangan
             // sampai menggagalkan halaman.
             return new Response('', {status: 504});
+          });
+        });
+      })
+    );
+    return;
+  }
+
+  // Mushaf Madinah (/quran/...): CACHE-FIRST di cache tersendiri -- bisa dibuka offline
+  if (url.origin === self.location.origin && url.pathname.indexOf('/quran/') === 0 && req.method === 'GET') {
+    e.respondWith(
+      caches.open(CACHE_QURAN).then(function(cache){
+        return cache.match(req).then(function(hit){
+          if (hit) return hit;
+          return fetch(req).then(function(res){
+            if (res && res.ok) cache.put(req, res.clone());
+            return res;
           });
         });
       })
