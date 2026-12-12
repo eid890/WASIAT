@@ -328,7 +328,7 @@
   // MEMASTIKAN versi mana yang sedang berjalan di HP -- bukan menebak. Kalau angka
   // ini tidak berubah setelah upload, berarti berkasnya belum sampai atau browser
   // masih memakai salinan lama.
-  var VERSI_APP = '2026.12.12-a';
+  var VERSI_APP = '2026.12.12-b';
   var root = document.getElementById('absensi-app');
   var STATE = { user: null, pengaturan: {NamaPesantren:'Pondok Pesantren', LogoURL:'', WarnaTema:'#0d9488'} };
 
@@ -7630,11 +7630,7 @@
     activeMenuKey = activeMenuKey || ((menuAktif.filter(function(m){ return m.key; })[0] || {}).key) || '';
 
     // Bangun sidebar menu
-    var navHtml = menuAktif.map(function(n){
-      if (n.judul) return '<div class="nav-judul" style="font-size:10.5px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:#94a3b8;padding:14px 14px 4px">'+esc(n.judul)+'</div>';
-      return '<div class="nav-item'+(n.key===activeMenuKey?' active':'')+'" data-key="'+n.key+'">'+
-        '<span class="ic">'+n.icon+'</span><span>'+esc(n.label)+'</span></div>';
-    }).join('');
+    var navHtml = htmlNavBerkelompok(menuAktif, activeMenuKey);
 
     // Bangun tab role (hanya kalau lebih dari 1 role)
     var tabHtml = '';
@@ -7690,6 +7686,7 @@
     );
 
     renderSlideBar('slideBarWrap');
+    try { pasangNavBerkelompok(document.getElementById('sidebarNav')); } catch(e){}
     try { pasangKartuPanggilanSpp('slideBarWrap'); } catch(e){}
     try { pasangKartuTunggakanWaliKelas('slideBarWrap'); } catch(e){}
 
@@ -9591,19 +9588,151 @@
     });
   }
 
+  // =====================================================================
+  // SIDEBAR BERKELOMPOK: menu dikelompokkan menurut fungsinya (menu & sub menu),
+  // dapat dibuka-tutup, dan ada kotak "Cari menu". Dipakai SEMUA dashboard, jadi menu
+  // baru cukup didaftarkan kategorinya di KATEGORI_MENU (tanpa kategori -> "Lainnya").
+  // =====================================================================
+  var GRUP_MENU = [
+    {id:'beranda',  nama:'Beranda', ikon:'&#127968;'},
+    {id:'absensi',  nama:'Absensi & Jadwal',     ikon:'&#128197;'},
+    {id:'hafalan',  nama:'Hafalan & Tahfidz',    ikon:'&#128214;'},
+    {id:'nilai',    nama:'Nilai, Ujian & Rapor', ikon:'&#128221;'},
+    {id:'mengajar', nama:'Perangkat Mengajar',   ikon:'&#128218;'},
+    {id:'santri',   nama:'Kesantrian',   ikon:'&#128101;'},
+    {id:'keuangan', nama:'Keuangan & SPP',       ikon:'&#128176;'},
+    {id:'kantin',   nama:'Kantin & Saldo',       ikon:'&#128722;'},
+    {id:'surat',    nama:'Surat & Informasi', ikon:'&#9993;&#65039;'},
+    {id:'master',   nama:'Data Master',          ikon:'&#128450;&#65039;'},
+    {id:'sistem',   nama:'Pengaturan',    ikon:'&#9881;&#65039;'},
+    {id:'akun',     nama:'Akun Saya',            ikon:'&#128100;'},
+    {id:'lain',     nama:'Lainnya',              ikon:'&#128204;'}
+  ];
+  var KATEGORI_MENU = (function(){
+    var k = {}, isi = {
+      beranda:  'adminpenuh ringkasan kondisipondok dasbor peringatandini wk_peringatan',
+      absensi:  'jadwal jammengajar izinsaya riwayatabsen rekapabsen wk_rekapabsen absen_harian rekap_harian rekapharianasrama kehadiranguru absensusulan pengganti cetakjadwal rekapguru',
+      hafalan:  'hafalan riwayathafalan progresshafalan rekaphafalanbulan wk_hafalan rekaphalaqoh ujiantahfidz templateflyer flyertasmi riwayattasmi',
+      nilai:    'inputnilai riwayatnilai rekapnilai wk_rekapnilai materirapor raporwu wk_raporwu cbt rekapsantriguru',
+      mengajar: 'modulajar riwayatjurnal rekapjurnal sop defaultjurnal',
+      santri:   'santrisaya wk_santri catatpelanggaran pelanggaran wk_pelanggaran perizinan laporansantri wk_laporan tugasharian kelolatugas rekaptugas rekapsantri kartusantri',
+      keuangan: 'terimabayar konfirmasitf kwitansi kwitansijasa transaksi bku laporan laporanresmi pendapatan anggaran pengajuandana persetujuankeu spp tarif kategori wk_kas',
+      kantin:   'barangkantin persetujuansaldo persetujuan tambahsaldo tarikkasir tarikpemilik riwayatmutasi kartupegawai pengaturankasir kasir barang riwayat omzet saldo riwsaldo pengaturan',
+      surat:    'persuratan kotaksurat notifpush slide websitebuilder ppdb',
+      master:   'tahun rombel halaqoh santri mutasi data gantinisn spreadsheet',
+      sistem:   'tampilan pengaturanwali pengaturanwa otomatis logaktivitas diagnostikdata',
+      akun:     'profilsaya kartubelanja'
+    };
+    Object.keys(isi).forEach(function(g){ isi[g].split(' ').forEach(function(x){ k[x] = g; }); });
+    return k;
+  })();
+  function grupMenuDari(key){
+    key = String(key || '').replace(/^g_/, '');
+    if (KATEGORI_MENU[key]) return KATEGORI_MENU[key];
+    if (/^kabag_asrama_|^kabag_rekap_/.test(key)) return 'absensi';
+    if (/^kabag_tugas_/.test(key)) return 'santri';
+    if (/^wk_/.test(key)) return 'santri';
+    return 'lain';
+  }
+  var MIN_MENU_BERKELOMPOK = 8; // bagian dengan menu lebih sedikit ditampilkan apa adanya
+  function htmlNavBerkelompok(items, activeKey){
+    var itemHtml = function(n){ return '<div class="nav-item'+(n.key===activeKey?' active':'')+'" data-key="'+n.key+'" data-cari="'+esc(String(n.label||'').replace(/&[^;]+;/g,'').toLowerCase())+'"><span class="ic">'+n.icon+'</span><span>'+esc(n.label)+'</span></div>'; };
+    // pecah menjadi bagian menurut pembatas {judul}
+    var bagian = [{judul:'', isi:[]}];
+    (items || []).forEach(function(n){ if (n.judul) bagian.push({judul:n.judul, isi:[]}); else if (n.key) bagian[bagian.length-1].isi.push(n); });
+    var total = bagian.reduce(function(s,b){ return s + b.isi.length; }, 0);
+    var terbuka = {}; try { terbuka = JSON.parse(localStorage.getItem('wasiatGrupMenuV1') || '{}'); } catch(e){}
+    var html = total >= MIN_MENU_BERKELOMPOK ? '<div class="nav-cari"><input type="search" id="navCariMenu" placeholder="&#128269; Cari menu..." autocomplete="off"></div>' : '';
+    bagian.forEach(function(b, bi){
+      if (!b.isi.length) return;
+      if (b.judul) html += '<div class="nav-judul">'+esc(b.judul)+'</div>';
+      if (b.isi.length < MIN_MENU_BERKELOMPOK) { html += b.isi.map(itemHtml).join(''); return; }
+      var perGrup = {};
+      b.isi.forEach(function(n){ var g = grupMenuDari(n.key); (perGrup[g] = perGrup[g] || []).push(n); });
+      GRUP_MENU.forEach(function(g){
+        var isi = perGrup[g.id]; if (!isi) return;
+        if (isi.length === 1) { html += itemHtml(isi[0]); return; }
+        var idG = 'b' + bi + '_' + g.id;
+        var adaAktif = isi.some(function(n){ return n.key === activeKey; });
+        var buka = adaAktif || terbuka[(b.judul||'') + '|' + g.id];
+        html += '<div class="nav-grup'+(buka?' buka':'')+(adaAktif?' berisi-aktif':'')+'" data-grup="'+esc((b.judul||'')+'|'+g.id)+'" id="navg_'+idG+'">' +
+          '<div class="nav-grup-kepala" role="button" tabindex="0"><span class="ic">'+g.ikon+'</span><span class="nm">'+esc(g.nama)+'</span><span class="pnh">&#9662;</span></div>' +
+          '<div class="nav-grup-isi">'+isi.map(itemHtml).join('')+'</div></div>';
+      });
+    });
+    return html;
+  }
+  function pasangNavBerkelompok(wadah){
+    if (!wadah) return;
+    if (!document.getElementById('gayaNavGrup')) {
+      var st = document.createElement('style'); st.id = 'gayaNavGrup';
+      st.textContent =
+        '#absensi-app .nav-judul{font-size:10.5px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:#94a3b8;padding:14px 14px 4px}' +
+        '#absensi-app .nav-cari{padding:2px 4px 8px}#absensi-app .nav-cari input{width:100%;margin:0;padding:8px 10px;border-radius:8px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.08);color:#fff;font-size:13px}' +
+        '#absensi-app .nav-cari input::placeholder{color:#9fd8d2}' +
+        '#absensi-app .nav-grup{margin-bottom:2px}' +
+        '#absensi-app .nav-grup-kepala{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:8px;cursor:pointer;color:#e2f5f3;font-size:13.5px;font-weight:600;user-select:none}' +
+        '#absensi-app .nav-grup-kepala:hover{background:rgba(255,255,255,.08)}' +
+        '#absensi-app .nav-grup-kepala .ic{font-size:16px;width:20px;text-align:center;flex-shrink:0}' +
+        '#absensi-app .nav-grup-kepala .nm{flex:1;white-space:normal;line-height:1.25}' +
+        '#absensi-app .nav-grup-kepala .jml{font-size:10.5px;font-weight:600;background:rgba(255,255,255,.14);border-radius:999px;padding:1px 7px;color:#c9e8e4}' +
+        '#absensi-app .nav-grup-kepala .pnh{font-size:11px;opacity:.7;transition:transform .2s;transform:rotate(-90deg)}' +
+        '#absensi-app .nav-grup.buka>.nav-grup-kepala .pnh{transform:rotate(0)}' +
+        '#absensi-app .nav-grup.berisi-aktif>.nav-grup-kepala{color:#fff}' +
+        '#absensi-app .nav-grup-isi{display:none;margin:0 0 4px 14px;padding-left:8px;border-left:1px solid rgba(255,255,255,.14)}' +
+        '#absensi-app .nav-grup.buka>.nav-grup-isi{display:block}' +
+        '#absensi-app .nav-grup-isi .nav-item{padding:8px 10px;font-size:13px;white-space:normal;line-height:1.3}' +
+        '#absensi-app .nav-item.tersaring,#absensi-app .nav-grup.tersaring{display:none!important}';
+      document.head.appendChild(st);
+    }
+    function simpan(){
+      var t = {}; wadah.querySelectorAll('.nav-grup.buka').forEach(function(g){ t[g.dataset.grup] = 1; });
+      try { localStorage.setItem('wasiatGrupMenuV1', JSON.stringify(t)); } catch(e){}
+    }
+    wadah.querySelectorAll('.nav-grup-kepala').forEach(function(k){
+      var togel = function(){ k.parentNode.classList.toggle('buka'); simpan(); };
+      k.onclick = togel;
+      k.onkeydown = function(e){ if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); togel(); } };
+    });
+    // Menu yang dipilih (termasuk lewat tombol pintas di halaman lain) membuka kelompoknya
+    wadah.querySelectorAll('.nav-item[data-key]').forEach(function(it){
+      it.addEventListener('click', function(){
+        wadah.querySelectorAll('.nav-grup').forEach(function(g){ g.classList.toggle('berisi-aktif', g.contains(it)); });
+        var g = it.closest('.nav-grup'); if (g && !g.classList.contains('buka')) { g.classList.add('buka'); simpan(); }
+        var c = document.getElementById('navCariMenu'); if (c && c.value) { c.value = ''; saring(''); }
+      }, true);
+    });
+    function saring(q){
+      q = String(q || '').toLowerCase().trim();
+      wadah.querySelectorAll('.nav-item[data-key]').forEach(function(it){ it.classList.toggle('tersaring', !!q && (it.dataset.cari || '').indexOf(q) === -1); });
+      wadah.querySelectorAll('.nav-grup').forEach(function(g){
+        var ada = g.querySelectorAll('.nav-item:not(.tersaring)').length;
+        g.classList.toggle('tersaring', !!q && !ada);
+        if (q) g.classList.toggle('cari-buka', true); else g.classList.remove('cari-buka');
+        if (q && ada) g.classList.add('buka'); else if (!q) { var t = {}; try { t = JSON.parse(localStorage.getItem('wasiatGrupMenuV1') || '{}'); } catch(e){} g.classList.toggle('buka', !!t[g.dataset.grup] || g.classList.contains('berisi-aktif')); }
+      });
+      wadah.querySelectorAll('.nav-judul').forEach(function(j){ j.style.display = q ? 'none' : ''; });
+    }
+    var cari = document.getElementById('navCariMenu');
+    if (cari) {
+      cari.oninput = function(){ saring(cari.value); };
+      cari.onkeydown = function(e){
+        if (e.key === 'Enter') { var p = wadah.querySelector('.nav-item[data-key]:not(.tersaring)'); if (p) p.click(); }
+        if (e.key === 'Escape') { cari.value = ''; saring(''); }
+      };
+    }
+  }
+
   function renderSidebarShell(opts){
     var logo = logoSrc() ? '<img class="app-logo-img" src="'+esc(logoSrc())+'">' : '<div style="width:38px;height:38px;background:#fff;border-radius:8px;flex-shrink:0"></div>';
-    var navHtml = opts.navItems.map(function(n){
-      if (n.judul) return '<div class="nav-judul" style="font-size:10.5px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:#94a3b8;padding:14px 14px 4px">'+esc(n.judul)+'</div>';
-      return '<div class="nav-item'+(n.key===opts.activeKey?' active':'')+'" data-key="'+n.key+'"><span class="ic">'+n.icon+'</span><span>'+esc(n.label)+'</span></div>';
-    }).join('');
+    var navHtml = htmlNavBerkelompok(opts.navItems, opts.activeKey);
     render(
       '<div class="app-shell">' +
         '<div class="sidebar-overlay" id="sbOverlay"></div>' +
         '<nav class="sidebar" id="sbNav">' +
           '<div class="sidebar-brand">'+logo+'<div class="nm">'+esc(STATE.pengaturan.NamaPesantren)+'</div></div>' +
           (opts.extraTop || '') +
-          '<div class="sidebar-nav">'+navHtml+'</div>' +
+          '<div class="sidebar-nav" id="sidebarNavShell">'+navHtml+'</div>' +
           '<div class="sidebar-user"><div class="nm">'+esc(STATE.user.nama)+'</div><div class="lvl">'+esc(labelRole(STATE.user.level))+'</div>' +
             ((STATE.user.roles && STATE.user.roles.length > 1) ? '<button class="small" id="sbGantiRole">Ganti Akses</button>' : '') +
             (sedangModeKantin() ? '' : '<button class="small" id="sbSiapOffline">&#128229; Siapkan Offline</button>') +
@@ -9619,6 +9748,7 @@
       '</div>'
     );
     renderSlideBar('slideBarWrap');
+    try { pasangNavBerkelompok(document.getElementById('sidebarNavShell')); } catch(e){}
     try { pasangKartuPanggilanSpp('slideBarWrap'); } catch(e){}
     try { pasangKartuTunggakanWaliKelas('slideBarWrap'); } catch(e){}
     document.getElementById('sbLogout').onclick = function(){ if (!konfirmasiKeluarAkun()) return; STATE.user=null; hapusSesiTersimpan(); showBeranda(); };
