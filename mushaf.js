@@ -49,14 +49,16 @@
   function siapkanGaya(){
     if (document.getElementById('gayaMushafWU')) return;
     var st = document.createElement('style'); st.id = 'gayaMushafWU';
+    var S = function(sel){ return sel + ',#absensi-app ' + sel; };
     st.textContent =
       "@font-face{font-family:'WasiatHafs';src:url('" + BASE + "UthmanicHafs.woff2?" + VER + "') format('woff2');font-display:block}" +
       '.mwu{display:flex;flex-direction:column;height:100%;min-height:0;background:#fff}' +
       '.mwu-bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px;border-bottom:1px solid #e2e8f0;background:#f8fafc}' +
-      '.mwu-bar button{margin:0;padding:7px 10px;font-size:13px;border-radius:8px;min-width:0;width:auto}' +
-      '.mwu-bar select{margin:0;padding:6px 6px;font-size:13px;width:auto;max-width:150px}' +
-      '.mwu-nomor{display:flex;align-items:center;gap:4px;font-size:13px;color:#475569}' +
-      '.mwu-nomor input{margin:0;width:72px;padding:6px 4px;text-align:center;font-weight:700;font-size:16px;border:2px solid #0d9488;border-radius:8px}' +
+      // diawali #absensi-app juga supaya tidak tertimpa gaya umum tombol/kotak isian aplikasi
+      S('.mwu .mwu-bar button') + '{margin:0;padding:7px 10px;font-size:13px;line-height:1.2;border-radius:8px;min-width:0;width:auto}' +
+      S('.mwu .mwu-bar select') + '{margin:0;padding:6px;font-size:13px;width:auto;max-width:150px;height:auto}' +
+      S('.mwu .mwu-nomor') + '{display:flex;align-items:center;gap:4px;margin:0;font-size:13px;color:#475569;font-weight:600}' +
+      S('.mwu .mwu-nomor input') + '{margin:0;width:72px;padding:5px 4px;text-align:center;font-weight:700;font-size:16px;border:2px solid #0d9488;border-radius:8px}' +
       '.mwu-info{font-size:12px;color:#64748b;padding:4px 10px;border-bottom:1px solid #f1f5f9;display:flex;justify-content:space-between;gap:8px}' +
       '.mwu-area{flex:1;min-height:0;overflow:auto;padding:10px;background:#eef2ee;touch-action:pan-y pinch-zoom}' +
       '.mwu-kertas{margin:0 auto;background:#fffdf4;border:1px solid #d8cfa3;border-radius:6px;box-shadow:0 1px 6px rgba(0,0,0,.08);padding:2.5% 4% 2%;box-sizing:border-box;max-width:none!important}' +
@@ -75,7 +77,7 @@
       '.mwu-pesan{padding:30px 10px;text-align:center;color:#64748b;font-size:14px}' +
       '.mwu-terj{max-width:720px;margin:12px auto 0;background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:8px 12px;font-size:13.5px;line-height:1.6}' +
       '.mwu-terj p{margin:6px 0}.mwu-terj b{color:#0f766e}' +
-      '.mwu.panel .mwu-bar{padding:6px}.mwu.panel .mwu-bar select{max-width:120px}';
+      '.mwu.panel .mwu-bar{padding:6px}' + S('.mwu.panel .mwu-bar select') + '{max-width:120px}';
     document.head.appendChild(st);
   }
   function hurufSiap(){
