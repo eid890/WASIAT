@@ -328,7 +328,7 @@
   // MEMASTIKAN versi mana yang sedang berjalan di HP -- bukan menebak. Kalau angka
   // ini tidak berubah setelah upload, berarti berkasnya belum sampai atau browser
   // masih memakai salinan lama.
-  var VERSI_APP = '2026.12.13-c';
+  var VERSI_APP = '2026.12.13-d';
   var root = document.getElementById('absensi-app');
   var STATE = { user: null, pengaturan: {NamaPesantren:'Pondok Pesantren', LogoURL:'', WarnaTema:'#0d9488'} };
 
@@ -21750,6 +21750,14 @@
             '<div style="display:flex;gap:8px;flex-wrap:wrap"><input id="waGbaGrup" placeholder="mis. 120363197216486814@g.us" style="flex:1;min-width:200px;margin:0">' +
             '<button class="small" id="waGbaSimpanGrup">Simpan ID grup</button></div>' +
             '<button class="small secondary" id="waGbaKirim" style="margin-top:6px">Kirim daftar sekarang (uji)</button><div id="waGbaPesan" style="font-size:13px;margin-top:6px"></div></div>' +
+          '<div style="border-top:1px dashed #e2e8f0;margin-top:14px;padding-top:12px"><b style="font-size:13.5px">Daftar guru &amp; mapel yang nilai rapornya belum lengkap (pukul 12.00 &amp; 20.00)</b>' +
+            '<div class="muted" style="font-size:12px;margin-top:4px">Lengkap = setiap santri sudah punya nilai Tugas, UTS, UAS, dan Keterampilan (Ekskul, Bela Diri &amp; Tarbiyah cukup UAS). Matikan lewat bagian 2 di bawah bila masa pengisian rapor sudah selesai.</div>' +
+            '<div id="waNrStatus" class="muted" style="font-size:12.5px;margin-top:6px">Memeriksa...</div>' +
+            '<label style="margin-top:8px">ID grup WA tujuan</label>' +
+            '<div style="display:flex;gap:8px;flex-wrap:wrap"><input id="waNrGrup" placeholder="mis. 120363197216486814@g.us" style="flex:1;min-width:200px;margin:0">' +
+            '<button class="small" id="waNrSimpanGrup">Simpan ID grup</button></div>' +
+            '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><button class="small secondary" id="waNrLihat">Lihat isi pesan saat ini</button><button class="small secondary" id="waNrKirim">Kirim sekarang (uji)</button></div>' +
+            '<div id="waNrPesan" style="font-size:13px;margin-top:6px"></div></div>' +
         '</div>' +
 
         '<div class="card"><h4 style="margin-top:0">2. Pesan otomatis yang dikirim</h4>' +
@@ -21815,6 +21823,47 @@
         }).catch(function(){ el.innerHTML = errBox('Gagal menghubungi server.'); });
       }
       muatStatusGba();
+      // ---- Daftar nilai rapor belum lengkap ----
+      var _nrPratinjau = '';
+      function muatStatusNr(tampilkanPesan){
+        var el = document.getElementById('waNrStatus'); if (!el) return;
+        api('statusNilaiRaporBelum', {oleh: STATE.user.nama}).then(function(r){
+          if (!r || !r.ok) { el.innerHTML = errBox(esc((r && r.error) || 'Status belum dapat dibaca. Pastikan Code.gs sudah versi 2026.12.13-c.')); return; }
+          var ok = function(b){ return b ? '<span style="color:#16a34a">&#10003;</span>' : '<span style="color:#dc2626">&#10007;</span>'; };
+          var t = r.terakhir; _nrPratinjau = r.pratinjau || '';
+          var inp = document.getElementById('waNrGrup'); if (inp && !inp.value) inp.value = r.grup || '';
+          el.innerHTML =
+            '<div>' + ok(r.pemicuHarian >= 2 || r.pemicu5Menit) + ' Jadwal otomatis 12.00 &amp; 20.00 ' + (r.pemicuHarian >= 2 || r.pemicu5Menit ? 'terpasang' : 'belum terpasang') + '</div>' +
+            '<div>' + ok(!r.nonaktif) + ' Jenis pesan ' + (r.nonaktif ? '<b style="color:#dc2626">dimatikan</b>' : 'aktif') + ' &middot; tujuan ' + esc(r.grup) + '</div>' +
+            '<div>Saat ini: <b>' + r.jumlahGuru + '</b> guru belum lengkap dari ' + r.jumlahMapel + ' mapel-kelas yang diperiksa (sekarang ' + esc(r.sekarang) + ')</div>' +
+            '<div style="margin-top:4px">Terakhir: ' + (t ? '<b>' + esc(t.slot) + '</b> &mdash; ' + (t.hasil === 'terkirim' ? '<span style="color:#16a34a">terkirim</span>' + (t.jumlahGuru != null ? ' (' + t.jumlahGuru + ' guru)' : '') : (t.hasil === 'dilewati' ? 'dilewati: ' + esc(t.alasan || '') : '<span style="color:#dc2626">gagal: ' + esc(t.alasan || '') + '</span>')) : 'belum pernah dikirim') + '</div>';
+          if (tampilkanPesan) document.getElementById('waNrPesan').innerHTML = '<pre style="white-space:pre-wrap;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:8px;font-size:12.5px;max-height:360px;overflow:auto">' + esc(_nrPratinjau) + '</pre>';
+        }).catch(function(){ el.innerHTML = errBox('Gagal menghubungi server.'); });
+      }
+      muatStatusNr(false);
+      document.getElementById('waNrLihat').onclick = function(){ document.getElementById('waNrPesan').innerHTML = '<span class="muted">Menyusun daftar...</span>'; muatStatusNr(true); };
+      document.getElementById('waNrSimpanGrup').onclick = function(){
+        var btn = this, el = document.getElementById('waNrPesan');
+        var v = document.getElementById('waNrGrup').value.trim().replace(/\s+/g, '');
+        if (!/^\d{10,}@g\.us$/i.test(v)) { el.innerHTML = errBox('Format ID grup belum benar. Contoh: 120363197216486814@g.us'); return; }
+        loadingBtn(btn, 'Menyimpan...');
+        api('simpanPengaturanBatch', {data: {GrupNilaiRaporWA: v}}).then(function(r){
+          resetBtn(btn, 'Simpan ID grup');
+          el.innerHTML = r && r.ok ? '<span style="color:#166534">&#9989; ID grup tersimpan.</span>' : errBox(esc((r && r.error) || 'Gagal menyimpan.'));
+          muatStatusNr(false);
+        }).catch(function(){ resetBtn(btn, 'Simpan ID grup'); el.innerHTML = errBox('Gagal menghubungi server.'); });
+      };
+      document.getElementById('waNrKirim').onclick = function(){
+        var btn = this, el = document.getElementById('waNrPesan');
+        if (!confirm('Kirim daftar nilai rapor yang belum lengkap SEKARANG ke grup WA pengajar?')) return;
+        loadingBtn(btn, 'Mengirim...');
+        api('kirimNilaiRaporBelumSekarang', {oleh: STATE.user.nama}).then(function(r){
+          resetBtn(btn, 'Kirim sekarang (uji)');
+          el.innerHTML = r && r.ok ? (r.dilewati ? '<span style="color:#b45309">Tidak dikirim: ' + esc(r.alasan || '') + '</span>' : '<span style="color:#166534">&#9989; Terkirim ke grup (' + r.jumlahGuru + ' guru belum lengkap).</span>')
+                                   : errBox('Gagal: ' + esc((r && r.error) || ''));
+          muatStatusNr(false);
+        }).catch(function(){ resetBtn(btn, 'Kirim sekarang (uji)'); el.innerHTML = errBox('Gagal menghubungi server.'); });
+      };
       document.getElementById('waGbaSimpanGrup').onclick = function(){
         var btn = this, el = document.getElementById('waGbaPesan');
         var v = document.getElementById('waGbaGrup').value.trim().replace(/\s+/g, '');
