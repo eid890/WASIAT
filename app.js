@@ -328,7 +328,7 @@
   // MEMASTIKAN versi mana yang sedang berjalan di HP -- bukan menebak. Kalau angka
   // ini tidak berubah setelah upload, berarti berkasnya belum sampai atau browser
   // masih memakai salinan lama.
-  var VERSI_APP = '2026.12.12-d';
+  var VERSI_APP = '2026.12.13-a';
   var root = document.getElementById('absensi-app');
   var STATE = { user: null, pengaturan: {NamaPesantren:'Pondok Pesantren', LogoURL:'', WarnaTema:'#0d9488'} };
 
@@ -5938,10 +5938,13 @@
       var src = rwuSumber(a, i, ctx.mapelWasiat, m.nama), auto = {};
       if (src === '#hafalan') auto = {p: s.tahfidz, k: s.tahfidz, s: s.tahfidz};
       else if (src && s.nilai[src]) auto = s.nilai[src];
-      // Tahfizh: nilai ujian tahfidz semester (porsi sesuai pengaturan Ujian Tahfidz)
-      if ((i === 13 || /tahfi[dz]|tahfiz/.test(rwuKunci(m.nama))) && s.ujianTahfidz && s.ujianTahfidz.total != null) {
-        auto = Object.assign({}, auto, {p: ujtNilaiRapor(s, auto.p, ctx.ujianAtur), k: ujtNilaiRapor(s, auto.k != null ? auto.k : auto.p, ctx.ujianAtur)});
-        if (auto.s == null) auto.s = auto.p;
+      // Tahfizh: Manzil 40% + Sabaq 30% + setoran harian 20% + kehadiran 10% (pengaturan Ujian Tahfidz)
+      if (i === 13 || /tahfi[dz]|tahfiz/.test(rwuKunci(m.nama))) {
+        var nTahfidz = ujtNilaiRapor(s, null, ctx.ujianAtur);
+        if (nTahfidz != null) {
+          auto = Object.assign({}, auto, {p: nTahfidz, k: nTahfidz});
+          if (auto.s == null) auto.s = nTahfidz;
+        }
       }
       var ub = (isi.nilai || {})[i] || {};
       var ambil = function(f){ var v = ub[f]; if (v !== undefined && v !== '' && v !== null) return Number(v); return auto[f] == null ? '' : Math.round(auto[f]); };
@@ -6103,7 +6106,7 @@
         R.ID_ROWS.map(function(r){ return '<div><label>'+esc(lbl[r[1]]||r[2])+'</label>'+inp('reId_'+r[1], idn[r[1]])+'</div>'; }).join('') +
         '<div><label>Foto 3x4 (opsional)</label><input type="file" id="reFoto" accept="image/*">'+(idn.foto ? '<img src="'+idn.foto+'" style="height:70px;margin-top:4px;border-radius:4px">' : '')+'</div></div></details>' +
       '<details open><summary style="cursor:pointer;font-weight:700;margin:10px 0 6px">2. Nilai hasil belajar</summary><p class="muted" style="font-size:12px;margin:0 0 6px">Angka abu-abu = otomatis dari WASIAT. Isi kotak hanya bila ingin mengganti.</p><div style="overflow-x:auto"><table><tr><th>Mapel</th><th>Pengetahuan</th><th>Keterampilan</th><th>Sikap</th></tr>' +
-        cfg.mapel.map(function(m, i){ var a = auto.nilai[i] || {}, u = (isi.nilai || {})[i] || {}; return '<tr><td>'+esc(m.nama)+'</td>' + ['p','k','s'].map(function(f){ return '<td><input class="reN" data-i="'+i+'" data-f="'+f+'" type="number" min="0" max="100" style="width:80px" placeholder="'+esc(a[f]===''?'-':a[f])+'" value="'+esc(u[f]==null?'':u[f])+'"></td>'; }).join('') + '</tr>'; }).join('') + '</table></div></details>' +
+        cfg.mapel.map(function(m, i){ var a = auto.nilai[i] || {}, u = (isi.nilai || {})[i] || {}; return '<tr><td>'+esc(m.nama)+'</td>' + ['p','k','s'].map(function(f){ return '<td><input class="reN" data-i="'+i+'" data-f="'+f+'" type="number" min="0" max="100" style="width:80px" placeholder="'+esc(a[f]===''?'-':a[f])+'" value="'+esc(u[f]==null?'':u[f])+'"></td>'; }).join('') + '</tr>'; }).join('') + '</table></div>' + ujtRincianHtml(s, ctx.ujianAtur) + '</details>' +
       '<details open><summary style="cursor:pointer;font-weight:700;margin:10px 0 6px">3. Ketidakhadiran</summary><p class="muted" style="font-size:12px;margin:0 0 6px">Otomatis: sakit '+s.hadir.s+', izin '+s.hadir.i+', tanpa keterangan '+s.hadir.a+' hari (dari '+s.hadir.hariMaghrib+' hari catatan Halaqoh Maghrib, '+s.hadir.hariAsrama+' hari absensi asrama'+(s.hadir.bentrok ? ', '+s.hadir.bentrok+' hari berbeda &rarr; dipakai Halaqoh Maghrib' : '')+'). Kosongkan untuk memakai angka otomatis.</p><div class="grid2">' +
         [['s','Sakit'],['i','Izin'],['a','Tanpa keterangan']].map(function(x){ return '<div><label>'+x[1]+'</label><input class="reH" data-f="'+x[0]+'" type="number" min="0" placeholder="'+s.hadir[x[0]]+'" value="'+esc(((isi.hadir||{})[x[0]])==null?'':(isi.hadir||{})[x[0]])+'"></div>'; }).join('') + '</div></details>' +
       '<details open><summary style="cursor:pointer;font-weight:700;margin:10px 0 6px">4. Pengembangan diri &amp; kepribadian</summary><div class="grid2">' +
@@ -6321,7 +6324,7 @@
       var adaNilai = ctx.santri.some(function(s){
         var u = (((s.isian || {}).km || {}).nilai || {})[r._key];
         if (u !== undefined && u !== '' && u !== null) return true;
-        if (rkmBarisHafalan(r) && s.ujianTahfidz && s.ujianTahfidz.total != null) return true;
+        if (rkmBarisHafalan(r) && ujtNilaiRapor(s, null, ctx.ujianAtur) != null) return true;
         if (r._src === '#hafalan') return s.tahfidz != null;
         return r._src && s.nilai[r._src] && s.nilai[r._src].p != null;
       });
@@ -6353,7 +6356,7 @@
     o.mapelSemua = semua.map(function(row){
       if (row.judul) return {judul: 1, nama: row.nama, _tampil: row._tampil, _key: row._key};
       var auto = row._src === '#hafalan' ? s.tahfidz : (row._src && s.nilai[row._src] ? s.nilai[row._src].p : null);
-      if (rkmBarisHafalan(row) && s.ujianTahfidz && s.ujianTahfidz.total != null) auto = ujtNilaiRapor(s, auto, ctx.ujianAtur);
+      if (rkmBarisHafalan(row)) auto = ujtNilaiRapor(s, auto, ctx.ujianAtur);
       var ub = (isi.nilai || {})[row._key];
       var nilai = ub !== undefined && ub !== '' && ub !== null ? Number(ub) : (auto == null ? '' : Math.round(auto));
       var materi = rkmMateri(ctx, row, ex);
@@ -6501,7 +6504,7 @@
           return '<tr><td>'+esc(m.nama)+(m._tampil ? '' : '<div class="muted" style="font-size:11px">tidak dicetak (belum ada nilai)</div>')+'</td>' +
             '<td><input class="rkN" data-k="'+esc(m._key)+'" type="number" min="0" max="100" style="width:80px" placeholder="'+esc(m.auto === '' ? '-' : m.auto)+'" value="'+esc(u == null ? '' : u)+'"></td>' +
             '<td><textarea class="rkD" data-k="'+esc(m._key)+'" rows="2" style="min-width:260px" placeholder="'+esc(m.deskAuto || '(otomatis setelah nilai ada)')+'">'+esc(d || '')+'</textarea></td></tr>';
-        }).join('') + '</table></div>', true) +
+        }).join('') + '</table></div>' + ujtRincianHtml(s, ctx.ujianAtur), true) +
       sek(3, 'Ekstrakurikuler', '<p class="muted" style="font-size:12px;margin:0 0 6px">'+(o.ekskulAuto.length ? 'Terisi otomatis dari nilai ekstrakurikuler di WASIAT.' : 'Belum ada nilai ekstrakurikuler di WASIAT untuk santri ini; isi manual bila ada.')+'</p>' +
         ekRows.map(function(x, i){ return '<div class="grid2" style="grid-template-columns:2fr 1fr 2fr"><div><label>Kegiatan '+(i+1)+'</label><input class="rkEn" value="'+esc(x.nama||'')+'"></div><div><label>Nilai</label><input class="rkEv" list="rkEkOpt" value="'+esc(x.nilai||'')+'"></div><div><label>Keterangan</label><input class="rkEk" value="'+esc(x.ket||'')+'"></div></div>'; }).join('') +
         '<datalist id="rkEkOpt"><option value="Sangat Baik"><option value="Baik"><option value="Cukup"><option value="Kurang"></datalist>') +
@@ -6661,12 +6664,38 @@
     return Math.round((a + b + c) / maks * 10000) / 100;
   }
   function ujtAngka(v){ return v == null || v === '' ? '' : String(Math.round(Number(v) * 100) / 100).replace('.', ','); }
-  // Nilai Tahfizh rapor: nilai ujian (bobot pengaturan) + nilai sumber lama (rata-rata setoran / nilai mapel)
+  // Nilai Tahfizh rapor = Ujian Manzil 40% + Ujian Sabaq 30% + rata-rata nilai setoran harian 20%
+  // + kehadiran halaqoh 10% (bobot bisa diubah Admin/Mudir di Pengaturan Ujian Tahfidz).
+  // Komponen yang belum ada nilainya dilewati; bobotnya dibagi rata ke komponen yang ada.
+  var UJT_KOMPONEN = [['manzil','Ujian Manzil'],['sabaq','Ujian Sabaq'],['setoran','Rata-rata setoran harian'],['hadir','Kehadiran halaqoh']];
+  function ujtBobot(atur){
+    var b = (atur && atur.bobot) || {}, n = function(v, d){ v = Number(v); return v === v && v >= 0 ? v : d; };
+    return {manzil: n(b.manzil, 40), sabaq: n(b.sabaq, 30), setoran: n(b.setoran, 20), hadir: n(b.hadir, 10)};
+  }
+  function ujtKomponen(s){
+    var u = (s && s.ujianTahfidz) || {}, h = s && s.hadirHalaqoh, ang = function(v){ return v == null || v === '' || isNaN(Number(v)) ? null : Number(v); };
+    return {manzil: u.manzil ? ang(u.manzil.total) : null, sabaq: u.sabaq ? ang(u.sabaq.total) : null,
+      setoran: s ? ang(s.tahfidz) : null, hadir: h && h.total ? ang(h.persen) : null};
+  }
   function ujtNilaiRapor(s, dasar, atur){
-    var u = s && s.ujianTahfidz; if (!u || u.total == null) return dasar;
-    var b = (atur && atur.bobotRapor != null ? Number(atur.bobotRapor) : 100) / 100;
-    if (dasar == null || dasar === '' || b >= 1) return u.total;
-    return Math.round((u.total * b + Number(dasar) * (1 - b)) * 100) / 100;
+    var k = ujtKomponen(s), b = ujtBobot(atur), jml = 0, bob = 0;
+    UJT_KOMPONEN.forEach(function(x){ var c = x[0]; if (k[c] != null && b[c] > 0) { jml += k[c] * b[c]; bob += b[c]; } });
+    if (!bob) return dasar;
+    return Math.round(jml / bob * 100) / 100;
+  }
+  // Rincian perhitungan untuk layar isian rapor
+  function ujtRincianHtml(s, atur){
+    var k = ujtKomponen(s), b = ujtBobot(atur), h = s && s.hadirHalaqoh, akhir = ujtNilaiRapor(s, null, atur);
+    var kurang = UJT_KOMPONEN.filter(function(x){ return k[x[0]] == null && b[x[0]] > 0; }).map(function(x){ return x[1]; });
+    return '<div style="background:#f0fdfa;border:1px solid #99f6e4;border-radius:8px;padding:8px 10px;margin:8px 0;font-size:12.5px;line-height:1.6">' +
+      '<b>Rincian nilai Tahfizh</b><br>' + UJT_KOMPONEN.map(function(x){
+        var c = x[0], v = k[c];
+        var ket = c === 'hadir' && h ? ' <span class="muted">(' + h.hadir + ' dari ' + h.total + ' pertemuan)</span>' : '';
+        return x[1] + ' &times; ' + b[c] + '% : ' + (v == null ? '<span style="color:#b45309">belum ada</span>' : '<b>' + ujtAngka(v) + (c === 'hadir' ? '%' : '') + '</b>' + ket);
+      }).join('<br>') +
+      '<br>Nilai Tahfizh rapor: <b>' + (akhir == null ? '-' : ujtAngka(akhir) + ' &rarr; ' + Math.round(akhir)) + '</b>' +
+      (kurang.length && akhir != null ? '<br><span style="color:#b45309">' + esc(kurang.join(', ')) + ' belum ada, sehingga bobotnya dibagi ke komponen lain.</span>' : '') +
+      '</div>';
   }
   function ujtKonteksSemester(sem){ var n = String((sem && sem.nama) || ''); return {semester: /genap/i.test(n) ? 'Genap' : 'Gasal', tahun: (n.match(/\d{4}\s*\/\s*\d{4}/) || [''])[0].replace(/\s/g, '').replace('/', '-')}; }
 
@@ -6915,25 +6944,29 @@
       XLSX.writeFile(wb, lagNamaFile('Ujian Tahfidz Sabaq Manzil ' + ks.semester + ' ' + ks.tahun) + '.xlsx');
     }
     function aturUjian(){
-      var A = D.atur, bs = A.bobotSabaq != null ? A.bobotSabaq : 50;
+      var A = D.atur, bb = ujtBobot(A);
       var html = '<div style="display:flex;justify-content:space-between;align-items:center"><b>&#9881;&#65039; Pengaturan Ujian Tahfidz</b><span><button class="small" id="uaSimpan">Simpan</button> <button class="small secondary" data-tutup>Tutup</button></span></div><div id="uaPesan"></div>' +
         '<label>Nama ujian (judul lembar penilaian)</label><input id="uaJudul" value="'+esc(A.judul)+'">' +
         '<div class="grid2" style="grid-template-columns:repeat(3,1fr)"><div><label>Maks. Tajwid</label><input id="uaTj" type="number" value="'+A.maks.tajwid+'"></div><div><label>Maks. Kelancaran</label><input id="uaKl" type="number" value="'+A.maks.kelancaran+'"></div><div><label>Maks. Makhraj</label><input id="uaMk" type="number" value="'+A.maks.makhraj+'"></div></div>' +
         '<p class="muted" style="font-size:12px">Format nilai ini dipakai untuk setiap soal Ujian Sabaq dan Ujian Manzil. Total selalu ditampilkan dalam skala 100.</p>' +
         '<label>Jumlah soal per santri</label><input id="uaSoal" type="number" min="1" max="10" value="'+(A.jumlahSoal || 5)+'">' +
         '<p class="muted" style="font-size:12px">Nilai akhir santri = rata-rata total seluruh soal.</p>' +
-        '<label>Porsi Ujian Sabaq dalam nilai ujian (%)</label><input id="uaSabaq" type="number" min="0" max="100" value="'+bs+'">' +
-        '<p class="muted" style="font-size:12px" id="uaSabaqKet"></p>' +
-        '<label>Porsi nilai ujian dalam nilai Tahfizh rapor (%)</label><input id="uaBobot" type="number" min="0" max="100" value="'+A.bobotRapor+'">' +
-        '<p class="muted" style="font-size:12px">100 = nilai Tahfizh rapor sama dengan nilai ujian. Contoh 60 = 60% nilai ujian + 40% nilai harian (rata-rata setoran hafalan atau nilai mapel Tahfizh dari guru). Santri yang belum diuji tetap memakai nilai harian.</p>' +
+        '<label style="margin-top:10px">Perhitungan nilai Tahfizh di rapor (%)</label>' +
+        '<div class="grid2" style="grid-template-columns:repeat(2,1fr)">' + UJT_KOMPONEN.map(function(x){ return '<div><label>'+x[1]+'</label><input class="uaBobot" data-k="'+x[0]+'" type="number" min="0" max="100" step="any" value="'+bb[x[0]]+'"></div>'; }).join('') + '</div>' +
+        '<p class="muted" style="font-size:12px" id="uaBobotKet"></p>' +
         '<label style="display:flex;gap:6px;align-items:center;margin-top:8px"><input type="checkbox" id="uaKunci" style="width:auto"'+(A.terkunci ? ' checked' : '')+'> Kunci penilaian (pengampu tidak bisa mengubah nilai lagi)</label>';
       var m = keuModal(html, 560);
-      var is = m.el.querySelector('#uaSabaq'), ket = m.el.querySelector('#uaSabaqKet');
-      var tulisKet = function(){ var x = Math.max(0, Math.min(100, Number(is.value) || 0)); ket.innerHTML = 'Nilai ujian = '+x+'% Ujian Sabaq + '+(100 - x)+'% Ujian Manzil. Bila santri baru mengikuti salah satu ujian, nilai ujian memakai nilai ujian itu saja.'; };
-      is.oninput = tulisKet; tulisKet();
+      var isiBobot = function(){ var o = {}; m.el.querySelectorAll('.uaBobot').forEach(function(x){ o[x.dataset.k] = x.value === '' ? '' : Number(x.value); }); return o; };
+      var ket = m.el.querySelector('#uaBobotKet');
+      var tulisKet = function(){
+        var o = isiBobot(), jml = UJT_KOMPONEN.reduce(function(t, x){ return t + (Number(o[x[0]]) || 0); }, 0);
+        ket.innerHTML = 'Nilai Tahfizh = ' + UJT_KOMPONEN.map(function(x){ return x[1] + ' ' + (Number(o[x[0]]) || 0) + '%'; }).join(' + ') +
+          '. Jumlah: <b style="color:' + (Math.abs(jml - 100) < 0.01 ? '#15803d' : '#dc2626') + '">' + Math.round(jml * 100) / 100 + '%</b> (harus 100%). Kehadiran = persentase hadir di halaqoh tahfidz semester ini. Komponen yang belum ada nilainya dilewati dan bobotnya dibagi ke komponen lain.';
+      };
+      m.el.querySelectorAll('.uaBobot').forEach(function(x){ x.oninput = tulisKet; }); tulisKet();
       m.el.querySelector('#uaSimpan').onclick = function(){
         var btn = this; loadingBtn(btn, 'Menyimpan...');
-        apiPrm('ujianTahfidzAtur', {atur: {judul: m.el.querySelector('#uaJudul').value, bobotRapor: Number(m.el.querySelector('#uaBobot').value), bobotSabaq: Number(is.value), jumlahSoal: Number(m.el.querySelector('#uaSoal').value), terkunci: m.el.querySelector('#uaKunci').checked,
+        apiPrm('ujianTahfidzAtur', {atur: {judul: m.el.querySelector('#uaJudul').value, bobot: isiBobot(), jumlahSoal: Number(m.el.querySelector('#uaSoal').value), terkunci: m.el.querySelector('#uaKunci').checked,
           maks: {tajwid: Number(m.el.querySelector('#uaTj').value), kelancaran: Number(m.el.querySelector('#uaKl').value), makhraj: Number(m.el.querySelector('#uaMk').value)}}}).then(function(r){
           resetBtn(btn, 'Simpan');
           if (!r.ok) { m.el.querySelector('#uaPesan').innerHTML = errBox(r.error); return; }
