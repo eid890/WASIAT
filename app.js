@@ -328,7 +328,7 @@
   // MEMASTIKAN versi mana yang sedang berjalan di HP -- bukan menebak. Kalau angka
   // ini tidak berubah setelah upload, berarti berkasnya belum sampai atau browser
   // masih memakai salinan lama.
-  var VERSI_APP = '2026.12.13-b';
+  var VERSI_APP = '2026.12.13-c';
   var root = document.getElementById('absensi-app');
   var STATE = { user: null, pengaturan: {NamaPesantren:'Pondok Pesantren', LogoURL:'', WarnaTema:'#0d9488'} };
 
@@ -12590,6 +12590,8 @@
 
   // ---- Input Nilai (UTS/UAS/Tugas/Keterampilan) ----
   var JENIS_NILAI_LIST = ['UTS','UAS','Tugas','Keterampilan'];
+  // Ekskul, Bela Diri, dan Tarbiyah cukup diisi nilai Ujian Akhir Semester (sama dengan aturan server)
+  function mapelHanyaUas(m){ return /ekskul|ekstra|bela\s*diri|beladiri|tarbiyah/i.test(String(m || '')); }
 
   function guruInputNilai(){
     var c = getContentEl();
@@ -12606,13 +12608,26 @@
         '<button id="btnTampilkanSantriNilai">Tampilkan Santri</button><div id="formNilaiWrap"></div></div>';
       function perbaruiKeteranganJenis(){
         var jenis = document.getElementById('nlJenis').value;
+        var mk = res.data[Number(document.getElementById('nlMapelKelas').value)] || {};
+        if (mapelHanyaUas(mk.mapel)) {
+          document.getElementById('nlKeteranganJenis').innerHTML = '<div style="background:#ecfdf5;border:1px solid #a7f3d0;border-radius:8px;padding:8px 10px;margin:6px 0;font-size:13px">&#9989; <b>' + esc(mk.mapel) + '</b> cukup diisi <b>nilai Ujian Akhir Semester (UAS)</b>. Nilai rapor = nilai UAS, tanpa tugas, UTS, dan kehadiran.' +
+            (jenis !== 'UAS' ? ' <span style="color:#b45309">Jenis nilai yang dipilih sekarang: ' + esc(jenis) + ' &ndash; nilai ini tidak dipakai di rapor.</span>' : '') + '</div>';
+          return;
+        }
         var akumulatif = (jenis === 'Tugas' || jenis === 'Keterampilan');
         document.getElementById('nlKeteranganJenis').innerHTML = akumulatif
           ? warnBox('Nilai "'+jenis+'" akan selalu TERCATAT SEBAGAI ENTRI BARU setiap kali disimpan (tidak menimpa yang lama) -- cocok untuk dicatat berkali-kali dalam satu semester, lalu otomatis dirata-ratakan untuk rapor. Kalau salah input satu nilai, betulkan lewat menu Riwayat Nilai > Edit.')
           : warnBox('Nilai "'+jenis+'" akan MENIMPA nilai lama untuk santri & mapel yang sama (dianggap satu kali per semester). Kalau perlu memasukkan ulang, nilai sebelumnya otomatis tergantikan.');
       }
       document.getElementById('nlJenis').onchange = perbaruiKeteranganJenis;
-      perbaruiKeteranganJenis();
+      // Mapel ekskul / bela diri / tarbiyah: jenis nilai langsung diarahkan ke UAS
+      var pilihJenisOtomatis = function(){
+        var mk = res.data[Number(document.getElementById('nlMapelKelas').value)] || {};
+        if (mapelHanyaUas(mk.mapel)) document.getElementById('nlJenis').value = 'UAS';
+        perbaruiKeteranganJenis();
+      };
+      document.getElementById('nlMapelKelas').onchange = pilihJenisOtomatis;
+      pilihJenisOtomatis();
       document.getElementById('btnTampilkanSantriNilai').onclick = function(){
         var m = res.data[Number(document.getElementById('nlMapelKelas').value)];
         muatFormNilai(m.mapel, m.kelas, document.getElementById('nlJenis').value, document.getElementById('nlTanggal').value);
@@ -13539,8 +13554,9 @@
       var lebih = Math.max(0, (d.jumlahTugas || 0) - (d.tugas || []).length);
       var rt = t.length ? rata(t) : 0;
       if (lebih && d.jumlahTugas) rt = Math.round((rt * t.length + (d.ratatugas * d.jumlahTugas - (d.tugas || []).reduce(function(a,b){ return a+b; }, 0))) / (t.length + lebih));
-      var npr = Math.round(rt*0.35 + uts*0.25 + uas*0.30 + keh*0.10);
-      var nkr = k.length ? rata(k) : 0;
+      var hanyaUas = mapelHanyaUas(info.mapel);
+      var npr = hanyaUas ? Math.round(uas) : Math.round(rt*0.35 + uts*0.25 + uas*0.30 + keh*0.10);
+      var nkr = k.length ? rata(k) : (hanyaUas ? npr : 0);
       function warna(el, v, tinggi){ el.textContent = v; el.style.background = v < 75 ? '#fee2e2' : (v >= 90 ? '#dcfce7' : tinggi); }
       warna(document.getElementById('rnRt'+i), rt, '#f1f5f9');
       warna(document.getElementById('rnNpr'+i), npr, '#dbeafe');
