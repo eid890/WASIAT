@@ -328,7 +328,7 @@
   // MEMASTIKAN versi mana yang sedang berjalan di HP -- bukan menebak. Kalau angka
   // ini tidak berubah setelah upload, berarti berkasnya belum sampai atau browser
   // masih memakai salinan lama.
-  var VERSI_APP = '2026.12.13-d';
+  var VERSI_APP = '2026.12.13-e';
   var root = document.getElementById('absensi-app');
   var STATE = { user: null, pengaturan: {NamaPesantren:'Pondok Pesantren', LogoURL:'', WarnaTema:'#0d9488'} };
 
@@ -21756,6 +21756,9 @@
             '<label style="margin-top:8px">ID grup WA tujuan</label>' +
             '<div style="display:flex;gap:8px;flex-wrap:wrap"><input id="waNrGrup" placeholder="mis. 120363197216486814@g.us" style="flex:1;min-width:200px;margin:0">' +
             '<button class="small" id="waNrSimpanGrup">Simpan ID grup</button></div>' +
+            '<label style="margin-top:8px">NISN santri yang dikecualikan (tidak ikut diperiksa, pisahkan dengan koma)</label>' +
+            '<div style="display:flex;gap:8px;flex-wrap:wrap"><input id="waNrKecuali" placeholder="mis. 0113631490" style="flex:1;min-width:200px;margin:0">' +
+            '<button class="small" id="waNrSimpanKecuali">Simpan</button></div><div id="waNrKecualiNama" class="muted" style="font-size:12px;margin-top:4px"></div>' +
             '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><button class="small secondary" id="waNrLihat">Lihat isi pesan saat ini</button><button class="small secondary" id="waNrKirim">Kirim sekarang (uji)</button></div>' +
             '<div id="waNrPesan" style="font-size:13px;margin-top:6px"></div></div>' +
         '</div>' +
@@ -21832,6 +21835,9 @@
           var ok = function(b){ return b ? '<span style="color:#16a34a">&#10003;</span>' : '<span style="color:#dc2626">&#10007;</span>'; };
           var t = r.terakhir; _nrPratinjau = r.pratinjau || '';
           var inp = document.getElementById('waNrGrup'); if (inp && !inp.value) inp.value = r.grup || '';
+          var ik = document.getElementById('waNrKecuali'); if (ik && !ik.dataset.diisi) { ik.value = r.nisnDikecualikan || ''; ik.dataset.diisi = '1'; }
+          var kn = document.getElementById('waNrKecualiNama');
+          if (kn) kn.innerHTML = (r.dikecualikan || []).length ? 'Dikecualikan: ' + r.dikecualikan.map(function(x){ return esc(x.nama) + ' (' + esc(x.kelas) + ')'; }).join(', ') : '';
           el.innerHTML =
             '<div>' + ok(r.pemicuHarian >= 2 || r.pemicu5Menit) + ' Jadwal otomatis 12.00 &amp; 20.00 ' + (r.pemicuHarian >= 2 || r.pemicu5Menit ? 'terpasang' : 'belum terpasang') + '</div>' +
             '<div>' + ok(!r.nonaktif) + ' Jenis pesan ' + (r.nonaktif ? '<b style="color:#dc2626">dimatikan</b>' : 'aktif') + ' &middot; tujuan ' + esc(r.grup) + '</div>' +
@@ -21852,6 +21858,16 @@
           el.innerHTML = r && r.ok ? '<span style="color:#166534">&#9989; ID grup tersimpan.</span>' : errBox(esc((r && r.error) || 'Gagal menyimpan.'));
           muatStatusNr(false);
         }).catch(function(){ resetBtn(btn, 'Simpan ID grup'); el.innerHTML = errBox('Gagal menghubungi server.'); });
+      };
+      document.getElementById('waNrSimpanKecuali').onclick = function(){
+        var btn = this, el = document.getElementById('waNrPesan');
+        var v = document.getElementById('waNrKecuali').value.split(/[,;\s]+/).map(function(x){ return x.trim(); }).filter(Boolean).join(',');
+        loadingBtn(btn, 'Menyimpan...');
+        api('simpanPengaturanBatch', {data: {NilaiRaporDikecualikan: v || ' '}}).then(function(r){
+          resetBtn(btn, 'Simpan');
+          el.innerHTML = r && r.ok ? '<span style="color:#166534">&#9989; Daftar santri yang dikecualikan tersimpan.</span>' : errBox(esc((r && r.error) || 'Gagal menyimpan.'));
+          muatStatusNr(false);
+        }).catch(function(){ resetBtn(btn, 'Simpan'); el.innerHTML = errBox('Gagal menghubungi server.'); });
       };
       document.getElementById('waNrKirim').onclick = function(){
         var btn = this, el = document.getElementById('waNrPesan');
