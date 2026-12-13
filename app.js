@@ -328,7 +328,7 @@
   // MEMASTIKAN versi mana yang sedang berjalan di HP -- bukan menebak. Kalau angka
   // ini tidak berubah setelah upload, berarti berkasnya belum sampai atau browser
   // masih memakai salinan lama.
-  var VERSI_APP = '2026.12.13-f';
+  var VERSI_APP = '2026.12.13-g';
   var root = document.getElementById('absensi-app');
   var STATE = { user: null, pengaturan: {NamaPesantren:'Pondok Pesantren', LogoURL:'', WarnaTema:'#0d9488'} };
 
@@ -12734,7 +12734,7 @@
   // ---- Input Nilai (UTS/UAS/Tugas/Keterampilan) ----
   var JENIS_NILAI_LIST = ['UTS','UAS','Tugas','Keterampilan'];
   // Ekskul, Bela Diri, dan Tarbiyah cukup diisi nilai Ujian Akhir Semester (sama dengan aturan server)
-  function mapelHanyaUas(m){ return /ekskul|ekstra|bela\s*diri|beladiri|tarbiyah/i.test(String(m || '')); }
+  function mapelHanyaUas(m){ return /ekskul|ekstra|bela\s*diri|beladiri|tarbiyah|tarbiyyah/i.test(String(m || '')); }
 
   function guruInputNilai(){
     var c = getContentEl();
@@ -13622,8 +13622,12 @@
       return null;
     }
     var thS = 'border:1px solid #1d4ed8;padding:4px;text-align:center';
+    // Ekskul / bela diri / Tarbiyah: hanya nilai UAS yang dinilai, kolom lain dikunci
+    var hanyaUasEd = mapelHanyaUas(info.mapel);
+    function terkunciKol(j){ return hanyaUasEd && j !== 'uas'; }
     function kotak(i, j, k, judul){
       var d = data[i], v = awal(d, j, k), baru = !barisSheet(d, j, k);
+      if (terkunciKol(j)) return '<td style="border:1px solid #e5e7eb;padding:2px;text-align:center;background:#f1f5f9;color:#94a3b8" title="Dikunci: '+esc(info.mapel)+' hanya dinilai dari UAS">&#128274;</td>';
       var manual = j === 'keh' || j === 'sik';
       // Kehadiran & sikap: kosong = pakai hitungan otomatis (terlihat samar di kotak)
       var ph = manual ? ' placeholder="'+esc(otomatis(d, j))+'" title="Kosong = otomatis dari absensi ('+esc(otomatis(d, j))+'). Isi angka untuk menggantinya secara manual."' : '';
@@ -13632,6 +13636,7 @@
         'aria-label="'+esc(judul+' '+d.nama)+'" style="width:46px;padding:4px 2px;text-align:center;font-size:12.5px;margin:0;border:1px solid '+(manual && !baru ? '#f59e0b' : '#cbd5e1')+';border-radius:6px'+(baru && !manual?';border-style:dashed':'')+'"></td>';
     }
     function tombolIsi(j, k, judul){
+      if (terkunciKol(j)) return '<td style="border:1px solid #e5e7eb;background:#f1f5f9"></td>';
       return '<td style="border:1px solid #e5e7eb;padding:2px;text-align:center"><button type="button" class="small secondary rnIsi" data-j="'+j+'" data-k="'+k+'" title="Isi semua kotak '+esc(judul)+' yang masih kosong dengan nilai yang sama" style="padding:2px 6px;font-size:11px;margin:0">&#11015; isi</button></td>';
     }
     var stickyNama = 'position:sticky;left:0;z-index:1;';
@@ -13642,6 +13647,7 @@
       '<div class="muted" style="font-size:12px;margin:4px 0 8px;line-height:1.5">Ketik nilai 0&ndash;100 lalu tekan <b>Simpan</b>. <b>Enter</b> pindah ke santri berikutnya. ' +
         'Kotak bergaris putus-putus = nilai baru. Kosongkan kotak untuk menghapus nilai. ' +
         '<b>Kehadiran &amp; Nilai Sikap</b>: kosong = otomatis dari absensi (angka samar); isi angka untuk menggantinya secara manual, kosongkan lagi untuk kembali otomatis.</div>' +
+      (hanyaUasEd ? '<div style="background:#ecfdf5;border:1px solid #a7f3d0;border-radius:8px;padding:8px 10px;margin:0 0 8px;font-size:13px">&#128274; <b>' + esc(info.mapel) + '</b> hanya dinilai dari <b>Ujian Akhir Semester (UAS)</b>. Kolom lain dikunci; nilai rapor (pengetahuan &amp; keterampilan) = nilai UAS.</div>' : '') +
       '<div style="overflow-x:auto;max-height:70vh;overflow-y:auto"><table id="tabelEditNilaiRapor" style="font-size:12px;border-collapse:collapse;min-width:720px">' +
       '<thead style="position:sticky;top:0;z-index:2">' +
       '<tr style="background:#2563eb;color:#fff;font-weight:700">' +
@@ -13699,9 +13705,10 @@
       if (lebih && d.jumlahTugas) rt = Math.round((rt * t.length + (d.ratatugas * d.jumlahTugas - (d.tugas || []).reduce(function(a,b){ return a+b; }, 0))) / (t.length + lebih));
       var hanyaUas = mapelHanyaUas(info.mapel);
       var npr = hanyaUas ? Math.round(uas) : Math.round(rt*0.35 + uts*0.25 + uas*0.30 + keh*0.10);
-      var nkr = k.length ? rata(k) : (hanyaUas ? npr : 0);
+      var nkr = hanyaUas ? npr : (k.length ? rata(k) : 0);
       function warna(el, v, tinggi){ el.textContent = v; el.style.background = v < 75 ? '#fee2e2' : (v >= 90 ? '#dcfce7' : tinggi); }
-      warna(document.getElementById('rnRt'+i), rt, '#f1f5f9');
+      if (hanyaUas) { var eRt = document.getElementById('rnRt'+i); eRt.textContent = '\u2013'; eRt.style.background = '#f1f5f9'; eRt.style.color = '#94a3b8'; }
+      else warna(document.getElementById('rnRt'+i), rt, '#f1f5f9');
       warna(document.getElementById('rnNpr'+i), npr, '#dbeafe');
       warna(document.getElementById('rnNkr'+i), nkr, '#fef9c3');
       var hf = document.getElementById('rnHrf'+i), huruf = sik >= 90 ? 'A' : sik >= 80 ? 'B' : sik >= 70 ? 'C' : 'D';
