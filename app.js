@@ -328,7 +328,7 @@
   // MEMASTIKAN versi mana yang sedang berjalan di HP -- bukan menebak. Kalau angka
   // ini tidak berubah setelah upload, berarti berkasnya belum sampai atau browser
   // masih memakai salinan lama.
-  var VERSI_APP = '2026.12.13-a';
+  var VERSI_APP = '2026.12.13-b';
   var root = document.getElementById('absensi-app');
   var STATE = { user: null, pengaturan: {NamaPesantren:'Pondok Pesantren', LogoURL:'', WarnaTema:'#0d9488'} };
 
@@ -6100,7 +6100,7 @@
     var inp = function(id, v, extra){ return '<input id="'+id+'" value="'+esc(v == null ? '' : v)+'" '+(extra||'')+'>'; };
     var dl = function(id, list){ return '<datalist id="'+id+'">'+list.map(function(x){ return '<option value="'+esc(x)+'">'; }).join('')+'</datalist>'; };
     var lbl = {nama:'Nama lengkap',nis:'Nomor Induk Lokal',nisn:'NISN',ttl:'Tempat / tanggal lahir',jk:'Jenis kelamin',agama:'Agama',anakKe:'Anak ke',statusKel:'Status keluarga',ijazahAsal:'Ijazah sebelumnya',tahunIjazah:'Tahun ijazah',noIjazah:'Nomor ijazah',ayah:'Nama ayah',pekAyah:'Pekerjaan ayah',alamatAyah:'Alamat ayah',hasilAyah:'Penghasilan ayah',ibu:'Nama ibu',pekIbu:'Pekerjaan ibu',alamatIbu:'Alamat ibu',hasilIbu:'Penghasilan ibu'};
-    var auto = rwuSantriCetak(R, Object.assign({}, ctx), Object.assign({}, s, {isian: {}}));
+    var auto = rwuSantriCetak(R, Object.assign({}, ctx), Object.assign({}, s, {isian: {tahfidzPlus: isi.tahfidzPlus}}));
     var html = '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><b>'+esc(s.nama)+'</b><span><button class="small" id="reSimpan">&#128190; Simpan</button> <button class="small secondary" id="reCetak">&#128424;&#65039; Pratinjau / cetak</button> <button class="small secondary" data-tutup>Tutup</button></span></div><div id="rePesan"></div>' +
       '<details open><summary style="cursor:pointer;font-weight:700;margin:10px 0 6px">1. Identitas (Buku Induk)</summary><p class="muted" style="font-size:12px;margin:0 0 6px">Diisi sekali, dipakai setiap semester.'+(s.induk ? '' : (s.ppdb ? ' Terisi awal dari formulir SPMB.' : ''))+'</p><div class="grid2">' +
         R.ID_ROWS.map(function(r){ return '<div><label>'+esc(lbl[r[1]]||r[2])+'</label>'+inp('reId_'+r[1], idn[r[1]])+'</div>'; }).join('') +
@@ -6118,6 +6118,7 @@
       '<details><summary style="cursor:pointer;font-weight:700;margin:10px 0 6px">6. Mutasi keluar (bila pindah)</summary>' +
         [0,1].map(function(i){ var m = (o.mutasi||[])[i] || {}; return '<div class="grid2"><div><label>Kelas yang ditinggalkan</label><input class="reMk" data-i="'+i+'" value="'+esc(m.kelas||'')+'"></div><div><label>Alasan</label><input class="reMa" data-i="'+i+'" value="'+esc(m.alasan||'')+'"></div></div>'; }).join('') + '</details>';
     var m = keuModal(html, 860);
+    ujtPasangPlus(m.el);
     var fotoBaru = null;
     m.el.querySelector('#reFoto').onchange = function(){
       var f = this.files[0]; if (!f) return;
@@ -6134,6 +6135,7 @@
       q('.rePr').forEach(function(x){ baru.pribadi[x.dataset.i] = x.value.trim(); });
       q('.rePsI').forEach(function(x, i){ baru.prestasi[i] = {item: x.value.trim(), ket: q('.rePsK')[i].value.trim()}; });
       q('.reMk').forEach(function(x, i){ baru.mutasi[i] = {kelas: x.value.trim(), alasan: q('.reMa')[i].value.trim()}; });
+      baru.tahfidzPlus = ujtAmbilPlus(m.el);
       return {induk: induk, isian: Object.assign({}, isi, baru)};
     }
     m.el.querySelector('#reSimpan').onclick = function(){
@@ -6516,6 +6518,7 @@
         '<div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:4px">'+RKM_CATATAN_SARAN.map(function(t){ return '<button type="button" class="small secondary rkSaran" style="font-size:11px">'+esc(t)+'</button>'; }).join('')+'</div>', true) +
       (genap ? sek(7, 'Keterangan kenaikan kelas', '<label>Keterangan</label><input id="rkNaik" list="rkNaikOpt" placeholder="'+esc(o.naikAuto)+'" value="'+esc(isi.naik || '')+'"><datalist id="rkNaikOpt"><option value="'+esc(o.naikAuto)+'"><option value="TIDAK NAIK, tetap di kelas '+esc(cfg.periode.kelas)+'"></datalist><p class="muted" style="font-size:12px">Kosongkan untuk memakai: '+esc(o.naikAuto)+'</p>', true) : '');
     var m = keuModal(html, 900);
+    ujtPasangPlus(m.el);
     var fotoBaru = null;
     m.el.querySelector('#rkFoto').onchange = function(){
       var f = this.files[0]; if (!f) return;
@@ -6539,7 +6542,7 @@
       if (!sama(pr, o.prestasiAuto)) baru.prestasi = pr;
       baru.catatan = m.el.querySelector('#rkCatatan').value.trim();
       var nk = m.el.querySelector('#rkNaik'); if (nk) baru.naik = nk.value.trim();
-      return {induk: induk, isian: Object.assign({}, s.isian || {}, {km: baru})};
+      return {induk: induk, isian: Object.assign({}, s.isian || {}, {km: baru, tahfidzPlus: ujtAmbilPlus(m.el)})};
     }
     m.el.querySelector('#rkSimpan').onclick = function(){
       var b = this, d = kumpul(); loadingBtn(b, 'Menyimpan...');
@@ -6677,15 +6680,40 @@
     return {manzil: u.manzil ? ang(u.manzil.total) : null, sabaq: u.sabaq ? ang(u.sabaq.total) : null,
       setoran: s ? ang(s.tahfidz) : null, hadir: h && h.total ? ang(h.persen) : null};
   }
-  function ujtNilaiRapor(s, dasar, atur){
+  // Nilai dari rumus saja (tanpa nilai perbaikan)
+  function ujtNilaiRumus(s, atur){
     var k = ujtKomponen(s), b = ujtBobot(atur), jml = 0, bob = 0;
     UJT_KOMPONEN.forEach(function(x){ var c = x[0]; if (k[c] != null && b[c] > 0) { jml += k[c] * b[c]; bob += b[c]; } });
-    if (!bob) return dasar;
-    return Math.round(jml / bob * 100) / 100;
+    return bob ? Math.round(jml / bob * 100) / 100 : null;
+  }
+  // Nilai perbaikan Tahfizh yang diisi wali kelas: ditambahkan ke nilai akhir (maksimal 100)
+  function ujtPlus(s){ var v = Number(((s && s.isian) || {}).tahfidzPlus); return v === v && v > 0 ? v : 0; }
+  function ujtTambahPlus(nilai, plus){ return nilai == null || nilai === '' || !plus ? nilai : Math.min(100, Math.round((Number(nilai) + plus) * 100) / 100); }
+  function ujtNilaiRapor(s, dasar, atur){
+    var r = ujtNilaiRumus(s, atur);
+    return ujtTambahPlus(r == null ? dasar : r, ujtPlus(s));
+  }
+  // Kotak "Nilai perbaikan" di layar isian rapor: nilai akhir langsung ikut berubah saat diketik
+  function ujtPasangPlus(el){
+    if (!el) return;
+    el.querySelectorAll('.ujtPlus').forEach(function(inp){
+      var tulis = function(){
+        var d = inp.dataset.dasar === '' ? null : Number(inp.dataset.dasar), p = Number(inp.value);
+        p = p === p && p > 0 ? Math.min(100, p) : 0;
+        var akhir = ujtTambahPlus(d, p), out = inp.parentNode.parentNode.querySelector('.ujtAkhir');
+        if (out) out.innerHTML = 'Nilai Tahfizh rapor: <b>' + (akhir == null ? '-' : (p ? ujtAngka(d) + ' + ' + ujtAngka(p) + ' = ' : '') + ujtAngka(akhir) + ' &rarr; ' + Math.round(akhir)) + '</b>' +
+          (d != null && p && d + p > 100 ? ' <span class="muted">(dibatasi 100)</span>' : '');
+      };
+      inp.addEventListener('input', tulis); tulis();
+    });
+  }
+  function ujtAmbilPlus(el){
+    var inp = el && el.querySelector('.ujtPlus'); if (!inp || inp.value === '') return '';
+    var v = Number(inp.value); return v === v && v > 0 ? Math.min(100, Math.round(v * 100) / 100) : '';
   }
   // Rincian perhitungan untuk layar isian rapor
   function ujtRincianHtml(s, atur){
-    var k = ujtKomponen(s), b = ujtBobot(atur), h = s && s.hadirHalaqoh, akhir = ujtNilaiRapor(s, null, atur);
+    var k = ujtKomponen(s), b = ujtBobot(atur), h = s && s.hadirHalaqoh, akhir = ujtNilaiRumus(s, atur), plus = ujtPlus(s);
     var kurang = UJT_KOMPONEN.filter(function(x){ return k[x[0]] == null && b[x[0]] > 0; }).map(function(x){ return x[1]; });
     return '<div style="background:#f0fdfa;border:1px solid #99f6e4;border-radius:8px;padding:8px 10px;margin:8px 0;font-size:12.5px;line-height:1.6">' +
       '<b>Rincian nilai Tahfizh</b><br>' + UJT_KOMPONEN.map(function(x){
@@ -6693,8 +6721,12 @@
         var ket = c === 'hadir' && h ? ' <span class="muted">(' + h.hadir + ' dari ' + h.total + ' pertemuan)</span>' : '';
         return x[1] + ' &times; ' + b[c] + '% : ' + (v == null ? '<span style="color:#b45309">belum ada</span>' : '<b>' + ujtAngka(v) + (c === 'hadir' ? '%' : '') + '</b>' + ket);
       }).join('<br>') +
-      '<br>Nilai Tahfizh rapor: <b>' + (akhir == null ? '-' : ujtAngka(akhir) + ' &rarr; ' + Math.round(akhir)) + '</b>' +
+      '<br>Nilai dari rumus: <b>' + (akhir == null ? '-' : ujtAngka(akhir)) + '</b>' +
       (kurang.length && akhir != null ? '<br><span style="color:#b45309">' + esc(kurang.join(', ')) + ' belum ada, sehingga bobotnya dibagi ke komponen lain.</span>' : '') +
+      '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px"><label style="margin:0;font-weight:600">Nilai perbaikan (+)</label>' +
+        '<input class="ujtPlus" type="number" min="0" max="100" step="any" placeholder="0" style="width:90px;margin:0" value="' + (plus || '') + '" data-dasar="' + (akhir == null ? '' : akhir) + '">' +
+        '<span class="muted" style="font-size:12px">ditambahkan ke nilai akhir (maks. 100)</span></div>' +
+      '<div class="ujtAkhir" style="margin-top:4px"></div>' +
       '</div>';
   }
   function ujtKonteksSemester(sem){ var n = String((sem && sem.nama) || ''); return {semester: /genap/i.test(n) ? 'Genap' : 'Gasal', tahun: (n.match(/\d{4}\s*\/\s*\d{4}/) || [''])[0].replace(/\s/g, '').replace('/', '-')}; }
