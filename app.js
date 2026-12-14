@@ -328,7 +328,7 @@
   // MEMASTIKAN versi mana yang sedang berjalan di HP -- bukan menebak. Kalau angka
   // ini tidak berubah setelah upload, berarti berkasnya belum sampai atau browser
   // masih memakai salinan lama.
-  var VERSI_APP = '2026.12.14-a';
+  var VERSI_APP = '2026.12.14-b';
   var root = document.getElementById('absensi-app');
   var STATE = { user: null, pengaturan: {NamaPesantren:'Pondok Pesantren', LogoURL:'', WarnaTema:'#0d9488'} };
 
@@ -5893,7 +5893,8 @@
   }
   var RWU_ALIAS = [['pkn','ppkn','kewarganegaraan','pancasila'],['bahasaindonesia','bindonesia','bindo','indonesia'],['ipa','ilmupengetahuanalam','sains'],['ips','ilmupengetahuansosial'],['matematika','mtk'],['bahasainggris','binggris','inggris','english'],
     ['alquran','quran'],['hadits','hadis','hadist'],['aqidah','akidah','tauhid'],['akhlaq','akhlak','adab'],['fiqih','fikih','fiqh'],['tarikh','sirah','siroh','sejarahislam'],['bahasaarab','barab','arab'],['tahfizhulquran','tahfidz','tahfizh','tahfiz'],['tarbiyah']];
-  function rwuKunci(x){ return String(x||'').toLowerCase().replace(/[^a-z]/g,''); }
+  // Huruf beraksen (mis. "Al Qur\u00e1n") disamakan dulu dengan huruf biasa, supaya tetap cocok dengan "Al-Qur'an"
+  function rwuKunci(x){ var t = String(x||''); try { t = t.normalize('NFD').replace(/[\u0300-\u036f]/g,''); } catch(e){} return t.toLowerCase().replace(/[^a-z]/g,''); }
   // Sumber nilai tiap baris rapor: dari pengaturan, atau ditebak dari nama mapel WASIAT
   function rwuSumber(aturan, i, mapelWasiat, namaSlot){
     var s = aturan.sumber && aturan.sumber[i];
