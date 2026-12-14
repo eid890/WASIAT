@@ -328,7 +328,7 @@
   // MEMASTIKAN versi mana yang sedang berjalan di HP -- bukan menebak. Kalau angka
   // ini tidak berubah setelah upload, berarti berkasnya belum sampai atau browser
   // masih memakai salinan lama.
-  var VERSI_APP = '2026.12.13-g';
+  var VERSI_APP = '2026.12.14-a';
   var root = document.getElementById('absensi-app');
   var STATE = { user: null, pengaturan: {NamaPesantren:'Pondok Pesantren', LogoURL:'', WarnaTema:'#0d9488'} };
 
@@ -21912,6 +21912,11 @@
             '<button class="small" id="waNrSimpanKecuali">Simpan</button></div><div id="waNrKecualiNama" class="muted" style="font-size:12px;margin-top:4px"></div>' +
             '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><button class="small secondary" id="waNrLihat">Lihat isi pesan saat ini</button><button class="small secondary" id="waNrKirim">Kirim sekarang (uji)</button></div>' +
             '<div id="waNrPesan" style="font-size:13px;margin-top:6px"></div></div>' +
+          '<div style="border-top:1px dashed #e2e8f0;margin-top:14px;padding-top:12px"><b style="font-size:13.5px">Daftar pengampu yang nilai Ujian Sabaq / Manzil santrinya belum diisi (pukul 12.00 &amp; 20.00)</b>' +
+            '<div class="muted" style="font-size:12px;margin-top:4px">Putra: Ujian Sabaq &rarr; pengampu halaqoh Subuh, Ujian Manzil &rarr; pengampu halaqoh Duha. Putri: keduanya &rarr; pengampu Sabaq. Nama pengampu diambil dari Kelola Halaqoh saat pesan dikirim. Grup tujuan &amp; santri yang dikecualikan sama dengan daftar nilai rapor di atas.</div>' +
+            '<div id="waUtStatus" class="muted" style="font-size:12.5px;margin-top:6px">Memeriksa...</div>' +
+            '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><button class="small secondary" id="waUtLihat">Lihat isi pesan saat ini</button><button class="small secondary" id="waUtKirim">Kirim sekarang (uji)</button></div>' +
+            '<div id="waUtPesan" style="font-size:13px;margin-top:6px"></div></div>' +
         '</div>' +
 
         '<div class="card"><h4 style="margin-top:0">2. Pesan otomatis yang dikirim</h4>' +
@@ -21998,6 +22003,33 @@
         }).catch(function(){ el.innerHTML = errBox('Gagal menghubungi server.'); });
       }
       muatStatusNr(false);
+      // ---- Daftar nilai ujian tahfidz (Sabaq/Manzil) belum diisi ----
+      function muatStatusUt(tampilkanPesan){
+        var el = document.getElementById('waUtStatus'); if (!el) return;
+        api('statusUjianTahfidzBelum', {oleh: STATE.user.nama}).then(function(r){
+          if (!r || !r.ok) { el.innerHTML = errBox(esc((r && r.error) || 'Status belum dapat dibaca.') + (/tidak dikenal|unknown/i.test((r && r.error) || '') ? ' Perbarui Code.gs ke versi 2026.12.14-a.' : '')); return; }
+          var ok = function(b){ return b ? '<span style="color:#16a34a">&#10003;</span>' : '<span style="color:#dc2626">&#10007;</span>'; };
+          var t = r.terakhir;
+          el.innerHTML =
+            '<div>' + ok(!r.nonaktif) + ' Jenis pesan ' + (r.nonaktif ? '<b style="color:#dc2626">dimatikan</b>' : 'aktif') + ' &middot; tujuan ' + esc(r.grup) + '</div>' +
+            '<div>Saat ini belum dinilai: Ujian Sabaq <b>' + r.kurangSabaq + '</b>, Ujian Manzil <b>' + r.kurangManzil + '</b> santri dari ' + r.jumlahSantri + ' &middot; ' + r.jumlahPengampu + ' pengampu' + (r.tanpaHalaqoh ? ' &middot; ' + r.tanpaHalaqoh + ' santri belum masuk halaqoh' : '') + '</div>' +
+            '<div style="margin-top:4px">Terakhir: ' + (t ? '<b>' + esc(t.slot) + '</b> &mdash; ' + (t.hasil === 'terkirim' ? '<span style="color:#16a34a">terkirim</span>' + (t.jumlahPengampu != null ? ' (' + t.jumlahPengampu + ' pengampu)' : '') : (t.hasil === 'dilewati' ? 'dilewati: ' + esc(t.alasan || '') : '<span style="color:#dc2626">gagal: ' + esc(t.alasan || '') + '</span>')) : 'belum pernah dikirim') + '</div>';
+          if (tampilkanPesan) document.getElementById('waUtPesan').innerHTML = '<pre style="white-space:pre-wrap;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:8px;font-size:12.5px;max-height:360px;overflow:auto">' + esc(r.pratinjau || '') + '</pre>';
+        }).catch(function(){ el.innerHTML = errBox('Gagal menghubungi server.'); });
+      }
+      muatStatusUt(false);
+      document.getElementById('waUtLihat').onclick = function(){ document.getElementById('waUtPesan').innerHTML = '<span class="muted">Menyusun daftar...</span>'; muatStatusUt(true); };
+      document.getElementById('waUtKirim').onclick = function(){
+        var btn = this, el = document.getElementById('waUtPesan');
+        if (!confirm('Kirim daftar nilai Ujian Tahfidz yang belum diisi SEKARANG ke grup WA pengajar?')) return;
+        loadingBtn(btn, 'Mengirim...');
+        api('kirimUjianTahfidzBelumSekarang', {oleh: STATE.user.nama}).then(function(r){
+          resetBtn(btn, 'Kirim sekarang (uji)');
+          el.innerHTML = r && r.ok ? (r.dilewati ? '<span style="color:#b45309">Tidak dikirim: ' + esc(r.alasan || '') + '</span>' : '<span style="color:#166534">&#9989; Terkirim ke grup (' + r.jumlahPengampu + ' pengampu).</span>')
+                                   : errBox('Gagal: ' + esc((r && r.error) || ''));
+          muatStatusUt(false);
+        }).catch(function(){ resetBtn(btn, 'Kirim sekarang (uji)'); el.innerHTML = errBox('Gagal menghubungi server.'); });
+      };
       document.getElementById('waNrLihat').onclick = function(){ document.getElementById('waNrPesan').innerHTML = '<span class="muted">Menyusun daftar...</span>'; muatStatusNr(true); };
       document.getElementById('waNrSimpanGrup').onclick = function(){
         var btn = this, el = document.getElementById('waNrPesan');
