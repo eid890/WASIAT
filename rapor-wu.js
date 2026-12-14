@@ -28,7 +28,7 @@ function renderSheet(name,data,opt={}){
  const byRow={};for(const c of sh.cells)(byRow[c[0]]=byRow[c[0]]||[]).push(c);
  let h=`<table style="width:${W}px"><colgroup>${sh.cols.map(w=>`<col style="width:${w}px">`).join('')}</colgroup>`;
  for(let r=1;r<=sh.rows.length;r++){h+=`<tr style="height:${sh.rows[r-1]}px">`;for(const c of byRow[r]||[]){const st=TPL.styles[c[4]];let v=val(c);const cw=sh.cols.slice(c[1]-1,c[1]-1+c[3]).reduce((a,b)=>a+b,0);let cls='x'+c[4],sty='';
-  if(typeof v==='number'){if(c[6]==='acct'||st.h==='general')sty='text-align:right';v=fmtNum(v,c[6],cw,st.fs)}else v=v==null?'':String(v);
+  if(typeof v==='number'){if(name==='K.KOMPETENSI'&&c[1]===3){sty='text-align:center;vertical-align:middle';v=fmtNum(v,c[6],cw,st.fs).trim()}else{if(c[6]==='acct'||st.h==='general')sty='text-align:right';v=fmtNum(v,c[6],cw,st.fs)}}else v=v==null?'':String(v);
   if(st.w)cls+=' w';else if(has[c[0]+','+(c[1]+c[3])]&&st.h!=='center')cls+=' clip';
   let inner=esc(v);if(st.w){const hh=sh.rows.slice(c[0]-1,c[0]-1+c[2]).reduce((a,b)=>a+b,0);inner=`<div class="wd" style="max-height:${hh-1}px">${inner}</div>`}
   h+=`<td class="${cls}"${c[2]>1?` rowspan="${c[2]}"`:''}${c[3]>1?` colspan="${c[3]}"`:''}${sty?` style="${sty}"`:''}>${inner}</td>`}h+='</tr>'}
