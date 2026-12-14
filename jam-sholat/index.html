@@ -327,6 +327,19 @@
     .media{ aspect-ratio:4/3; }
     .grid{ grid-template-columns:repeat(3,1fr); }
     .mosque-id .loc{ max-width:90vw; }
+    .clock{ font-size:min(13vh,21vw); }
+    .nx-name{ font-size:min(6vh,12vw); }
+    .nx-cd{ font-size:min(6.4vh,12vw); }
+    .card{ padding:10px 4px 14px; }
+    .card .name{ font-size:min(1.8vh,3.6vw); letter-spacing:.08em; }
+    .card .time{ font-size:min(5.4vh,8.6vw); }
+    .minor b{ font-size:min(3.2vh,7vw); }
+    .ticker{ margin-top:6px; }
+    .gear-btn, .lapor-btn, .install-btn{ position:absolute; }
+    html, body{ height:auto; }
+    .media{ aspect-ratio:auto; min-height:min(62vh,560px); }
+    .hk-ar{ font-size:min(4.6vh,8.4vw); line-height:1.8; }
+    .hk-id{ font-size:min(2.4vh,4.4vw); }
   }
   /* gambar / halaman PDF tegak: tampil setinggi layar, jam & hitung mundur di sampingnya */
   .ann-side{ display:none; }
@@ -339,6 +352,17 @@
   .as-cd{ font-family:var(--f-num); font-weight:800; font-variant-numeric:tabular-nums; font-size:clamp(28px,6vh,72px); color:var(--parchment); }
   .as-date{ margin-top:clamp(8px,2vh,24px); color:var(--muted); font-weight:600; font-size:clamp(12px,1.9vh,20px); line-height:1.5; }
   .ann-fullscreen.potret .ann-caption{ left:0; right:auto; width:62vw; }
+  @media (max-aspect-ratio: 1/1){
+    .ann-fullscreen.potret{ flex-direction:column; gap:2vh; padding:2vh 3vw 10vh; }
+    .ann-fullscreen.potret img{ max-width:94vw; max-height:72vh; }
+    .ann-fullscreen.potret .ann-side{ min-width:0; flex-direction:row; flex-wrap:wrap; gap:4px 14px; }
+    .ann-fullscreen.potret .as-clock{ font-size:min(7vh,14vw); }
+    .ann-fullscreen.potret .as-label{ margin-top:0; width:100%; }
+    .ann-fullscreen.potret .as-name, .ann-fullscreen.potret .as-cd{ font-size:min(4vh,8vw); }
+    .ann-fullscreen.potret .as-date{ display:none; }
+    .ann-fullscreen.potret .ann-caption{ width:100%; }
+    .ann-fullscreen.potret img{ width:auto; height:auto; }
+  }
 </style>
 
 <div class="app">
@@ -3717,6 +3741,17 @@
     };
     reader.readAsText(file); e.target.value = '';
   });
+
+  // ---- Pembaruan otomatis: layar TV/HP memuat versi terbaru sendiri (di luar waktu sholat) ----
+  const VERSI_JAM = '2026.12.14-c';
+  async function cekVersiBaru(){
+    try{
+      const t = await fetch('./?cekversi=' + Date.now(), {cache:'no-store'}).then(r=>r.ok ? r.text() : '');
+      const m = t.match(/const VERSI_JAM = '([^']+)'/);
+      if(m && m[1] !== VERSI_JAM && !prayerActive && !layarDiambil && !overlay.classList.contains('open')) location.reload();
+    }catch(e){}
+  }
+  setInterval(cekVersiBaru, 10*60*1000);
 
   loadConfig().then(()=>{
     loadAll().then(()=>{ refreshScheduleTabInfo(); setInterval(tick, 1000); pollFullSync(); setInterval(pollFullSync, 12000); });
