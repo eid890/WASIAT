@@ -328,6 +328,17 @@
     .grid{ grid-template-columns:repeat(3,1fr); }
     .mosque-id .loc{ max-width:90vw; }
   }
+  /* gambar / halaman PDF tegak: tampil setinggi layar, jam & hitung mundur di sampingnya */
+  .ann-side{ display:none; }
+  .ann-fullscreen.potret{ position:fixed !important; inset:0; z-index:40; gap:clamp(20px,4vw,80px); padding:2vh 3vw; background:radial-gradient(900px 600px at 70% 40%, rgba(31,181,138,.18), transparent 70%), #03130f; }
+  .ann-fullscreen.potret img{ max-height:96vh; max-width:58vw; border-radius:12px; box-shadow:0 20px 60px rgba(0,0,0,.55); background:#fff; }
+  .ann-fullscreen.potret .ann-side{ display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; min-width:clamp(220px,24vw,460px); gap:6px; }
+  .as-clock{ font-family:var(--f-num); font-weight:800; font-variant-numeric:tabular-nums; font-size:clamp(50px,13vh,160px); line-height:1; color:#fff; }
+  .as-label{ margin-top:clamp(10px,3vh,34px); font-weight:700; letter-spacing:.22em; text-transform:uppercase; color:var(--muted); font-size:clamp(11px,1.7vh,17px); }
+  .as-name{ font-weight:800; font-size:clamp(28px,6vh,72px); line-height:1.1; background:var(--gold-grad); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .as-cd{ font-family:var(--f-num); font-weight:800; font-variant-numeric:tabular-nums; font-size:clamp(28px,6vh,72px); color:var(--parchment); }
+  .as-date{ margin-top:clamp(8px,2vh,24px); color:var(--muted); font-weight:600; font-size:clamp(12px,1.9vh,20px); line-height:1.5; }
+  .ann-fullscreen.potret .ann-caption{ left:0; right:auto; width:62vw; }
 </style>
 
 <div class="app">
@@ -426,6 +437,7 @@
   <div id="annVideoBox" style="display:none; width:100%; height:100%; align-items:center; justify-content:center;"></div>
   <div id="annSheetBox" class="sheet-box" style="display:none;"></div>
   <div id="annInfoBox" class="info-santri-box" style="display:none;"></div>
+  <div class="ann-side" id="annSide"><div class="as-clock" id="asClock"></div><div class="as-label" id="asLabel"></div><div class="as-name" id="asName"></div><div class="as-cd" id="asCd"></div><div class="as-date" id="asDate"></div></div>
   <div class="ann-caption" id="annFullscreenCaption"></div>
 </div>
 
@@ -813,7 +825,8 @@
           <input type="text" id="tpLabel" placeholder="Jadwal Waktu Sholat">
         </div>
       </div>
-      <label class="prayer-check-row" style="margin-top:12px;"><input type="checkbox" id="tpHikmah"> <span>Tampilkan <strong>Mutiara Hikmah</strong> (ayat &amp; hadits pendek) saat panel tidak menayangkan apa pun</span></label>
+      <label class="prayer-check-row" style="margin-top:12px;"><input type="checkbox" id="tpPotret"> <span>Gambar &amp; halaman PDF <strong>tegak (portrait)</strong> tampil layar penuh setinggi layar, dengan jam di sampingnya</span></label>
+      <label class="prayer-check-row" style="margin-top:8px;"><input type="checkbox" id="tpHikmah"> <span>Tampilkan <strong>Mutiara Hikmah</strong> (ayat &amp; hadits pendek) saat panel tidak menayangkan apa pun</span></label>
       <label class="prayer-check-row" style="margin-top:8px;"><input type="checkbox" id="tpRedup"> <span>Saat layar hitam (sholat berlangsung), tampilkan tulisan redup "Sholat sedang berlangsung"</span></label>
 
       <div class="three-col" style="margin-top:6px;">
@@ -1119,8 +1132,8 @@
     $('mosqueLocInput').value = identity.loc || schedule.location || '';
     const logoEl = $('mosqueLogo'), previewEl = $('logoPreview');
     if(identity.logo){
-      logoEl.src = identity.logo; logoEl.style.display = 'block';
-      previewEl.src = identity.logo; previewEl.style.display = '';
+      logoEl.src = urlGambar(identity.logo); logoEl.style.display = 'block';
+      previewEl.src = urlGambar(identity.logo); previewEl.style.display = '';
     } else {
       logoEl.style.display = 'none'; previewEl.style.display = 'none';
     }
@@ -1136,7 +1149,31 @@
   ===================================================================== */
   let engine = { showingUntil:0, cycleIdx:0, cycleNextDue:0, current:null, subQueue:[], pendingSheetFetch:false };
 
+  // Tautan gambar Google Drive model lama (uc?export=view / file/d/...) kini ditolak Google bila
+  // dipasang di <img>. Diubah ke alamat lh3.googleusercontent.com yang masih bisa dimuat.
+  function urlGambar(u){
+    u = String(u||''); let m;
+    if((m = u.match(/drive\.google\.com\/(?:uc|open|thumbnail)\?[^#]*?\bid=([\w-]+)/)) || (m = u.match(/drive\.google\.com\/file\/d\/([\w-]+)/)))
+      return 'https://lh3.googleusercontent.com/d/' + m[1];
+    return u;
+  }
+  // Muat lebih dulu PDF & gambar supaya langsung tampil tepat waktu (PDF besar bisa butuh beberapa detik)
+  let _praMuat = '';
+  function praMuatTayangan(){
+    const items = (bannersCfg.items||[]);
+    const kunci = JSON.stringify(items.map(b=>[b.kind,b.pdfFileId||'',b.image ? b.image.slice(0,90) : '',b.dailySetId||''])) + Object.keys(dailySetsCache||{}).length;
+    if(kunci === _praMuat) return; _praMuat = kunci;
+    items.forEach(b=>{
+      if(b.kind === 'pdfbook' && b.pdfFileId) loadPdfBookDoc(b.pdfFileId).catch(()=>{});
+      else if(b.image && !b.dailySetId && !/^data:/.test(b.image)){ const i = new Image(); i.src = urlGambar(b.image); }
+      if(b.dailySetId && dailySetsCache && dailySetsCache[b.dailySetId]){
+        try{ (resolveDailyImages(b.dailySetId, b.rangeStart, b.rangeEnd, b.pagesPerDay, wibNow().iso)||[]).forEach(src=>{ const i = new Image(); i.src = urlGambar(src); }); }catch(e){}
+      }
+    });
+  }
+
   function initBannerEngine(){
+    setTimeout(praMuatTayangan, 3000);
     const now = Date.now();
     engine = { showingUntil:0, cycleIdx:0, cycleNextDue:now, current:null, subQueue:[], pendingSheetFetch:false };
     (bannersCfg.items||[]).forEach(b=>{
@@ -1256,7 +1293,7 @@
         // more pages queued for this session — show the next one immediately, no gap
         const nextSrc = engine.subQueue.shift();
         const durSec = Number(engine.current.duration) || Number(bannersCfg.duration) || 8;
-        $('annFullscreenImg').src = nextSrc;
+        $('annFullscreenImg').src = urlGambar(nextSrc);
         engine.showingUntil = nowMs + durSec*1000;
         return;
       }
@@ -1392,7 +1429,7 @@
           engine.subQueue = todayPages.slice(1); // remaining pages for today, shown back-to-back
         }
         videoBox.style.display = 'none'; videoBox.innerHTML=''; imgEl.style.display = 'block';
-        imgEl.src = imgSrc;
+        imgEl.src = urlGambar(imgSrc);
       }
       $('annFullscreenCaption').textContent = candidate.caption || candidate.title || '';
       overlayEl.classList.add('show');
@@ -1434,7 +1471,7 @@
         ? `<div style="width:90px;height:56px;border-radius:6px;flex-shrink:0;border:1px solid var(--line);background:var(--ink);display:flex;align-items:center;justify-content:center;font-size:22px;">📿</div>`
         : b.dailySetId
         ? `<div style="width:90px;height:56px;border-radius:6px;flex-shrink:0;border:1px solid var(--line);background:var(--ink);display:flex;align-items:center;justify-content:center;font-size:22px;">🗓️</div>`
-        : `<img src="${b.image}">`;
+        : `<img src="${urlGambar(b.image)}">`;
       const muteToggle = b.kind === 'video'
         ? `<label style="display:flex;align-items:center;gap:5px;font-size:12px;color:var(--muted);white-space:nowrap;"><input type="checkbox" class="bi-muted" data-idx="${idx}" ${b.muted!==false?'checked':''}> Bisu</label>`
         : '';
@@ -2373,7 +2410,7 @@
     if(!remote) return;
 
     if(remote.reports) remoteReportsCache = remote.reports;
-    if(remote.dailySets) dailySetsCache = remote.dailySets;
+    if(remote.dailySets){ dailySetsCache = remote.dailySets; setTimeout(praMuatTayangan, 1000); }
 
     if(remote.schedule && JSON.stringify(remote.schedule)!==JSON.stringify(schedule)){
       schedule = remote.schedule;
@@ -2848,7 +2885,7 @@
   // peringatan menjelang adzan, mutiara hikmah, PPT (Google Slides)
   // =====================================================================
   const DEFAULT_TAMPILAN = {
-    mediaMode:'panel', hikmah:true, offsetHijri:0, labelHeader:'Jadwal Waktu Sholat', blackoutRedup:true, lokasi:null,
+    mediaMode:'panel', potretPenuh:true, hikmah:true, offsetHijri:0, labelHeader:'Jadwal Waktu Sholat', blackoutRedup:true, lokasi:null,
     dzikir:{ aktif:true, arti:true, tampil:'panel', pagiMulai:0, pagiDurasi:45, petangMulai:0, petangDurasi:45, detik:0 },
     peringatan:{ aktif:true, menit:10, bunyi:true, tampil:'penuh', prayers:{subuh:true,duha:false,dzuhur:true,ashar:true,maghrib:true,isya:true} }
   };
@@ -3048,6 +3085,23 @@
     $('dzBar').style.width = Math.min(100, 100 * (now - dzState.mulai) / Math.max(1, dzState.sampai - dzState.mulai)).toFixed(2) + '%';
   }
   window.addEventListener('resize', ()=>{ if($('dzikirView').classList.contains('show')) pasDzikir(); });
+  // Gambar/halaman PDF tegak -> layar penuh setinggi layar (bisa dimatikan di pengaturan)
+  $('annFullscreenImg').addEventListener('load', function(){
+    const tegak = this.naturalHeight > this.naturalWidth * 1.08;
+    $('annFullscreen').classList.toggle('potret', tegak && tampilanCfg.potretPenuh !== false && this.style.display !== 'none');
+  });
+  $('annFullscreenImg').addEventListener('error', function(){ $('annFullscreen').classList.remove('potret'); });
+  function perbaruiSisiTayangan(jamTeks, nx, sisa, besok){
+    const ann = $('annFullscreen');
+    if(!ann.classList.contains('show') || $('annFullscreenImg').style.display === 'none'){ ann.classList.remove('potret'); return; }
+    if(!ann.classList.contains('potret')) return;
+    $('asClock').textContent = jamTeks.slice(0,5);
+    $('asLabel').textContent = nx.key === 'duha' ? 'Menuju waktu' : 'Menuju adzan';
+    $('asName').textContent = nx.label + ' ' + nx.teks;
+    $('asCd').textContent = fmtJMS(sisa);
+    $('asDate').innerHTML = esc($('masehiDate').textContent) + '<br>' + esc($('hijriDate').textContent);
+  }
+  function esc(t){ return String(t==null?'':t).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
 
   // ---- PPT lewat Google Slides ----
   function urlSematSlides(url, detik){
@@ -3063,7 +3117,7 @@
   function renderTampilanUI(){
     const T = tampilanCfg, D = T.dzikir, P = T.peringatan;
     if(!$('tpMedia')) return;
-    $('tpMedia').value = T.mediaMode; $('tpHikmah').checked = !!T.hikmah; $('tpLabel').value = T.labelHeader || '';
+    $('tpMedia').value = T.mediaMode; $('tpPotret').checked = T.potretPenuh !== false; $('tpHikmah').checked = !!T.hikmah; $('tpLabel').value = T.labelHeader || '';
     $('tpHijri').value = Number(T.offsetHijri)||0; $('tpRedup').checked = T.blackoutRedup !== false;
     const lok = lokasiMasjid(); $('tpLintang').value = lok.lintang.toFixed(5); $('tpBujur').value = lok.bujur.toFixed(5);
     $('tpDzAktif').checked = !!D.aktif; $('tpDzTampil').value = D.tampil; $('tpDzArti').checked = D.arti !== false;
@@ -3090,7 +3144,7 @@
   }
   function bacaTampilanForm(){
     const T = gabungTampilan(tampilanCfg);
-    T.mediaMode = $('tpMedia').value; T.hikmah = $('tpHikmah').checked; T.labelHeader = $('tpLabel').value.trim();
+    T.mediaMode = $('tpMedia').value; T.potretPenuh = $('tpPotret').checked; T.hikmah = $('tpHikmah').checked; T.labelHeader = $('tpLabel').value.trim();
     T.offsetHijri = Math.max(-3, Math.min(3, Number($('tpHijri').value)||0)); T.blackoutRedup = $('tpRedup').checked;
     const la = parseFloat($('tpLintang').value), bu = parseFloat($('tpBujur').value);
     T.lokasi = (isFinite(la) && isFinite(bu) && Math.abs(la) <= 90 && Math.abs(bu) <= 180) ? {lintang:la, bujur:bu} : null;
@@ -3210,6 +3264,7 @@
     const nowMs = Date.now();
     const nowHM = `${pad2(now.h)}:${pad2(now.m)}`;
     bannerTick(nowMs, nowHM, now.day, now.iso);
+    perbaruiSisiTayangan(jamTeks, nx, sisa, besok);
   }
 
 
