@@ -21,7 +21,10 @@ const tv=(sh,ref)=>TV[sh][ref];
 function fmtNum(v,fmt,colW,fs){if(fmt==='acct'){const r=Math.round(v);return r===0?'-  ':r.toLocaleString('id-ID')+' '}
  if(Number.isInteger(v))return String(v);const maxc=Math.max(3,Math.floor((colW-4)/(fs*96/72*.52)));let d=9;let s;do{s=String(+v.toFixed(d))}while(s.length>maxc&&--d>0);return String(+v.toFixed(d)).replace('.',',')}
 function renderSheet(name,data,opt={}){
- const sh=TPL.sheets[name];const W=sh.cols.reduce((a,b)=>a+b,0),Hh=sh.rows.reduce((a,b)=>a+b,0);
+ let sh=TPL.sheets[name];
+ /* Pengembangan diri: baris 8-9 diberi bingkai bila kegiatan yang ditampilkan lebih dari 3 */
+ if(name==='PENG.DIRI'&&data.__pdN>3){const n=4+data.__pdN;sh=Object.assign({},sh,{rows:sh.rows.map((h,i)=>i>=7&&i<n?26:h),cells:sh.cells.map(c=>(c[0]>7&&c[0]<=n)?(c[1]===1?[c[0],1,1,1,29,'',c[6]]:c[1]===2?[c[0],2,1,4,30,'',c[6]]:null):c).filter(Boolean)})}
+ const W=sh.cols.reduce((a,b)=>a+b,0),Hh=sh.rows.reduce((a,b)=>a+b,0);
  const [ml,mt,mr,mb]=sh.margin.map(x=>x*96);const pw=793.7,ph=1122.5;let s=Math.min(sh.scale,(pw-ml-mr)/W,(ph-mt-mb)/Hh);
  const val=c=>{const ref=col(c[1])+c[0];return ref in data?data[ref]:c[5]};
  const has={};for(const c of sh.cells){const v=val(c);if(v!=null&&String(v).trim()!=='')has[c[0]+','+c[1]]=1}
@@ -46,7 +49,7 @@ function renderSheet(name,data,opt={}){
 const SLOT=[];[[13,18,7,9,'A'],[20,26,14,16,'B'],[28,29,22,24,'C']].forEach(([a,b,k,inp,g])=>{for(let r=a;r<=b;r++)SLOT.push({hal:r,komp:k+(r-a),inp:inp+(r-a),kel:g})});
 const KEL={A:tv('RAPORT HAL 1','B12'),B:tv('RAPORT HAL 1','B19'),C:tv('RAPORT HAL 1','B27')};
 const ID_ROWS=[[5,'nama','Nama lengkap'],[6,'nis','Nomor Induk Lokal'],[7,'nisn','NISN'],[8,'ttl','Tempat / tanggal lahir'],[9,'jk','Jenis kelamin'],[10,'agama','Agama'],[11,'anakKe','Anak ke'],[12,'statusKel','Status keluarga'],[13,'ijazahAsal','Ijazah sebelumnya'],[14,'tahunIjazah','Tahun'],[15,'noIjazah','Nomor ijazah'],[16,'ayah','Nama ayah'],[17,'pekAyah','Pekerjaan ayah'],[18,'alamatAyah','Alamat ayah'],[19,'hasilAyah','Penghasilan ayah'],[20,'ibu','Nama ibu'],[21,'pekIbu','Pekerjaan ibu'],[22,'alamatIbu','Alamat ibu'],[23,'hasilIbu','Penghasilan ibu']];
-const PD_ROWS=[5,6,7],ASP_ROWS=[21,22,23,24,25],PRES_ROWS=[10,11,12,13,14,15,16,17,18,19,20];
+const PD_ROWS=[5,6,7,8,9],ASP_ROWS=[21,22,23,24,25],PRES_ROWS=[10,11,12,13,14,15,16,17,18,19,20];
 const ASPEK=ASP_ROWS.map(r=>tv('PENG.DIRI','A'+r));
 const DESK_OPT=['Sangat Baik, Perlu Pertahankan','Sangat Baik, Perlu Pertahankan dan Tingkatkan Belajar','Baik, Perlu Pertahankan dan Tingkatkan Belajar','Baik','Cukup','Kurang'];
 const PRIB_OPT=['Sangat Baik','Baik','Cukup','Kurang'];
@@ -98,7 +101,7 @@ function pageData(name,s){const d={},p=P(),l=L();
   SLOT.forEach((sl,i)=>{const m=S.mapel[i],n=s.nilai[i]||{};const r=sl.hal;d['B'+r]=m.nama;d['C'+r]=num(m.kkm)??m.kkm;d['D'+r]=num(m.skk)??m.skk;d['E'+r]=num(n.p)??'';d['F'+r]=huruf(n.p);d['G'+r]=num(n.k)??'';d['H'+r]=huruf(n.k);d['I'+r]=sikap(n.s)});
   d.D41=l.kepala;d.D42='NIY. '+l.niyKepala;d.G41=p.wali;d.G42='NIY: '+p.niyWali;break;
  case 'K.KOMPETENSI':{let sum=0,any=false;SLOT.forEach((sl,i)=>{const a=avgSlot(s,i);d['B'+sl.komp]=S.mapel[i].nama;d['C'+sl.komp]=a??'';d['D'+sl.komp]=deskK(a);if(a!=null){sum+=a;any=true}});d.C24=any?sum:'';break}
- case 'PENG.DIRI':PD_ROWS.forEach((r,i)=>{d['A'+r]=S.kegiatan[i]||'';d['B'+r]=s.pd[i]||''});d.B13=num(s.hadir.s)??'';d.B14=num(s.hadir.i)??'';d.B15=num(s.hadir.a)??'';ASP_ROWS.forEach((r,i)=>d['B'+r]=s.pribadi[i]||'');d.C33=l.kepala;d.C34='NIY. '+l.niyKepala;d.D33=p.wali;d.D34='NIY: '+p.niyWali;break;
+ case 'PENG.DIRI':if(Array.isArray(s.kegiatanTampil)){const kg=s.kegiatanTampil.slice(0,PD_ROWS.length);PD_ROWS.forEach((r,i)=>{d['A'+r]=kg[i]?kg[i].nama:'';d['B'+r]=kg[i]?kg[i].ket:''});d.__pdN=Math.max(3,kg.length)}else PD_ROWS.forEach((r,i)=>{d['A'+r]=S.kegiatan[i]||'';d['B'+r]=s.pd[i]||''});d.B13=num(s.hadir.s)??'';d.B14=num(s.hadir.i)??'';d.B15=num(s.hadir.a)??'';ASP_ROWS.forEach((r,i)=>d['B'+r]=s.pribadi[i]||'');d.C33=l.kepala;d.C34='NIY. '+l.niyKepala;d.D33=p.wali;d.D34='NIY: '+p.niyWali;break;
  case 'PRESTASI':d.C4=': '+s.nama;d.C5=': '+l.nama;d.C6=': '+s.nis;d.C7=': '+s.nisn;PRES_ROWS.forEach((r,i)=>{const x=s.prestasi[i]||{};d['B'+r]=x.item||'';d['C'+r]=x.ket||''});break;
  case 'PINDAH SEKOLAH':d.B4=': '+s.nama;d.B5=': '+l.nama;d.B6=': '+s.nis;d.B7=': '+s.nisn;[11,15].forEach((r,i)=>{const m=s.mutasi[i]||{};d['A'+r]=m.kelas||'';d['B'+r]=m.alasan||''});break;
  }return d}

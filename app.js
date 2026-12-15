@@ -328,7 +328,7 @@
   // MEMASTIKAN versi mana yang sedang berjalan di HP -- bukan menebak. Kalau angka
   // ini tidak berubah setelah upload, berarti berkasnya belum sampai atau browser
   // masih memakai salinan lama.
-  var VERSI_APP = '2026.12.15-a';
+  var VERSI_APP = '2026.12.15-b';
   var root = document.getElementById('absensi-app');
   var STATE = { user: null, pengaturan: {NamaPesantren:'Pondok Pesantren', LogoURL:'', WarnaTema:'#0d9488'} };
 
@@ -5957,6 +5957,7 @@
     var h = s.hadir || {s:0,i:0,a:0}, hu = isi.hadir || {};
     o.hadir = {s: hu.s !== undefined && hu.s !== '' ? Number(hu.s) : h.s, i: hu.i !== undefined && hu.i !== '' ? Number(hu.i) : h.i, a: hu.a !== undefined && hu.a !== '' ? Number(hu.a) : h.a};
     o.pd = Object.assign({}, isi.pd || {});
+    o.kegiatanTampil = rwuKegiatanSantri(a, R.bawaan(), idn.jk || s.jk, isi).filter(function(k){ return k.tampil; }).map(function(k){ return {nama: k.nama, ket: k.ket}; });
     o.pribadi = {}; R.ASPEK.forEach(function(x, i){ o.pribadi[i] = (isi.pribadi || {})[i] || 'Baik'; });
     o.prestasi = cfg.prestasiDef.map(function(item, i){ var x = (isi.prestasi || [])[i] || {}; return {item: x.item != null && x.item !== '' ? x.item : item, ket: x.ket || ''}; });
     // Tasmi' terisi otomatis dari nilai tasmi' terakhir bila belum diisi
@@ -5975,6 +5976,22 @@
         tglIdentitas: a.tglIdentitas || b.periode.tglIdentitas } };
   }
   function normNamaRwu(x){ return String(x||'').toLowerCase().replace(/[^a-z0-9]/g,''); }
+  // Daftar kegiatan pengembangan diri / ekskul + untuk siapa ditampilkan (putra / putri)
+  function rwuDaftarKegiatan(a, b){
+    if (a && Array.isArray(a.kegiatanDaftar) && a.kegiatanDaftar.length) return a.kegiatanDaftar.filter(function(k){ return k && k.nama; });
+    return (b.kegiatan || []).filter(Boolean).map(function(n){ return {nama: n, putra: true, putri: true}; });
+  }
+  function rwuPutri(jk){ return /perem|wanita|putri|^p$/i.test(String(jk||'').trim()); }
+  // Kegiatan per santri: tampil = centang di isian santri, bila belum pernah diatur ikut jenis kelamin
+  function rwuKegiatanSantri(a, b, jk, isi){
+    isi = isi || {}; var putri = rwuPutri(jk), lama = b.kegiatan || [];
+    return rwuDaftarKegiatan(a, b).map(function(k){
+      var t = isi.pdTampil && Object.prototype.hasOwnProperty.call(isi.pdTampil, k.nama) ? !!isi.pdTampil[k.nama] : !!(putri ? k.putri : k.putra);
+      var ket = (isi.pdNama || {})[k.nama];
+      if (ket == null) { var j = lama.indexOf(k.nama); ket = j >= 0 ? ((isi.pd || {})[j] || '') : ''; }
+      return {nama: k.nama, tampil: t, ket: ket};
+    });
+  }
 
   // ---- Halaman Rapor Santri: dua jenis rapor yang bisa dipilih -------------------------
   //  * K13  = Rapor PK PPS Wustha (format Aplikasi Rapor Santri WU, mesin /rapor-wu.js)
@@ -6114,7 +6131,8 @@
       '<details open><summary style="cursor:pointer;font-weight:700;margin:10px 0 6px">3. Ketidakhadiran</summary><p class="muted" style="font-size:12px;margin:0 0 6px">Otomatis: sakit '+s.hadir.s+', izin '+s.hadir.i+', tanpa keterangan '+s.hadir.a+' hari (dari '+s.hadir.hariMaghrib+' hari catatan Halaqoh Maghrib, '+s.hadir.hariAsrama+' hari absensi asrama'+(s.hadir.bentrok ? ', '+s.hadir.bentrok+' hari berbeda &rarr; dipakai Halaqoh Maghrib' : '')+'). Kosongkan untuk memakai angka otomatis.</p><div class="grid2">' +
         [['s','Sakit'],['i','Izin'],['a','Tanpa keterangan']].map(function(x){ return '<div><label>'+x[1]+'</label><input class="reH" data-f="'+x[0]+'" type="number" min="0" placeholder="'+s.hadir[x[0]]+'" value="'+esc(((isi.hadir||{})[x[0]])==null?'':(isi.hadir||{})[x[0]])+'"></div>'; }).join('') + '</div></details>' +
       '<details open><summary style="cursor:pointer;font-weight:700;margin:10px 0 6px">4. Pengembangan diri &amp; kepribadian</summary><div class="grid2">' +
-        cfg.kegiatan.map(function(k, i){ return k ? '<div><label>'+esc(k)+'</label><input class="rePd" data-i="'+i+'" list="reDesk" value="'+esc((isi.pd||{})[i]||'')+'"></div>' : ''; }).join('') +
+        '<div style="grid-column:1/-1"><p class="muted" style="font-size:12px;margin:0 0 4px">Centang kegiatan / ekskul yang <b>ditampilkan di rapor</b> santri ini (maks. 5). Bawaannya mengikuti jenis kelamin; daftar kegiatan diatur di Pengaturan Rapor.</p></div>' +
+        rwuKegiatanSantri(ctx.aturan, R.bawaan(), idn.jk || s.jk, isi).map(function(k){ return '<div><label style="display:flex;align-items:center;gap:6px"><input type="checkbox" class="rePdT" data-n="'+esc(k.nama)+'"'+(k.tampil?' checked':'')+' style="width:auto;margin:0"> '+esc(k.nama)+'</label><input class="rePdN" data-n="'+esc(k.nama)+'" list="reDesk" value="'+esc(k.ket)+'"></div>'; }).join('') +
         R.ASPEK.map(function(x, i){ return '<div><label>'+esc(x)+'</label><input class="rePr" data-i="'+i+'" list="rePrib" value="'+esc(o.pribadi[i])+'"></div>'; }).join('') + '</div>' + dl('reDesk', R.DESK_OPT) + dl('rePrib', R.PRIB_OPT) + '</details>' +
       '<details><summary style="cursor:pointer;font-weight:700;margin:10px 0 6px">5. Catatan prestasi</summary><div style="overflow-x:auto"><table>' +
         o.prestasi.map(function(x, i){ return '<tr><td><input class="rePsI" data-i="'+i+'" value="'+esc(x.item)+'"></td><td><input class="rePsK" data-i="'+i+'" list="rePres" value="'+esc(x.ket)+'"></td></tr>'; }).join('') + '</table></div>' + dl('rePres', R.PRES_OPT) +
@@ -6135,7 +6153,9 @@
       var baru = {nilai:{}, hadir:{}, pd:{}, pribadi:{}, prestasi:[], mutasi:[]};
       q('.reN').forEach(function(x){ if (x.value !== '') (baru.nilai[x.dataset.i] = baru.nilai[x.dataset.i] || {})[x.dataset.f] = Number(x.value); });
       q('.reH').forEach(function(x){ if (x.value !== '') baru.hadir[x.dataset.f] = Number(x.value); });
-      q('.rePd').forEach(function(x){ baru.pd[x.dataset.i] = x.value.trim(); });
+      baru.pd = Object.assign({}, isi.pd || {}); baru.pdTampil = {}; baru.pdNama = {};
+      q('.rePdT').forEach(function(x){ baru.pdTampil[x.dataset.n] = x.checked; });
+      q('.rePdN').forEach(function(x){ baru.pdNama[x.dataset.n] = x.value.trim(); });
       q('.rePr').forEach(function(x){ baru.pribadi[x.dataset.i] = x.value.trim(); });
       q('.rePsI').forEach(function(x, i){ baru.prestasi[i] = {item: x.value.trim(), ket: q('.rePsK')[i].value.trim()}; });
       q('.reMk').forEach(function(x, i){ baru.mutasi[i] = {kelas: x.value.trim(), alasan: q('.reMa')[i].value.trim()}; });
@@ -6180,6 +6200,12 @@
     });
   }
 
+  function rwuBarisKegiatan(k){
+    return '<tr><td><input class="raKgN" value="'+esc(k.nama||'')+'" placeholder="mis. Tata Boga"></td>' +
+      '<td style="text-align:center"><input type="checkbox" class="raKgPa"'+(k.putra?' checked':'')+' style="width:auto"></td>' +
+      '<td style="text-align:center"><input type="checkbox" class="raKgPi"'+(k.putri?' checked':'')+' style="width:auto"></td>' +
+      '<td><button class="small secondary raKgHapus" type="button" title="Hapus">&#10005;</button></td></tr>';
+  }
   function aturRaporWU(info, selesai){
     var R = window.RaporWU, b = R.bawaan(), a = JSON.parse(JSON.stringify(info.aturan || {}));
     var L = Object.assign({}, b.lembaga, a.lembaga || {});
@@ -6196,8 +6222,14 @@
         mp.map(function(m, i){ return '<tr><td><input class="raN" data-i="'+i+'" value="'+esc(m.nama)+'"></td><td><input class="raK" data-i="'+i+'" value="'+esc(m.kkm)+'" style="width:60px"></td><td><input class="raQ" data-i="'+i+'" value="'+esc(m.skk)+'" style="width:60px"></td><td>'+opsiSumber(i, m.nama)+'</td></tr>'; }).join('') + '</table></div>' +
       '<h4>Tulisan kelas di rapor &amp; NIY wali kelas</h4><p class="muted" style="font-size:12px">Kelas mana yang memakai rapor K13 diatur lewat tombol "Jenis rapor per kelas". Kolom teks = tulisan kelas di rapor, contoh "2 (Dua)"; kosongkan untuk otomatis (7&rarr;1, 8&rarr;2, 9&rarr;3).</p><div class="grid2">' +
         info.kelas.filter(function(k){ return rkmJenisKelas(info, k) === 'k13'; }).map(function(k){ return '<div><label>Kelas '+esc(k)+'</label><input class="raKl" data-k="'+esc(k)+'" value="'+esc((a.kelasLabel||{})[k]||'')+'" placeholder="'+esc(rwuLabelKelas({}, k))+'"></div>'; }).join('') + '</div>' +
+      '<h4>Pengembangan diri / ekskul</h4><p class="muted" style="font-size:12px;margin:0 0 6px">Centang untuk siapa kegiatan ditampilkan di rapor. Wali kelas masih bisa menampilkan / menyembunyikan per santri. Rapor memuat maks. 5 kegiatan.</p>' +
+        '<div style="overflow-x:auto"><table id="raKgTabel"><tr><th>Nama kegiatan</th><th>Putra</th><th>Putri</th><th></th></tr>' +
+        rwuDaftarKegiatan(a, b).map(function(k){ return rwuBarisKegiatan(k); }).join('') + '</table></div>' +
+        '<button class="small secondary" id="raKgTambah" type="button" style="margin-top:6px">+ Tambah kegiatan</button>' +
       '<label style="margin-top:8px">NIY wali kelas (satu per baris: Nama = NIY)</label><textarea id="raNiy" rows="4">'+esc(Object.keys(a.niyTampil||{}).map(function(n){ return n + ' = ' + a.niyTampil[n]; }).join('\n'))+'</textarea>';
     var m = keuModal(html, 820);
+    m.el.querySelector('#raKgTambah').onclick = function(){ var t = m.el.querySelector('#raKgTabel tbody') || m.el.querySelector('#raKgTabel'); t.insertAdjacentHTML('beforeend', rwuBarisKegiatan({nama:'', putra:true, putri:true})); t.lastElementChild.querySelector('.raKgN').focus(); };
+    m.el.addEventListener('click', function(e){ var x = e.target.closest('.raKgHapus'); if (x) x.closest('tr').remove(); });
     m.el.querySelector('#raSimpan').onclick = function(){
       var q = function(sel){ return Array.prototype.slice.call(m.el.querySelectorAll(sel)); }, btn = this;
       var lem = {}; q('.raL').forEach(function(x){ lem[x.dataset.k] = x.value.trim(); });
@@ -6206,7 +6238,8 @@
       var kl = Object.assign({}, a.kelasLabel || {}); q('.raKl').forEach(function(x){ if (x.value.trim()) kl[x.dataset.k] = x.value.trim(); else delete kl[x.dataset.k]; });
       var baru = { lembaga: lem, tglIdentitas: m.el.querySelector('#raTgl').value.trim(), opsi: {huruf: m.el.querySelector('#raHuruf').value},
         mapel: q('.raN').map(function(x, i){ return {nama: x.value.trim(), kkm: q('.raK')[i].value.trim(), skk: q('.raQ')[i].value.trim()}; }),
-        sumber: q('.raS').map(function(x){ return x.value; }), kelasLabel: kl, niy: niy, niyTampil: niyTampil };
+        sumber: q('.raS').map(function(x){ return x.value; }), kelasLabel: kl, niy: niy, niyTampil: niyTampil,
+        kegiatanDaftar: q('#raKgTabel tr').map(function(tr){ var n = tr.querySelector('.raKgN'); return n && n.value.trim() ? {nama: n.value.trim(), putra: tr.querySelector('.raKgPa').checked, putri: tr.querySelector('.raKgPi').checked} : null; }).filter(Boolean) };
       baru = Object.assign({}, a, baru);
       loadingBtn(btn, 'Menyimpan...');
       apiPrm('raporWuAtur', {aturan: baru}).then(function(r){
