@@ -328,7 +328,7 @@
   // MEMASTIKAN versi mana yang sedang berjalan di HP -- bukan menebak. Kalau angka
   // ini tidak berubah setelah upload, berarti berkasnya belum sampai atau browser
   // masih memakai salinan lama.
-  var VERSI_APP = '2026.12.15-c';
+  var VERSI_APP = '2026.12.15-d';
   var root = document.getElementById('absensi-app');
   var STATE = { user: null, pengaturan: {NamaPesantren:'Pondok Pesantren', LogoURL:'', WarnaTema:'#0d9488'} };
 
@@ -5905,6 +5905,18 @@
     if (cocok.length) return cocok[0];
     return i === 13 ? '#hafalan' : '';
   }
+  // Per santri: bila mapel sumber tidak punya nilai untuk santri ini (mis. guru putri memakai nama
+  // mapel lain seperti "Al Qur'an/Tahsin"), pakai mapel WASIAT lain yang cocok dan sudah berisi nilai.
+  function rwuSumberSantri(aturan, i, mapelWasiat, namaSlot, nilai){
+    var src = rwuSumber(aturan, i, mapelWasiat, namaSlot);
+    var ada = function(m){ var n = nilai && nilai[m]; return !!(n && (n.p != null || n.k != null || n.s != null)); };
+    if (!nilai || src === '#hafalan' || (src && ada(src))) return src;
+    var al = (RWU_ALIAS[i] || []).concat([rwuKunci(namaSlot)]);
+    var calon = Object.keys(nilai).filter(ada), k;
+    var pas = calon.filter(function(m){ k = rwuKunci(m); return al.some(function(a){ return k === a; }); });
+    if (!pas.length) pas = calon.filter(function(m){ k = rwuKunci(m); return al.some(function(a){ return a.length > 3 && (k.indexOf(a) === 0 || a.indexOf(k) === 0); }); });
+    return pas.length ? pas[0] : src;
+  }
   function rwuLabelKelas(aturan, kelas){
     var l = (aturan.kelasLabel || {})[kelas]; if (l) return l;
     var n = parseInt(String(kelas).replace(/\D/g,''), 10), kata = ['','Satu','Dua','Tiga','Empat','Lima','Enam'];
@@ -5939,7 +5951,7 @@
     o.foto = idn.foto || '';
     o.nilai = {};
     cfg.mapel.forEach(function(m, i){
-      var src = rwuSumber(a, i, ctx.mapelWasiat, m.nama), auto = {};
+      var src = rwuSumberSantri(a, i, ctx.mapelWasiat, m.nama, s.nilai), auto = {};
       if (src === '#hafalan') auto = {p: s.tahfidz, k: s.tahfidz, s: s.tahfidz};
       else if (src && s.nilai[src]) auto = s.nilai[src];
       // Tahfizh: Manzil 40% + Sabaq 30% + setoran harian 20% + kehadiran 10% (pengaturan Ujian Tahfidz)
