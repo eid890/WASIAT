@@ -328,7 +328,7 @@
   // MEMASTIKAN versi mana yang sedang berjalan di HP -- bukan menebak. Kalau angka
   // ini tidak berubah setelah upload, berarti berkasnya belum sampai atau browser
   // masih memakai salinan lama.
-  var VERSI_APP = '2026.12.15-b';
+  var VERSI_APP = '2026.12.15-c';
   var root = document.getElementById('absensi-app');
   var STATE = { user: null, pengaturan: {NamaPesantren:'Pondok Pesantren', LogoURL:'', WarnaTema:'#0d9488'} };
 
@@ -5949,6 +5949,9 @@
           auto = Object.assign({}, auto, {p: nTahfidz, k: nTahfidz});
           if (auto.s == null) auto.s = nTahfidz;
         }
+        // Nilai sikap dari Rekap Nilai Tahfidz (pengampu) menggantikan nilai sikap otomatis
+        var skT = isi.tahfidzSikap;
+        if (skT !== undefined && skT !== null && skT !== '' && !isNaN(Number(skT))) auto = Object.assign({}, auto, {s: Number(skT)});
       }
       var ub = (isi.nilai || {})[i] || {};
       var ambil = function(f){ var v = ub[f]; if (v !== undefined && v !== '' && v !== null) return Number(v); return auto[f] == null ? '' : Math.round(auto[f]); };
@@ -6121,7 +6124,7 @@
     var inp = function(id, v, extra){ return '<input id="'+id+'" value="'+esc(v == null ? '' : v)+'" '+(extra||'')+'>'; };
     var dl = function(id, list){ return '<datalist id="'+id+'">'+list.map(function(x){ return '<option value="'+esc(x)+'">'; }).join('')+'</datalist>'; };
     var lbl = {nama:'Nama lengkap',nis:'Nomor Induk Lokal',nisn:'NISN',ttl:'Tempat / tanggal lahir',jk:'Jenis kelamin',agama:'Agama',anakKe:'Anak ke',statusKel:'Status keluarga',ijazahAsal:'Ijazah sebelumnya',tahunIjazah:'Tahun ijazah',noIjazah:'Nomor ijazah',ayah:'Nama ayah',pekAyah:'Pekerjaan ayah',alamatAyah:'Alamat ayah',hasilAyah:'Penghasilan ayah',ibu:'Nama ibu',pekIbu:'Pekerjaan ibu',alamatIbu:'Alamat ibu',hasilIbu:'Penghasilan ibu'};
-    var auto = rwuSantriCetak(R, Object.assign({}, ctx), Object.assign({}, s, {isian: {tahfidzPlus: isi.tahfidzPlus}}));
+    var auto = rwuSantriCetak(R, Object.assign({}, ctx), Object.assign({}, s, {isian: {tahfidzPlus: isi.tahfidzPlus, tahfidzSikap: isi.tahfidzSikap}}));
     var html = '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><b>'+esc(s.nama)+'</b><span><button class="small" id="reSimpan">&#128190; Simpan</button> <button class="small secondary" id="reCetak">&#128424;&#65039; Pratinjau / cetak</button> <button class="small secondary" data-tutup>Tutup</button></span></div><div id="rePesan"></div>' +
       '<details open><summary style="cursor:pointer;font-weight:700;margin:10px 0 6px">1. Identitas (Buku Induk)</summary><p class="muted" style="font-size:12px;margin:0 0 6px">Diisi sekali, dipakai setiap semester.'+(s.induk ? '' : (s.ppdb ? ' Terisi awal dari formulir SPMB.' : ''))+'</p><div class="grid2">' +
         R.ID_ROWS.map(function(r){ return '<div><label>'+esc(lbl[r[1]]||r[2])+'</label>'+inp('reId_'+r[1], idn[r[1]])+'</div>'; }).join('') +
@@ -6803,6 +6806,7 @@
       var u = ubah[s.nisn] || {};
       if (f in u) return u[f] === '' ? null : Number(u[f]);
       if (f === 'plus') return s.plus;
+      if (f === 'sikap') return s.sikap;
       return s[f] && s[f].total != null ? s[f].total : null;
     }
     function hitung(s){
@@ -6820,10 +6824,10 @@
     function sel(s, f, kunci){
       var v = nilaiSel(s, f), ket = '';
       var x = s[f];
-      if (f !== 'plus' && x && x.soal) ket = ' title="Nilai dari ' + x.soal + ' soal (Ujian Tahfidz). Bila diubah di sini, rincian per soal diganti nilai langsung."';
+      if (f !== 'plus' && f !== 'sikap' && x && x.soal) ket = ' title="Nilai dari ' + x.soal + ' soal (Ujian Tahfidz). Bila diubah di sini, rincian per soal diganti nilai langsung."';
       return '<input class="rntIn" data-n="' + esc(s.nisn) + '" data-f="' + f + '" type="number" min="0" max="100" step="any" inputmode="decimal" style="width:72px;margin:0;padding:6px;text-align:center' +
         ((s.nisn in ubah) && (f in ubah[s.nisn]) ? ';background:#fef9c3' : '') + '" value="' + (v == null ? '' : v) + '"' + (kunci ? ' disabled' : '') + ket + '>' +
-        (f !== 'plus' && x && x.soal ? '<div class="muted" style="font-size:10.5px">' + x.soal + ' soal</div>' : '');
+        (f !== 'plus' && f !== 'sikap' && x && x.soal ? '<div class="muted" style="font-size:10.5px">' + x.soal + ' soal</div>' : '');
     }
     function gambar(){
       var B = ujtBobot(D.atur), kunci = D.atur.terkunci && !D.staf, list = terlihat();
@@ -6836,22 +6840,24 @@
           '<td style="text-align:center">' + (s.setoran == null ? '<span class="muted">-</span>' : '<b>' + ujtAngka(s.setoran) + '</b><div class="muted" style="font-size:10.5px">' + s.jumlahSetoran + ' setoran</div>') + '</td>' +
           '<td style="text-align:center">' + (hd ? '<b>' + ujtAngka(hd.persen) + '%</b><div class="muted" style="font-size:10.5px">' + hd.hadir + '/' + hd.total + '</div>' : '<span class="muted">-</span>') + '</td>' +
           '<td>' + sel(s, 'plus', false) + '</td>' +
+          '<td>' + sel(s, 'sikap', !('sikap' in s)) + '</td>' +
           '<td class="rntAkhir" style="text-align:center;min-width:90px">' + (h.akhir == null ? '<span class="muted">-</span>' : '<b style="font-size:15px">' + Math.round(h.akhir) + '</b><div class="muted" style="font-size:10.5px">' + ujtAngka(h.akhir) + ' &middot; ' + predikat(h.akhir) + '</div>') + '</td></tr>';
       }).join('');
       c.innerHTML = '<div class="card">' +
         '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">' + judul +
           '<div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="small secondary" id="rntCsv">&#11015;&#65039; Excel</button><button type="button" class="small secondary" id="rntMuat">&#8635; Muat ulang</button></div></div>' +
         '<p class="muted" style="font-size:12.5px;margin:6px 0">' + esc(D.semester && D.semester.nama || '') + ' &middot; Nilai akhir = Manzil ' + B.manzil + '% + Sabaq ' + B.sabaq + '% + Setoran harian ' + B.setoran + '% + Kehadiran ' + B.hadir + '% + nilai perbaikan (maks. 100). Sama dengan nilai Tahfizh di rapor.</p>' +
-        (kunci ? warnBox('Penilaian ujian sudah dikunci Admin: nilai Manzil & Sabaq tidak bisa diubah. Nilai perbaikan tetap bisa diisi.') : '') +
+        (D.santri.length && !('sikap' in D.santri[0]) ? warnBox('Kolom Sikap belum aktif di server. Admin perlu memperbarui Code.gs ke versi 2026.12.15-c.') : '') +
+        (kunci ? warnBox('Penilaian ujian sudah dikunci Admin: nilai Manzil & Sabaq tidak bisa diubah. Nilai perbaikan dan sikap tetap bisa diisi.') : '') +
         '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0">' +
           '<select id="rntGrup" style="margin:0;width:auto;max-width:240px">' + opsi + '</select>' +
           '<input id="rntCari" placeholder="Cari nama santri..." value="' + esc(cari) + '" style="margin:0;flex:1;min-width:160px"></div>' +
-        '<div style="overflow-x:auto"><table class="tabel-rnt"><tr><th>No</th><th>Santri</th><th>Ujian Manzil</th><th>Ujian Sabaq</th><th>Rata-rata setoran</th><th>Kehadiran</th><th>Perbaikan (+)</th><th>Nilai akhir</th></tr>' +
-          (baris || '<tr><td colspan="8" class="muted">Tidak ada santri.</td></tr>') + '</table></div>' +
+        '<div style="overflow-x:auto"><table class="tabel-rnt"><tr><th>No</th><th>Santri</th><th>Ujian Manzil</th><th>Ujian Sabaq</th><th>Rata-rata setoran</th><th>Kehadiran</th><th>Perbaikan (+)</th><th title="Nilai sikap Tahfizh di rapor (0-100). Kosong = mengikuti nilai akhir.">Sikap</th><th>Nilai akhir</th></tr>' +
+          (baris || '<tr><td colspan="9" class="muted">Tidak ada santri.</td></tr>') + '</table></div>' +
         '<div style="position:sticky;bottom:0;background:#fff;padding:8px 0;display:flex;gap:8px;align-items:center;flex-wrap:wrap;border-top:1px solid #e2e8f0;margin-top:8px">' +
           '<button type="button" id="rntSimpan"' + (jmlUbah ? '' : ' disabled') + '>&#128190; Simpan perubahan' + (jmlUbah ? ' (' + jmlUbah + ' santri)' : '') + '</button>' +
           '<span id="rntPesan" style="font-size:13px"></span></div>' +
-        '<p class="muted" style="font-size:12px;margin-top:6px">Setoran harian & kehadiran dihitung otomatis dari menu Isi Hafalan. Nilai Manzil/Sabaq yang diketik di sini menggantikan nilai ujian per soal (bila ada). Bila wali kelas mengetik nilai Tahfizh langsung di rapor, angka rapor itulah yang dipakai.</p>' +
+        '<p class="muted" style="font-size:12px;margin-top:6px">Setoran harian & kehadiran dihitung otomatis dari menu Isi Hafalan. Nilai Manzil/Sabaq yang diketik di sini menggantikan nilai ujian per soal (bila ada). Kolom Sikap = nilai sikap Tahfizh di rapor (dicetak sebagai huruf A/B/C/D); bila kosong mengikuti nilai akhir. Bila wali kelas mengetik nilai Tahfizh langsung di rapor, angka rapor itulah yang dipakai.</p>' +
         '</div>';
       document.getElementById('rntGrup').onchange = function(){ grup = this.value; try { localStorage.setItem('rnt-grup', grup); } catch(e){} gambar(); };
       var ic = document.getElementById('rntCari');
@@ -6861,7 +6867,7 @@
       c.querySelectorAll('.rntIn').forEach(function(inp){
         inp.addEventListener('input', function(){
           var n = inp.dataset.n, f = inp.dataset.f, s = D.santri.filter(function(x){ return x.nisn === n; })[0]; if (!s) return;
-          var asli = f === 'plus' ? s.plus : (s[f] && s[f].total != null ? s[f].total : null);
+          var asli = f === 'plus' ? s.plus : f === 'sikap' ? s.sikap : (s[f] && s[f].total != null ? s[f].total : null);
           var v = inp.value.trim(), sama = (v === '' && asli == null) || (v !== '' && asli != null && Number(v) === Number(asli));
           if (v !== '' && (isNaN(Number(v)) || Number(v) < 0 || Number(v) > 100)) { inp.style.background = '#fee2e2'; return; }
           ubah[n] = ubah[n] || {};
@@ -6896,10 +6902,10 @@
     }
     function unduhCsv(){
       var q = function(v){ v = v == null ? '' : String(v); return /[";,\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
-      var rows = [['No','Nama','Kelas','Halaqoh','Ujian Manzil','Ujian Sabaq','Rata-rata setoran','Kehadiran (%)','Perbaikan','Nilai akhir','Predikat']];
+      var rows = [['No','Nama','Kelas','Halaqoh','Ujian Manzil','Ujian Sabaq','Rata-rata setoran','Kehadiran (%)','Perbaikan','Sikap','Nilai akhir','Predikat']];
       terlihat().forEach(function(s, i){
         var h = hitung(s), hd = s.hadirHalaqoh;
-        rows.push([i + 1, s.nama, s.kelas, (s.halaqoh || []).join(', '), nilaiSel(s, 'manzil'), nilaiSel(s, 'sabaq'), s.setoran, hd ? hd.persen : '', nilaiSel(s, 'plus'), h.akhir == null ? '' : Math.round(h.akhir), predikat(h.akhir)]);
+        rows.push([i + 1, s.nama, s.kelas, (s.halaqoh || []).join(', '), nilaiSel(s, 'manzil'), nilaiSel(s, 'sabaq'), s.setoran, hd ? hd.persen : '', nilaiSel(s, 'plus'), nilaiSel(s, 'sikap'), h.akhir == null ? '' : Math.round(h.akhir), predikat(h.akhir)]);
       });
       var blob = new Blob(['\ufeff' + rows.map(function(r){ return r.map(q).join(';'); }).join('\n')], {type: 'text/csv;charset=utf-8'});
       var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'Rekap Nilai Tahfidz - ' + grup + '.csv';
