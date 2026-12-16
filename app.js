@@ -328,7 +328,7 @@
   // MEMASTIKAN versi mana yang sedang berjalan di HP -- bukan menebak. Kalau angka
   // ini tidak berubah setelah upload, berarti berkasnya belum sampai atau browser
   // masih memakai salinan lama.
-  var VERSI_APP = '2026.12.16-d';
+  var VERSI_APP = '2026.12.16-e';
   var root = document.getElementById('absensi-app');
   var STATE = { user: null, pengaturan: {NamaPesantren:'Pondok Pesantren', LogoURL:'', WarnaTema:'#0d9488'} };
 
@@ -6515,7 +6515,16 @@
   function rhfEditManual(ctx, s, selesai){
     var oto = rhfSantriOtomatis(ctx.hafalan, s);
     if (!oto) { alert('Data hafalan kelas ini belum termuat.'); return; }
-    var man = JSON.parse(JSON.stringify((s.isian || {}).hafalanManual || {})), bl = man.bulan || {}, pr = (man.proses || [])[0] || {};
+    rhfFormManual(s.nama, oto, (s.isian || {}).hafalanManual, function(baru){
+      // null = hapus (server menyimpan ulang isian lama bila kuncinya tidak dikirim)
+      var isian = Object.assign({}, s.isian || {}, {hafalanManual: baru && Object.keys(baru).length ? baru : null});
+      return apiPrm('raporWuSimpan', {kelas: ctx.kelas, nisn: s.nisn, nama: s.nama, isian: isian}).then(function(r){ if (r.ok) s.isian = isian; return r; });
+    }, function(){ if (selesai) selesai(); });
+  }
+  // Form isian manual Capaian Hafalan. simpan(baru|null) -> Promise<{ok,error}>
+  function rhfFormManual(namaSantri, oto, manAwal, simpanFn, selesai){
+    var s = {nama: namaSantri};
+    var man = JSON.parse(JSON.stringify(manAwal || {})), bl = man.bulan || {}, pr = (man.proses || [])[0] || {};
     var inp = function(cls, v, ph, extra){ return '<input class="'+cls+'" value="'+esc(v == null ? '' : v)+'" placeholder="'+esc(ph || '')+'" '+(extra || '')+' style="margin:0">'; };
     var html = '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>Capaian Hafalan: '+esc(s.nama)+'</b><button class="small secondary" data-tutup>Tutup</button></div>' +
       '<p class="muted" style="font-size:12px;margin:6px 0">Isi hanya bagian yang perlu dikoreksi; yang kosong tetap memakai hitungan otomatis (ditampilkan samar). Isian ini adalah <b>data final</b>: dicetak di rapor dan menjadi dasar <b>Jumlah Hafalan semester berikutnya</b>.</p>' +
@@ -6543,12 +6552,11 @@
     function pratinjau(){ var j = rhfJumlahManual(kumpul()); $('rhmHasil').textContent = j ? j.teks : '(otomatis)'; }
     q('#rhmJuz,#rhmPJ,#rhmPH').forEach(function(x){ x.oninput = pratinjau; }); pratinjau();
     function simpan(baru, tombol){
-      var isian = Object.assign({}, s.isian || {}); if (baru && Object.keys(baru).length) isian.hafalanManual = baru; else delete isian.hafalanManual;
       var teks = tombol.innerHTML; loadingBtn(tombol, 'Menyimpan...');
-      apiPrm('raporWuSimpan', {kelas: ctx.kelas, nisn: s.nisn, nama: s.nama, isian: isian}).then(function(r){
+      simpanFn(baru && Object.keys(baru).length ? baru : null).then(function(r){
         resetBtn(tombol, teks);
-        if (!r.ok) { $('rhmPesan').innerHTML = errBox(r.error); return; }
-        s.isian = isian; m.tutup(); if (selesai) selesai();
+        if (!r || !r.ok) { $('rhmPesan').innerHTML = errBox((r && r.error) || 'Gagal menyimpan.'); return; }
+        m.tutup(); if (selesai) selesai(baru && Object.keys(baru).length ? baru : null);
       });
     }
     $('rhmSimpan').onclick = function(){ var pj = $('rhmPJ').value, ph = $('rhmPH').value; if ((pj && !ph) || (!pj && ph)) { $('rhmPesan').innerHTML = errBox('Isi juz yang sedang dihafal beserta jumlah halamannya.'); return; } simpan(kumpul(), this); };
@@ -6952,6 +6960,7 @@
           '<td style="text-align:center">' + (hd ? '<b>' + ujtAngka(hd.persen) + '%</b><div class="muted" style="font-size:10.5px">' + hd.hadir + '/' + hd.total + '</div>' : '<span class="muted">-</span>') + '</td>' +
           '<td>' + sel(s, 'plus', false) + '</td>' +
           '<td>' + sel(s, 'sikap', !('sikap' in s)) + '</td>' +
+          '<td style="text-align:center">' + ('hafalanManual' in s ? '<button type="button" class="small secondary rntHaf" data-n="' + esc(s.nisn) + '" title="Isi / koreksi capaian hafalan (dicetak di rapor)">' + (s.hafalanManual ? '<span style="color:#1d4ed8">&#9998; Manual</span>' : '&#9998; Isi') + '</button>' : '<span class="muted">-</span>') + '</td>' +
           '<td class="rntAkhir" style="text-align:center;min-width:90px">' + (h.akhir == null ? '<span class="muted">-</span>' : '<b style="font-size:15px">' + Math.round(h.akhir) + '</b><div class="muted" style="font-size:10.5px">' + ujtAngka(h.akhir) + ' &middot; ' + predikat(h.akhir) + '</div>') + '</td></tr>';
       }).join('');
       c.innerHTML = '<div class="card">' +
@@ -6963,18 +6972,29 @@
         '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0">' +
           '<select id="rntGrup" style="margin:0;width:auto;max-width:240px">' + opsi + '</select>' +
           '<input id="rntCari" placeholder="Cari nama santri..." value="' + esc(cari) + '" style="margin:0;flex:1;min-width:160px"></div>' +
-        '<div style="overflow-x:auto"><table class="tabel-rnt"><tr><th>No</th><th>Santri</th><th>Ujian Manzil</th><th>Ujian Sabaq</th><th>Rata-rata setoran</th><th>Kehadiran</th><th>Perbaikan (+)</th><th title="Nilai sikap Tahfizh di rapor (0-100). Kosong = mengikuti nilai akhir.">Sikap</th><th>Nilai akhir</th></tr>' +
-          (baris || '<tr><td colspan="9" class="muted">Tidak ada santri.</td></tr>') + '</table></div>' +
+        '<div style="overflow-x:auto"><table class="tabel-rnt"><tr><th>No</th><th>Santri</th><th>Ujian Manzil</th><th>Ujian Sabaq</th><th>Rata-rata setoran</th><th>Kehadiran</th><th>Perbaikan (+)</th><th title="Nilai sikap Tahfizh di rapor (0-100). Kosong = mengikuti nilai akhir.">Sikap</th><th title="Capaian hafalan baru per bulan, surah & ayat, dan jumlah hafalan di rapor">Capaian hafalan</th><th>Nilai akhir</th></tr>' +
+          (baris || '<tr><td colspan="10" class="muted">Tidak ada santri.</td></tr>') + '</table></div>' +
         '<div style="position:sticky;bottom:0;background:#fff;padding:8px 0;display:flex;gap:8px;align-items:center;flex-wrap:wrap;border-top:1px solid #e2e8f0;margin-top:8px">' +
           '<button type="button" id="rntSimpan"' + (jmlUbah ? '' : ' disabled') + '>&#128190; Simpan perubahan' + (jmlUbah ? ' (' + jmlUbah + ' santri)' : '') + '</button>' +
           '<span id="rntPesan" style="font-size:13px"></span></div>' +
-        '<p class="muted" style="font-size:12px;margin-top:6px">Setoran harian & kehadiran dihitung otomatis dari menu Isi Hafalan. Nilai Manzil/Sabaq yang diketik di sini menggantikan nilai ujian per soal (bila ada). Kolom Sikap = nilai sikap Tahfizh di rapor (dicetak sebagai huruf A/B/C/D); bila kosong mengikuti nilai akhir. Bila wali kelas mengetik nilai Tahfizh langsung di rapor, angka rapor itulah yang dipakai.</p>' +
+        '<p class="muted" style="font-size:12px;margin-top:6px">Setoran harian & kehadiran dihitung otomatis dari menu Isi Hafalan. Nilai Manzil/Sabaq yang diketik di sini menggantikan nilai ujian per soal (bila ada). Kolom Sikap = nilai sikap Tahfizh di rapor (dicetak sebagai huruf A/B/C/D); bila kosong mengikuti nilai akhir. Tombol Capaian hafalan = isi/koreksi manual capaian hafalan baru, surah &amp; ayat, dan jumlah hafalan yang dicetak di rapor (data final). Bila wali kelas mengetik nilai Tahfizh langsung di rapor, angka rapor itulah yang dipakai.</p>' +
         '</div>';
       document.getElementById('rntGrup').onchange = function(){ grup = this.value; try { localStorage.setItem('rnt-grup', grup); } catch(e){} gambar(); };
       var ic = document.getElementById('rntCari');
       ic.oninput = function(){ cari = this.value; var pos = this.selectionStart; gambar(); var x = document.getElementById('rntCari'); x.focus(); try { x.setSelectionRange(pos, pos); } catch(e){} };
       document.getElementById('rntMuat').onclick = function(){ if (Object.keys(ubah).length && !confirm('Perubahan yang belum disimpan akan hilang. Lanjutkan?')) return; muat(); };
       document.getElementById('rntCsv').onclick = unduhCsv;
+      c.querySelectorAll('.rntHaf').forEach(function(b){ b.onclick = function(){
+        var s = D.santri.filter(function(x){ return x.nisn === b.dataset.n; })[0]; if (!s) return;
+        var t0 = b.innerHTML; loadingBtn(b, 'Memuat...');
+        apiPrm('ujianTahfidzHafalanSantri', {nisn: s.nisn}).then(function(r){
+          resetBtn(b, t0);
+          if (!r.ok) { alert(r.error || 'Gagal memuat data hafalan.'); return; }
+          rhfFormManual(s.nama, r.data.hafalan, r.data.manual, function(baru){
+            return apiPrm('ujianTahfidzRekapSimpan', {data: [{nisn: s.nisn, nama: s.nama, hafalanManual: baru}]});
+          }, function(baru){ s.hafalanManual = baru; gambar(); });
+        });
+      }; });
       c.querySelectorAll('.rntIn').forEach(function(inp){
         inp.addEventListener('input', function(){
           var n = inp.dataset.n, f = inp.dataset.f, s = D.santri.filter(function(x){ return x.nisn === n; })[0]; if (!s) return;
