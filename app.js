@@ -328,7 +328,7 @@
   // MEMASTIKAN versi mana yang sedang berjalan di HP -- bukan menebak. Kalau angka
   // ini tidak berubah setelah upload, berarti berkasnya belum sampai atau browser
   // masih memakai salinan lama.
-  var VERSI_APP = '2026.12.16-f';
+  var VERSI_APP = '2026.12.16-g';
   var root = document.getElementById('absensi-app');
   var STATE = { user: null, pengaturan: {NamaPesantren:'Pondok Pesantren', LogoURL:'', WarnaTema:'#0d9488'} };
 
@@ -5943,6 +5943,26 @@
       ayah: up(d.ayah_nama || d._ayah), pekAyah: up(d.ayah_pekerjaan), alamatAyah: up(alamat), hasilAyah: d.ayah_penghasilan || '',
       ibu: up(d.ibu_nama || d._ibu), pekIbu: up(d.ibu_pekerjaan), alamatIbu: up(alamat), hasilIbu: d.ibu_penghasilan || '' };
   }
+  // Catatan prestasi (Mufradat, Hafalan Doa, Tata Boga, ...) terisi dari nilai mapel/ekskul WASIAT yang namanya cocok,
+  // mis. "Mufradat Arabiyah" & "Hafalan Doa" <- "Ekskul Mufrodat & Do'a". Ejaan o/a dan u/o disamakan.
+  var RWU_KATA_UMUM = /^(ekskul|ekstra|ekstrakurikuler|kegiatan|hafalan|arabiyah|arab|bahasa|dan|the)$/;
+  function rwuKataInti(teks){
+    return String(teks || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/['\u0060\u2018\u2019]/g, '').split(/[^a-z]+/)
+      .filter(function(w){ return w.length >= 3 && !RWU_KATA_UMUM.test(w); }).map(function(w){ return w.replace(/o/g, 'a').replace(/dh|dz/g, 'd'); });
+  }
+  function rwuCocokPrestasi(item, mapel){
+    var a = rwuKataInti(item), b = rwuKataInti(mapel); if (!a.length || !b.length) return false;
+    var ga = a.join(''), gb = b.join('');
+    return a.some(function(x){ return b.some(function(y){ return x === y || (x.length >= 5 && y.length >= 5 && x.slice(0, 5) === y.slice(0, 5)); }); }) || ga === gb || (ga.length >= 6 && gb.indexOf(ga) >= 0) || (gb.length >= 6 && ga.indexOf(gb) >= 0);
+  }
+  function rwuPredikatEkskul(v){ v = Number(v); return v >= 90 ? 'Sangat Baik' : v >= 80 ? 'Baik' : v >= 70 ? 'Cukup' : 'Kurang'; }
+  function rwuPrestasiOtomatis(item, nilai){
+    if (!item || /^(kurikuler|ekstrakurikuler|ekstra kurikuler|prestasi lainnya|lainnya)$/i.test(String(item).trim()) || /tasmi/i.test(item)) return '';
+    var nl = nilai || {}, m = Object.keys(nl).filter(function(k){ var x = nl[k]; return x && (x.p != null || x.k != null) && rwuCocokPrestasi(item, k); })[0];
+    if (!m) return '';
+    var v = nl[m].p != null ? nl[m].p : nl[m].k;
+    return v == null || isNaN(Number(v)) ? '' : rwuPredikatEkskul(v);
+  }
   function rwuPredikatTasmi(v){ return v == null ? '' : (v >= 90 ? 'Mumtaz' : v >= 80 ? 'Jayyid Jiddan' : v >= 70 ? 'Jayyid' : 'Maqbul'); }
   // Gabungkan data otomatis WASIAT + isian wali kelas -> objek santri untuk mesin cetak
   function rwuSantriCetak(R, ctx, s){
@@ -5977,6 +5997,8 @@
     o.prestasi = cfg.prestasiDef.map(function(item, i){ var x = (isi.prestasi || [])[i] || {}; return {item: x.item != null && x.item !== '' ? x.item : item, ket: x.ket || ''}; });
     // Tasmi' terisi otomatis dari nilai tasmi' terakhir bila belum diisi
     o.prestasi.forEach(function(x){ if (/tasmi/i.test(x.item) && !x.ket && s.tasmi != null) x.ket = rwuPredikatTasmi(s.tasmi); });
+    // Mufradat, Hafalan Doa, ekskul, dll. terisi dari nilai WASIAT bila belum diisi wali kelas
+    o.prestasi.forEach(function(x){ if (!x.ket) x.ket = rwuPrestasiOtomatis(x.item, s.nilai); });
     o.mutasi = (isi.mutasi && isi.mutasi.length) ? isi.mutasi : [{kelas:'',alasan:''},{kelas:'',alasan:''}];
     return o;
   }
