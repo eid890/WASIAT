@@ -328,7 +328,7 @@
   // MEMASTIKAN versi mana yang sedang berjalan di HP -- bukan menebak. Kalau angka
   // ini tidak berubah setelah upload, berarti berkasnya belum sampai atau browser
   // masih memakai salinan lama.
-  var VERSI_APP = '2026.12.16-c';
+  var VERSI_APP = '2026.12.16-d';
   var root = document.getElementById('absensi-app');
   var STATE = { user: null, pengaturan: {NamaPesantren:'Pondok Pesantren', LogoURL:'', WarnaTema:'#0d9488'} };
 
@@ -6394,9 +6394,24 @@
   }
   // Baris tahfizh: bila materi kosong, capaian diisi otomatis dengan cakupan hafalan tiap santri
   function rkmBarisHafalan(row){ return row._src === '#hafalan' || /tahfi[dz]|tahfiz/.test(row._key || ''); }
-  function rkmMateri(ctx, row, ex){
-    var kc = (ctx.km && ctx.km.kelasCfg) || {}, m = String(((kc.materi || {})[row._key]) || '').trim();
-    if (!m && row._src && row._src !== '#hafalan') m = String((kc.materiMapel || {})[rwuKunci(row._src)] || '').trim();
+  // Kunci-kunci yang dianggap sama dengan baris rapor ini (mis. "Al-Qur'an" ~ "Al Qur'an/Tahsin")
+  function rkmCocokBaris(row, nama){
+    var k = rwuKunci(nama), al = [row._src && row._src !== '#hafalan' ? rwuKunci(row._src) : '', rkmKey(row)].filter(function(x){ return x && x.length > 3; });
+    return !!k && al.some(function(a){ return k === a || k.indexOf(a) === 0 || a.indexOf(k) === 0; });
+  }
+  // Mapel sumber nilai untuk SATU santri: bila mapel sumber baris tidak berisi nilai santri ini,
+  // pakai mapel WASIAT lain yang cocok dan berisi nilai (guru putri/putra bisa memakai nama mapel berbeda).
+  function rkmSrcSantri(row, s){
+    var src = row._src, nl = (s && s.nilai) || {};
+    if (!src || src === '#hafalan' || (nl[src] && nl[src].p != null)) return src;
+    var lain = Object.keys(nl).filter(function(m){ return nl[m] && nl[m].p != null && rkmCocokBaris(row, m); });
+    return lain.length ? lain[0] : src;
+  }
+  function rkmMateri(ctx, row, ex, srcSantri){
+    var kc = (ctx.km && ctx.km.kelasCfg) || {}, mm = kc.materiMapel || {}, m = String(((kc.materi || {})[row._key]) || '').trim();
+    if (!m && srcSantri && srcSantri !== '#hafalan') m = String(mm[rwuKunci(srcSantri)] || '').trim();
+    if (!m && row._src && row._src !== '#hafalan') m = String(mm[rwuKunci(row._src)] || '').trim();
+    if (!m && !rkmBarisHafalan(row)) { var kk = Object.keys(mm).filter(function(k){ return String(mm[k] || '').trim() && rkmCocokBaris(row, k); }); if (kk.length) m = String(mm[kk[0]]).trim(); }
     var haf = rkmTeksHafalan(ex && ex.hafalan);
     if (/\{hafalan\}/i.test(m)) return m.replace(/\{hafalan\}/ig, haf || "menghafal Al-Qur'an").trim();
     if (!m && rkmBarisHafalan(row)) return haf;
@@ -6410,11 +6425,12 @@
     var semua = ctx._baris || rkmBaris(ctx);
     o.mapelSemua = semua.map(function(row){
       if (row.judul) return {judul: 1, nama: row.nama, _tampil: row._tampil, _key: row._key};
-      var auto = row._src === '#hafalan' ? s.tahfidz : (row._src && s.nilai[row._src] ? s.nilai[row._src].p : null);
+      var srcS = rkmSrcSantri(row, s);
+      var auto = row._src === '#hafalan' ? s.tahfidz : (srcS && s.nilai[srcS] ? s.nilai[srcS].p : null);
       if (rkmBarisHafalan(row)) auto = ujtNilaiRapor(s, auto, ctx.ujianAtur);
       var ub = (isi.nilai || {})[row._key];
       var nilai = ub !== undefined && ub !== '' && ub !== null ? Number(ub) : (auto == null ? '' : Math.round(auto));
-      var materi = rkmMateri(ctx, row, ex);
+      var materi = rkmMateri(ctx, row, ex, srcS);
       var deskAuto = nilai === '' ? '' : R.deskripsi(nilai, materi, cfg.ambang);
       var dU = (isi.desk || {})[row._key];
       return {nama: row.nama, sub: !!row.sub, nilai: nilai, auto: auto == null ? '' : Math.round(auto), materi: materi, deskAuto: deskAuto, desk: dU ? dU : deskAuto, _tampil: row._tampil, _key: row._key, _src: row._src};
@@ -6741,6 +6757,7 @@
       var item = (d.daftar || []).map(function(x){
         x.jenis = rkmJenisKelas(info, x.kelas);
         x.rows = semuaRow.filter(function(rw){ return !rw.judul && rw._src && rwuKunci(rw._src) === rwuKunci(x.mapel); });
+        if (!x.rows.length) x.rows = semuaRow.filter(function(rw){ return !rw.judul && !rkmBarisHafalan(rw) && rkmCocokBaris(rw, x.mapel); });
         x.wali = x.rows.map(function(rw){ return (x.materiWali || {})[rw._key]; }).filter(Boolean)[0] || '';
         x.hafalan = x.rows.some(rkmBarisHafalan);
         return x;
