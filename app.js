@@ -328,7 +328,7 @@
   // MEMASTIKAN versi mana yang sedang berjalan di HP -- bukan menebak. Kalau angka
   // ini tidak berubah setelah upload, berarti berkasnya belum sampai atau browser
   // masih memakai salinan lama.
-  var VERSI_APP = '2026.12.15-d';
+  var VERSI_APP = '2026.12.16-b';
   var root = document.getElementById('absensi-app');
   var STATE = { user: null, pengaturan: {NamaPesantren:'Pondok Pesantren', LogoURL:'', WarnaTema:'#0d9488'} };
 
@@ -6088,7 +6088,7 @@
         var o = rwuSantriCetak(R, ctx, s), terisi = 0;
         Object.keys(o.nilai).forEach(function(k){ if (o.nilai[k].p !== '') terisi++; });
         return '<tr><td>'+(i+1)+'</td><td><b>'+esc(s.nama)+'</b><div class="muted" style="font-size:11.5px">NISN '+esc(s.nisn)+(s.induk ? '' : ' &middot; <span style="color:#b45309">Buku Induk belum diisi</span>')+'</div></td>' +
-          '<td>'+terisi+'/'+cfg.mapel.length+'</td><td>'+o.hadir.s+' / '+o.hadir.i+' / '+o.hadir.a+'</td><td>'+rhfLabelSel(rhfSantri(ctx.hafalan, s))+'</td><td>'+(s.isian && s.isian.nilai ? '&#9989;' : '<span class="muted">-</span>')+'</td>' +
+          '<td>'+terisi+'/'+cfg.mapel.length+'</td><td>'+o.hadir.s+' / '+o.hadir.i+' / '+o.hadir.a+'</td><td>'+rhfLabelSel(rhfSantri(ctx.hafalan, s))+(ctx.hafalan ? ' <button class="small secondary rhfEdit" data-i="'+i+'" title="Isi / koreksi capaian hafalan manual">&#9998;</button>' : '')+'</td><td>'+(s.isian && s.isian.nilai ? '&#9989;' : '<span class="muted">-</span>')+'</td>' +
           '<td style="white-space:nowrap"><button class="small rwuIsi" data-i="'+i+'">Isi / periksa</button> <button class="small secondary rwuCetak1" data-i="'+i+'">&#128424;&#65039;</button></td></tr>';
       }).join('');
       isi.innerHTML = '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px"><button class="small" id="rwuCetakSemua">&#128424;&#65039; Cetak rapor semua santri ('+ctx.santri.length+')</button>' +
@@ -6097,6 +6097,7 @@
         '<p class="muted" style="font-size:12px;margin:0 0 6px">Wali kelas: <b>'+esc(ctx.wali || '(belum diatur di Data Guru)')+'</b> &middot; Kelas di rapor: <b>'+esc(cfg.periode.kelas)+'</b> &middot; Kolom "Mapel" = jumlah baris nilai yang sudah terisi.</p>' +
         (ctx.santri.length ? '<div style="overflow-x:auto"><table><tr><th>No</th><th>Santri</th><th>Mapel</th><th>S / I / A</th><th>Hafalan baru</th><th>Isian</th><th></th></tr>'+baris+'</table></div>' : '<p class="muted">Belum ada santri di kelas ini.</p>');
       isi.querySelectorAll('.rwuIsi').forEach(function(b){ b.onclick = function(){ editorRaporWU(ctx, ctx.santri[Number(b.dataset.i)], gambarDaftar); }; });
+      isi.querySelectorAll('.rhfEdit').forEach(function(b){ b.onclick = function(){ rhfEditManual(ctx, ctx.santri[Number(b.dataset.i)], gambarDaftar); }; });
       isi.querySelectorAll('.rwuCetak1').forEach(function(b){ b.onclick = function(){ cetakRaporWU(ctx, [ctx.santri[Number(b.dataset.i)]]); }; });
       document.getElementById('rwuCetakSemua').onclick = function(){ cetakRaporWU(ctx, ctx.santri); };
       var cbHf = document.getElementById('rwuHf'); if (cbHf) cbHf.onchange = function(){ ctx.tanpaHafalan = !cbHf.checked; };
@@ -6453,13 +6454,90 @@
     return apiPrm('raporHafalanKelas', {kelas: kelas}).then(function(r){ return r && r.ok ? {data: r.data, galat: ''} : {data: null, galat: (r && r.error) || 'gagal'}; })
       .catch(function(e){ return {data: null, galat: e && e.message || 'gagal'}; });
   }
+  // ===== Capaian Hafalan manual (data final rapor) =====
+  // isian.hafalanManual = {bulan:{'2026-09':{teks,rincian}}, semester:'8 Lembar', juzTuntas:[30], proses:[{juz:29,halaman:16}]}
+  // Dicetak menggantikan hitungan otomatis, dan dipakai server sebagai dasar Jumlah Hafalan semester berikutnya.
+  function rhfTeksLembar(h){ h = Math.max(0, Math.round(Number(h) || 0)); if (!h) return ''; var l = Math.floor(h / 2), x = h % 2; return (l ? l + ' Lembar' : '') + (l && x ? ' ' : '') + (x ? x + ' Halaman' : ''); }
+  function rhfDaftarJuz(teks){
+    var ada = {}, re = /(\d+)\s*(?:-|–|s\.?\s*d\.?|sampai)\s*(\d+)|(\d+)/gi, m;
+    while ((m = re.exec(String(teks == null ? '' : teks)))) { var a = Number(m[1] || m[3]), b = Number(m[2] || m[3]); if (a > b) { var x = a; a = b; b = x; } if (a < 1 || b > 30) continue; for (var j = a; j <= b; j++) ada[j] = 1; }
+    return Object.keys(ada).map(Number).sort(function(a, b){ return a - b; });
+  }
+  function rhfTeksJuz(list){ var x = list.slice().sort(function(a, b){ return a - b; }), out = [], i = 0; while (i < x.length) { var j = i; while (j + 1 < x.length && x[j + 1] === x[j] + 1) j++; out.push(i === j ? String(x[i]) : x[i] + '-' + x[j]); i = j + 1; } return out.join(', '); }
+  function rhfJumlahManual(man){
+    var sel = (man.juzTuntas || []).filter(function(j){ return j >= 1 && j <= 30; }), pr = (man.proses || []).filter(function(p){ return p && p.juz >= 1 && p.juz <= 30 && Number(p.halaman) > 0 && sel.indexOf(Number(p.juz)) < 0; });
+    if (!sel.length && !pr.length) return null;
+    var teks = sel.length ? sel.length + ' Juz (' + rhfTeksJuz(sel) + ')' : '';
+    var tb = pr.map(function(p){ return rhfTeksLembar(p.halaman) + ' Juz ' + p.juz; });
+    if (tb.length) teks = teks ? teks + ' + ' + tb.join(' + ') : tb.join(' + ');
+    var sisa = pr.reduce(function(a, p){ return a + Number(p.halaman); }, 0);
+    return {teks: teks, ringkas: ((sel.length ? sel.length + ' Juz' : '') + (sel.length && sisa ? ' ' : '') + (sisa ? rhfTeksLembar(sisa) : '')) || '–'};
+  }
+  function rhfTerapkanManual(x, man){
+    if (!x || !man) return x;
+    x = Object.assign({}, x, {manual: true});
+    var bl = man.bulan || {};
+    x.bulan = (x.bulan || []).map(function(b){
+      var mb = bl[b.kunci]; if (!mb || (!mb.teks && !mb.rincian)) return b;
+      return Object.assign({}, b, {teks: mb.teks || b.teks, rincian: mb.rincian || b.rincian, status: mb.teks ? 'manual' : b.status});
+    });
+    if (man.semester) x.totalSemesterTeks = man.semester;
+    var j = rhfJumlahManual(man); if (j) { x.jumlah = j.teks; x.jumlahRingkas = j.ringkas; }
+    return x;
+  }
   function rhfSantri(hf, s){
+    var man = s && s.isian && s.isian.hafalanManual;
+    return rhfTerapkanManual(rhfSantriOtomatis(hf, s), man);
+  }
+  function rhfSantriOtomatis(hf, s){
     if (!hf) return undefined;
     var x = (hf.santri || {})[rkmKunciNisn(s.nisn)];
     if (x) return Object.assign({}, x, {ujian: s.ujianTahfidz || null});
     return {bulan: (hf.bulanList || []).map(function(b){ return {label: b.label, labelPanjang: b.labelPanjang, teks: '\u2013', status: 'kosong', rincian: ''}; }), jumlahRingkas: '\u2013', totalSemesterTeks: '\u2013', pengampu: (s.ujianTahfidz || {}).pengampu || '', halaqoh: (s.ujianTahfidz || {}).halaqoh || '', ujian: s.ujianTahfidz || null};
   }
-  function rhfLabelSel(x){ return x ? esc(x.totalSemesterTeks && x.totalSemesterTeks !== '\u2013' ? x.totalSemesterTeks : '-') + '<div class="muted" style="font-size:11px">total '+esc(x.jumlahRingkas || '-')+'</div>' : '<span class="muted">-</span>'; }
+  function rhfLabelSel(x){ return x ? (x.manual ? '<span title="Diisi manual" style="color:#1d4ed8">&#9998;</span> ' : '') + esc(x.totalSemesterTeks && x.totalSemesterTeks !== '\u2013' ? x.totalSemesterTeks : '-') + '<div class="muted" style="font-size:11px">total '+esc(x.jumlahRingkas || '-')+'</div>' : '<span class="muted">-</span>'; }
+  function rhfEditManual(ctx, s, selesai){
+    var oto = rhfSantriOtomatis(ctx.hafalan, s);
+    if (!oto) { alert('Data hafalan kelas ini belum termuat.'); return; }
+    var man = JSON.parse(JSON.stringify((s.isian || {}).hafalanManual || {})), bl = man.bulan || {}, pr = (man.proses || [])[0] || {};
+    var inp = function(cls, v, ph, extra){ return '<input class="'+cls+'" value="'+esc(v == null ? '' : v)+'" placeholder="'+esc(ph || '')+'" '+(extra || '')+' style="margin:0">'; };
+    var html = '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>Capaian Hafalan: '+esc(s.nama)+'</b><button class="small secondary" data-tutup>Tutup</button></div>' +
+      '<p class="muted" style="font-size:12px;margin:6px 0">Isi hanya bagian yang perlu dikoreksi; yang kosong tetap memakai hitungan otomatis (ditampilkan samar). Isian ini adalah <b>data final</b>: dicetak di rapor dan menjadi dasar <b>Jumlah Hafalan semester berikutnya</b>.</p>' +
+      '<div style="overflow-x:auto"><table><tr><th>Bulan</th><th>Capaian hafalan baru</th><th>Surah dan ayat yang dihafal</th></tr>' +
+      (oto.bulan || []).map(function(b){ var mb = bl[b.kunci] || {}; return '<tr><td>'+esc(b.labelPanjang || b.label)+'</td><td>'+inp('rhmT', mb.teks, b.teks, 'data-k="'+esc(b.kunci)+'"')+'</td><td>'+inp('rhmR', mb.rincian, b.rincian || '', 'data-k="'+esc(b.kunci)+'"')+'</td></tr>'; }).join('') +
+      '</table></div>' +
+      '<div class="grid2" style="margin-top:8px"><div><label>Hafalan baru semester ini</label>'+inp('', man.semester, oto.totalSemesterTeks, 'id="rhmSem"')+'</div></div>' +
+      '<h4 style="margin:12px 0 4px">Jumlah Hafalan (seluruh hafalan sampai akhir semester ini)</h4><p class="muted" style="font-size:12px;margin:0 0 6px">Otomatis: <b>'+esc(oto.jumlah || '-')+'</b></p>' +
+      '<div class="grid2"><div><label>Juz yang sudah hafal penuh</label>'+inp('', (man.juzTuntas || []).join(', '), 'mis. 30 atau 29, 30', 'id="rhmJuz"')+'</div>' +
+      '<div><label>Juz yang sedang dihafal</label>'+inp('', pr.juz, 'mis. 29', 'id="rhmPJ" type="number" min="1" max="30"')+'</div>' +
+      '<div><label>Jumlah halaman yang sudah dihafal di juz itu</label>'+inp('', pr.halaman, 'mis. 16 (= 8 lembar)', 'id="rhmPH" type="number" min="1" max="30"')+'</div>' +
+      '<div><label>Hasil</label><div id="rhmHasil" style="padding:8px 0;font-weight:700"></div></div></div>' +
+      '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px"><button class="small" id="rhmSimpan">&#128190; Simpan</button><button class="small secondary" id="rhmHapus">Hapus isian manual</button><span id="rhmPesan" style="font-size:13px"></span></div>';
+    var m = keuModal(html, 760), q = function(sel){ return Array.prototype.slice.call(m.el.querySelectorAll(sel)); }, $ = function(id){ return m.el.querySelector('#' + id); };
+    function kumpul(){
+      var b = {}; q('.rhmT').forEach(function(x){ var v = x.value.trim(); if (v) (b[x.dataset.k] = b[x.dataset.k] || {}).teks = v; });
+      q('.rhmR').forEach(function(x){ var v = x.value.trim(); if (v) (b[x.dataset.k] = b[x.dataset.k] || {}).rincian = v; });
+      var o = {}; if (Object.keys(b).length) o.bulan = b;
+      var sem = $('rhmSem').value.trim(); if (sem) o.semester = sem;
+      var juz = rhfDaftarJuz($('rhmJuz').value); if (juz.length) o.juzTuntas = juz;
+      var pj = Number($('rhmPJ').value), ph = Number($('rhmPH').value);
+      if (pj >= 1 && pj <= 30 && ph > 0 && juz.indexOf(pj) < 0) o.proses = [{juz: pj, halaman: Math.round(ph)}];
+      return o;
+    }
+    function pratinjau(){ var j = rhfJumlahManual(kumpul()); $('rhmHasil').textContent = j ? j.teks : '(otomatis)'; }
+    q('#rhmJuz,#rhmPJ,#rhmPH').forEach(function(x){ x.oninput = pratinjau; }); pratinjau();
+    function simpan(baru, tombol){
+      var isian = Object.assign({}, s.isian || {}); if (baru && Object.keys(baru).length) isian.hafalanManual = baru; else delete isian.hafalanManual;
+      var teks = tombol.innerHTML; loadingBtn(tombol, 'Menyimpan...');
+      apiPrm('raporWuSimpan', {kelas: ctx.kelas, nisn: s.nisn, nama: s.nama, isian: isian}).then(function(r){
+        resetBtn(tombol, teks);
+        if (!r.ok) { $('rhmPesan').innerHTML = errBox(r.error); return; }
+        s.isian = isian; m.tutup(); if (selesai) selesai();
+      });
+    }
+    $('rhmSimpan').onclick = function(){ var pj = $('rhmPJ').value, ph = $('rhmPH').value; if ((pj && !ph) || (!pj && ph)) { $('rhmPesan').innerHTML = errBox('Isi juz yang sedang dihafal beserta jumlah halamannya.'); return; } simpan(kumpul(), this); };
+    $('rhmHapus').onclick = function(){ simpan(null, this); };
+  }
   function rhfKonfigK13(ctx, info){
     var cfgK = rwuKonfig(window.RaporWU, ctx);
     var c = rkmKonfig(Object.assign({}, ctx, {aturanKm: (info && info.aturanKm) || {}, km: {kelasCfg: {}}}));
@@ -6508,7 +6586,7 @@
         var o = rkmSantriCetak(ctx, s, cfg, ctx._peringkat);
         var terisi = o.mapel.filter(function(m){ return !m.judul && m.nilai !== ''; }).length, jml = o.mapel.filter(function(m){ return !m.judul; }).length;
         return '<tr><td>'+(i+1)+'</td><td><b>'+esc(s.nama)+'</b><div class="muted" style="font-size:11.5px">NISN '+esc(s.nisn)+(s.induk ? '' : ' &middot; <span style="color:#b45309">Buku Induk belum diisi</span>')+'</div></td>' +
-          '<td>'+terisi+'/'+jml+'</td><td>'+esc(o.rata === '' ? '-' : o.rata)+'</td><td>'+o.hadir.s+' / '+o.hadir.i+' / '+o.hadir.a+'</td><td>'+rhfLabelSel(o.hafalan)+'</td><td>'+(s.isian && s.isian.km ? '&#9989;' : '<span class="muted">-</span>')+'</td>' +
+          '<td>'+terisi+'/'+jml+'</td><td>'+esc(o.rata === '' ? '-' : o.rata)+'</td><td>'+o.hadir.s+' / '+o.hadir.i+' / '+o.hadir.a+'</td><td>'+rhfLabelSel(o.hafalan)+(ctx.hafalan ? ' <button class="small secondary rhfEdit" data-i="'+i+'" title="Isi / koreksi capaian hafalan manual">&#9998;</button>' : '')+'</td><td>'+(s.isian && s.isian.km ? '&#9989;' : '<span class="muted">-</span>')+'</td>' +
           '<td style="white-space:nowrap"><button class="small rkmIsi" data-i="'+i+'">Isi / periksa</button> <button class="small secondary rkmCetak1" data-i="'+i+'">&#128424;&#65039;</button></td></tr>';
       }).join('');
       isi.innerHTML = (ctx.kmGalat ? warnBox('Data tambahan Kurmer belum termuat: ' + ctx.kmGalat) : '') +
@@ -6521,6 +6599,7 @@
         (ctx.santri.length ? '<div style="overflow-x:auto"><table><tr><th>No</th><th>Santri</th><th>Nilai</th><th>Rata-rata</th><th>S / I / A</th><th>Hafalan baru</th><th>Isian</th><th></th></tr>'+baris+'</table></div>' : '<p class="muted">Belum ada santri di kelas ini.</p>');
       var lembar = function(){ var v = document.getElementById('rkmLembar').value; return v ? [v] : null; };
       isi.querySelectorAll('.rkmIsi').forEach(function(b){ b.onclick = function(){ rkmEditor(ctx, ctx.santri[Number(b.dataset.i)], gambar); }; });
+      isi.querySelectorAll('.rhfEdit').forEach(function(b){ b.onclick = function(){ rhfEditManual(ctx, ctx.santri[Number(b.dataset.i)], gambar); }; });
       isi.querySelectorAll('.rkmCetak1').forEach(function(b){ b.onclick = function(){ rkmCetak(ctx, [ctx.santri[Number(b.dataset.i)]], lembar()); }; });
       document.getElementById('rkmCetakSemua').onclick = function(){ rkmCetak(ctx, ctx.santri, lembar()); };
       document.getElementById('rkmMateri').onclick = function(){ rkmMateriKelas(ctx, gambar); };
