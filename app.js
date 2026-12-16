@@ -328,7 +328,7 @@
   // MEMASTIKAN versi mana yang sedang berjalan di HP -- bukan menebak. Kalau angka
   // ini tidak berubah setelah upload, berarti berkasnya belum sampai atau browser
   // masih memakai salinan lama.
-  var VERSI_APP = '2026.12.16-e';
+  var VERSI_APP = '2026.12.16-f';
   var root = document.getElementById('absensi-app');
   var STATE = { user: null, pengaturan: {NamaPesantren:'Pondok Pesantren', LogoURL:'', WarnaTema:'#0d9488'} };
 
@@ -5987,7 +5987,7 @@
     return { lembaga: Object.assign({}, b.lembaga, a.lembaga || {}), mapel: mapel,
       kegiatan: (a.kegiatan && a.kegiatan.length) ? a.kegiatan : b.kegiatan, prestasiDef: (a.prestasiDef && a.prestasiDef.length) ? a.prestasiDef : b.prestasiDef,
       opsi: Object.assign({}, b.opsi, a.opsi || {}),
-      periode: { tahun: sem.tahun || b.periode.tahun, semester: sem.semester || b.periode.semester, kelas: rwuLabelKelas(a, ctx.kelas), wali: ctx.wali || '', niyWali: niy,
+      periode: { tahun: sem.tahun || b.periode.tahun, semester: ((ctx.aturanKm || {}).semester) || sem.semester || rkmSemesterOtomatis(), kelas: rwuLabelKelas(a, ctx.kelas), wali: ctx.wali || '', niyWali: niy,
         tglIdentitas: a.tglIdentitas || b.periode.tglIdentitas } };
   }
   function normNamaRwu(x){ return String(x||'').toLowerCase().replace(/[^a-z0-9]/g,''); }
@@ -6367,7 +6367,7 @@
       watermark: A.watermark === false ? '' : (A.watermarkTeks || 'PP WIHDATUL UMMAH POSO'), tampilRata: !!A.tampilRata,
       kota: A.kota || 'Poso', tglRapor: kc.tglRapor || A.tglRapor || rkmHariIni(), tglIdentitas: A.tglIdentitas || '',
       ambang: (Array.isArray(A.ambang) && A.ambang.length === 3) ? A.ambang.map(Number) : [90, 80, 70],
-      periode: { tahun: sem.tahun || '', semester: sem.semester || '', kelas: (A.kelasLabel || {})[ctx.kelas] || ctx.kelas, fase: (A.fase || {})[ctx.kelas] || 'D', wali: ctx.wali || '', niyWali: niy }
+      periode: { tahun: sem.tahun || '', semester: A.semester || sem.semester || rkmSemesterOtomatis(), kelas: (A.kelasLabel || {})[ctx.kelas] || ctx.kelas, fase: (A.fase || {})[ctx.kelas] || 'D', wali: ctx.wali || '', niyWali: niy }
     };
   }
   // Baris mapel yang dipakai kelas ini + sumber nilainya; baris tanpa nilai disembunyikan dari cetakan
@@ -6489,14 +6489,32 @@
     var sisa = pr.reduce(function(a, p){ return a + Number(p.halaman); }, 0);
     return {teks: teks, ringkas: ((sel.length ? sel.length + ' Juz' : '') + (sel.length && sisa ? ' ' : '') + (sisa ? rhfTeksLembar(sisa) : '')) || '–'};
   }
+  var RHF_BULAN = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+  function rhfInfoBulan(kunci){ var y = Number(String(kunci).slice(0, 4)), m = Number(String(kunci).slice(5, 7)); return {kunci: kunci, label: RHF_BULAN[m - 1] || kunci, labelPanjang: (RHF_BULAN[m - 1] || kunci) + ' ' + y}; }
+  // Semester otomatis dari tanggal: Juli-Desember = Ganjil, Januari-Juni = Genap
+  function rkmSemesterOtomatis(){ return new Date().getMonth() >= 6 ? 'Ganjil' : 'Genap'; }
+  // Semua bulan dalam semester (Ganjil: Juli-Desember, Genap: Januari-Juni) + bulan yang sudah ada datanya
+  function rhfBulanSemester(oto){
+    var ada = (oto && oto.bulan) || [], k0 = ada.length ? ada[ada.length - 1].kunci : '';
+    var y = k0 ? Number(k0.slice(0, 4)) : new Date().getFullYear(), m = k0 ? Number(k0.slice(5, 7)) : new Date().getMonth() + 1;
+    var mulai = m >= 7 ? 7 : 1, peta = {}, out = [];
+    ada.forEach(function(b){ peta[b.kunci] = b; });
+    for (var i = mulai; i < mulai + 6; i++) { var k = y + '-' + (i < 10 ? '0' : '') + i; if (!peta[k]) peta[k] = Object.assign(rhfInfoBulan(k), {teks: '', rincian: ''}); }
+    Object.keys(peta).sort().forEach(function(k){ out.push(peta[k]); });
+    return out;
+  }
   function rhfTerapkanManual(x, man){
     if (!x || !man) return x;
     x = Object.assign({}, x, {manual: true});
-    var bl = man.bulan || {};
+    var bl = man.bulan || {}, adaK = {};
     x.bulan = (x.bulan || []).map(function(b){
+      adaK[b.kunci] = 1;
       var mb = bl[b.kunci]; if (!mb || (!mb.teks && !mb.rincian)) return b;
       return Object.assign({}, b, {teks: mb.teks || b.teks, rincian: mb.rincian || b.rincian, status: mb.teks ? 'manual' : b.status});
     });
+    // bulan yang hanya diisi manual (mis. Juli) ikut dicetak, urut kalender
+    Object.keys(bl).forEach(function(k){ var mb = bl[k]; if (adaK[k] || !mb || (!mb.teks && !mb.rincian)) return; x.bulan.push(Object.assign(rhfInfoBulan(k), {teks: mb.teks || '', rincian: mb.rincian || '', status: 'manual'})); });
+    x.bulan.sort(function(a, b){ return String(a.kunci).localeCompare(String(b.kunci)); });
     if (man.semester) x.totalSemesterTeks = man.semester;
     var j = rhfJumlahManual(man); if (j) { x.jumlah = j.teks; x.jumlahRingkas = j.ringkas; }
     return x;
@@ -6529,7 +6547,7 @@
     var html = '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>Capaian Hafalan: '+esc(s.nama)+'</b><button class="small secondary" data-tutup>Tutup</button></div>' +
       '<p class="muted" style="font-size:12px;margin:6px 0">Isi hanya bagian yang perlu dikoreksi; yang kosong tetap memakai hitungan otomatis (ditampilkan samar). Isian ini adalah <b>data final</b>: dicetak di rapor dan menjadi dasar <b>Jumlah Hafalan semester berikutnya</b>.</p>' +
       '<div style="overflow-x:auto"><table><tr><th>Bulan</th><th>Capaian hafalan baru</th><th>Surah dan ayat yang dihafal</th></tr>' +
-      (oto.bulan || []).map(function(b){ var mb = bl[b.kunci] || {}; return '<tr><td>'+esc(b.labelPanjang || b.label)+'</td><td>'+inp('rhmT', mb.teks, b.teks, 'data-k="'+esc(b.kunci)+'"')+'</td><td>'+inp('rhmR', mb.rincian, b.rincian || '', 'data-k="'+esc(b.kunci)+'"')+'</td></tr>'; }).join('') +
+      rhfBulanSemester(oto).map(function(b){ var mb = bl[b.kunci] || {}; return '<tr><td>'+esc(b.labelPanjang || b.label)+'</td><td>'+inp('rhmT', mb.teks, b.teks, 'data-k="'+esc(b.kunci)+'"')+'</td><td>'+inp('rhmR', mb.rincian, b.rincian || '', 'data-k="'+esc(b.kunci)+'"')+'</td></tr>'; }).join('') +
       '</table></div>' +
       '<div class="grid2" style="margin-top:8px"><div><label>Hafalan baru semester ini</label>'+inp('', man.semester, oto.totalSemesterTeks, 'id="rhmSem"')+'</div></div>' +
       '<h4 style="margin:12px 0 4px">Jumlah Hafalan (seluruh hafalan sampai akhir semester ini)</h4><p class="muted" style="font-size:12px;margin:0 0 6px">Otomatis: <b>'+esc(oto.jumlah || '-')+'</b></p>' +
@@ -7760,6 +7778,7 @@
       '<div class="grid2"><div><label>Kota (tempat tanda tangan)</label><input id="kaKota" value="'+esc(A.kota || 'Poso')+'"></div><div><label>Tanggal rapor bawaan (bisa diganti per kelas)</label><input type="date" id="kaTgl" value="'+esc(A.tglRapor || '')+'"></div>' +
       '<div><label>Tanggal di halaman identitas (kosong = tanggal diterima santri)</label><input type="date" id="kaTglId" value="'+esc(A.tglIdentitas || '')+'"></div></div>' +
       '<h4>Kop rapor</h4><p class="muted" style="font-size:12px;margin:0">Logo pondok diambil dari pengaturan aplikasi.</p>' + grid('kaK', K, {b1:'Baris 1 (kecil, tebal)', b2:'Baris 2 (nama pondok, besar)', b3:'Baris 3 (alamat, miring)', b4:'Baris 4 (miring)'}) +
+      '<div class="grid2"><div><label>Semester di rapor (K13 &amp; Kurmer)</label><select id="kaSemester"><option value="">Otomatis (Juli&ndash;Desember = Ganjil, Januari&ndash;Juni = Genap)</option><option value="Ganjil"'+(A.semester==='Ganjil'?' selected':'')+'>Ganjil</option><option value="Genap"'+(A.semester==='Genap'?' selected':'')+'>Genap</option></select></div></div>' +
       '<div class="grid2"><div><label>Logo di kanan kop</label><select id="kaLogoKanan"><option value="kosong">Hanya logo kiri</option><option value="kanan"'+(A.logoKanan==='kanan'?' selected':'')+'>Logo kiri &amp; kanan</option></select></div></div>' +
       '<h4>Sampul</h4>' + grid('kaS', S, {j1:'Judul baris 1', j2:'Judul baris 2', j3:'Judul baris 3', j4:'Judul baris 4', bawah1:'Nama di bagian bawah', bawah2:'Baris bawah 2', bawah3:'Baris bawah 3'}) +
       '<h4>Tampilan &amp; penilaian</h4><div class="grid2">' +
@@ -7811,7 +7830,7 @@
       var wm = m.el.querySelector('#kaWm').value.trim();
       var baru = Object.assign({}, A, {
         lembaga: ambil('.kaL'), kop: ambil('.kaK'), sampul: ambil('.kaS'), kota: m.el.querySelector('#kaKota').value.trim(), tglRapor: m.el.querySelector('#kaTgl').value,
-        tglIdentitas: m.el.querySelector('#kaTglId').value, logoKanan: m.el.querySelector('#kaLogoKanan').value, kertas: m.el.querySelector('#kaKertas').value,
+        tglIdentitas: m.el.querySelector('#kaTglId').value, semester: m.el.querySelector('#kaSemester').value, logoKanan: m.el.querySelector('#kaLogoKanan').value, kertas: m.el.querySelector('#kaKertas').value,
         watermark: !!wm, watermarkTeks: wm, ambang: am, tampilRata: m.el.querySelector('#kaRata').checked, peringkat: m.el.querySelector('#kaRank').checked,
         sembunyikanKosong: m.el.querySelector('#kaSembunyi').checked, mapel: mapel, ekskul: q('.kaE').filter(function(x){ return x.checked; }).map(function(x){ return x.value; }),
         kelasLabel: kl, fase: fs, niy: niy, niyTampil: niyTampil });
