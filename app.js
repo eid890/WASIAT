@@ -328,7 +328,7 @@
   // MEMASTIKAN versi mana yang sedang berjalan di HP -- bukan menebak. Kalau angka
   // ini tidak berubah setelah upload, berarti berkasnya belum sampai atau browser
   // masih memakai salinan lama.
-  var VERSI_APP = '2026.12.16-g';
+  var VERSI_APP = '2026.12.16-h';
   var root = document.getElementById('absensi-app');
   var STATE = { user: null, pengaturan: {NamaPesantren:'Pondok Pesantren', LogoURL:'', WarnaTema:'#0d9488'} };
 
@@ -6002,6 +6002,11 @@
     o.mutasi = (isi.mutasi && isi.mutasi.length) ? isi.mutasi : [{kelas:'',alasan:''},{kelas:'',alasan:''}];
     return o;
   }
+  function rwuTglTtd(ctx){
+    var A = ctx.aturanKm || {}, kc = (ctx.km && ctx.km.kelasCfg) || {}, iso = String(kc.tglRapor || A.tglRapor || rkmHariIni());
+    var m = iso.match(/^(\d{4})-(\d{2})-(\d{2})/), bl = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+    return (A.kota || 'Poso') + ', ' + (m ? Number(m[3]) + ' ' + bl[Number(m[2]) - 1] + ' ' + m[1] : iso);
+  }
   function rwuKonfig(R, ctx){
     var b = R.bawaan(), a = ctx.aturan || {}, sem = ctx.semester || {};
     var mapel = b.mapel.map(function(m, i){ var x = (a.mapel || [])[i] || {}; return {nama: x.nama || m.nama, kkm: x.kkm !== undefined && x.kkm !== '' ? x.kkm : m.kkm, skk: x.skk !== undefined && x.skk !== '' ? x.skk : m.skk}; });
@@ -6010,6 +6015,8 @@
       kegiatan: (a.kegiatan && a.kegiatan.length) ? a.kegiatan : b.kegiatan, prestasiDef: (a.prestasiDef && a.prestasiDef.length) ? a.prestasiDef : b.prestasiDef,
       opsi: Object.assign({}, b.opsi, a.opsi || {}),
       periode: { tahun: sem.tahun || b.periode.tahun, semester: ((ctx.aturanKm || {}).semester) || sem.semester || rkmSemesterOtomatis(), kelas: rwuLabelKelas(a, ctx.kelas), wali: ctx.wali || '', niyWali: niy,
+        // "Poso, 16 Desember 2026" di atas Wali Kelas: kota & tanggal dari Pengaturan rapor Kurmer / Materi kelas, bawaan hari ini
+        tglTtd: rwuTglTtd(ctx),
         tglIdentitas: a.tglIdentitas || b.periode.tglIdentitas } };
   }
   function normNamaRwu(x){ return String(x||'').toLowerCase().replace(/[^a-z0-9]/g,''); }

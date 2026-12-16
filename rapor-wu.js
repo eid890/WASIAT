@@ -24,6 +24,8 @@ function renderSheet(name,data,opt={}){
  let sh=TPL.sheets[name];
  /* Pengembangan diri: baris 8-9 diberi bingkai bila kegiatan yang ditampilkan lebih dari 3 */
  if(name==='PENG.DIRI'&&data.__pdN>3){const n=4+data.__pdN;sh=Object.assign({},sh,{rows:sh.rows.map((h,i)=>i>=7&&i<n?26:h),cells:sh.cells.map(c=>(c[0]>7&&c[0]<=n)?(c[1]===1?[c[0],1,1,1,29,'',c[6]]:c[1]===2?[c[0],2,1,4,30,'',c[6]]:null):c).filter(Boolean)})}
+ /* Raport hal. 1: tempat & tanggal di atas "Wali Kelas" (gaya tulisan sama dengan Wali Kelas) */
+ if(name==='RAPORT HAL 1'&&data.G35){sh=Object.assign({},sh,{cells:sh.cells.map(c=>c[0]===35&&c[1]===7?[35,7,1,2,19,'',c[6]]:(c[0]===35&&c[1]===8?null:c)).filter(Boolean)})}
  const W=sh.cols.reduce((a,b)=>a+b,0),Hh=sh.rows.reduce((a,b)=>a+b,0);
  const [ml,mt,mr,mb]=sh.margin.map(x=>x*96);const pw=793.7,ph=1122.5;let s=Math.min(sh.scale,(pw-ml-mr)/W,(ph-mt-mb)/Hh);
  const val=c=>{const ref=col(c[1])+c[0];return ref in data?data[ref]:c[5]};
@@ -99,7 +101,7 @@ function pageData(name,s){const d={},p=P(),l=L();
  case 'PESERTA DIDIK':ID_ROWS.forEach(([r,k])=>d['B'+r]=': '+(s[k]||''));d.D25=p.tglIdentitas;d.D31=l.kepala;d.D32='NIY. '+l.niyKepala;break;
  case 'RAPORT HAL 1':d.C5=': '+s.nama;d.H5=': '+p.kelas;d.C6=': '+s.nisn;d.H6=': '+p.tahun;d.H7=': '+p.semester;
   SLOT.forEach((sl,i)=>{const m=S.mapel[i],n=s.nilai[i]||{};const r=sl.hal;d['B'+r]=m.nama;d['C'+r]=num(m.kkm)??m.kkm;d['D'+r]=num(m.skk)??m.skk;d['E'+r]=num(n.p)??'';d['F'+r]=huruf(n.p);d['G'+r]=num(n.k)??'';d['H'+r]=huruf(n.k);d['I'+r]=sikap(n.s)});
-  d.D41=l.kepala;d.D42='NIY. '+l.niyKepala;d.G41=p.wali;d.G42='NIY: '+p.niyWali;break;
+  d.D41=l.kepala;d.D42='NIY. '+l.niyKepala;d.G41=p.wali;d.G42='NIY: '+p.niyWali;if(p.tglTtd)d.G35=p.tglTtd;break;
  case 'K.KOMPETENSI':{let sum=0,any=false;SLOT.forEach((sl,i)=>{const a=avgSlot(s,i);d['B'+sl.komp]=S.mapel[i].nama;d['C'+sl.komp]=a??'';d['D'+sl.komp]=deskK(a);if(a!=null){sum+=a;any=true}});d.C24=any?sum:'';break}
  case 'PENG.DIRI':if(Array.isArray(s.kegiatanTampil)){const kg=s.kegiatanTampil.slice(0,PD_ROWS.length);PD_ROWS.forEach((r,i)=>{d['A'+r]=kg[i]?kg[i].nama:'';d['B'+r]=kg[i]?kg[i].ket:''});d.__pdN=Math.max(3,kg.length)}else PD_ROWS.forEach((r,i)=>{d['A'+r]=S.kegiatan[i]||'';d['B'+r]=s.pd[i]||''});d.B13=num(s.hadir.s)??'';d.B14=num(s.hadir.i)??'';d.B15=num(s.hadir.a)??'';ASP_ROWS.forEach((r,i)=>d['B'+r]=s.pribadi[i]||'');d.C33=l.kepala;d.C34='NIY. '+l.niyKepala;d.D33=p.wali;d.D34='NIY: '+p.niyWali;break;
  case 'PRESTASI':d.C4=': '+s.nama;d.C5=': '+l.nama;d.C6=': '+s.nis;d.C7=': '+s.nisn;PRES_ROWS.forEach((r,i)=>{const x=s.prestasi[i]||{};d['B'+r]=x.item||'';d['C'+r]=x.ket||''});break;
