@@ -27,11 +27,21 @@ function predikat(n, ambang){
 }
 function kapital(s){ s = String(s || '').trim(); return s ? s.charAt(0).toUpperCase() + s.slice(1) : ''; }
 function rapikanMateri(m){ return String(m || '').trim().replace(/[.\s]+$/, ''); }
+// Materi ditulis bebas oleh guru; dirapikan supaya kalimat rapor tidak janggal:
+//  - awalan "Menunjukkan penguasaan yang ... dalam" yang ikut ditulis guru dibuang (tidak terulang)
+//  - materi berawalan "Mampu / Dapat / Bisa / Sudah / Telah" disambung dengan "dan", bukan "dalam"
+//  - huruf pertama materi dikecilkan ("dalam memahami ...", bukan "dalam Memahami ...")
+function materiKalimat(m){
+  m = rapikanMateri(m);
+  for (var i = 0; i < 3; i++) m = m.replace(/^menunjuk+an\s+penguasaan(\s+yang)?(\s+(sangat\s+baik|cukup\s+baik|baik|kurang))?(\s+dalam)?\s*/i, '').replace(/^[,;:\s]+/, '');
+  if (/^[A-Z][a-z]/.test(m)) m = m.charAt(0).toLowerCase() + m.slice(1);
+  return m;
+}
 function deskripsi(n, materi, ambang){
-  var p = predikat(n, ambang), m = rapikanMateri(materi);
+  var p = predikat(n, ambang), m = materiKalimat(materi), kemampuan = /^(mampu|dapat|bisa|sudah|telah)\b/i.test(m);
   if (!p) return '';
-  if (p === 'perlu bimbingan') return m ? 'Perlu bimbingan dalam ' + m + '.' : 'Perlu bimbingan untuk mencapai capaian pembelajaran semester ini.';
-  return 'Menunjukkan penguasaan yang ' + p + (m ? ' dalam ' + m : '') + '.';
+  if (p === 'perlu bimbingan') return m ? 'Perlu bimbingan ' + (kemampuan ? 'agar ' + m.replace(/^(sudah|telah)\s+/i, '') : 'dalam ' + m) + '.' : 'Perlu bimbingan untuk mencapai capaian pembelajaran semester ini.';
+  return 'Menunjukkan penguasaan yang ' + p + (m ? (kemampuan ? ' dan ' : ' dalam ') + m : '') + '.';
 }
 function nilaiEkskul(n){
   if (n === '' || n == null || isNaN(Number(n))) return String(n == null ? '' : n);

@@ -328,7 +328,7 @@
   // MEMASTIKAN versi mana yang sedang berjalan di HP -- bukan menebak. Kalau angka
   // ini tidak berubah setelah upload, berarti berkasnya belum sampai atau browser
   // masih memakai salinan lama.
-  var VERSI_APP = '2026.12.16-b';
+  var VERSI_APP = '2026.12.16-c';
   var root = document.getElementById('absensi-app');
   var STATE = { user: null, pengaturan: {NamaPesantren:'Pondok Pesantren', LogoURL:'', WarnaTema:'#0d9488'} };
 
@@ -6636,7 +6636,8 @@
           var u = (isi.nilai || {})[m._key], d = (isi.desk || {})[m._key];
           return '<tr><td>'+esc(m.nama)+(m._tampil ? '' : '<div class="muted" style="font-size:11px">tidak dicetak (belum ada nilai)</div>')+'</td>' +
             '<td><input class="rkN" data-k="'+esc(m._key)+'" type="number" min="0" max="100" style="width:80px" placeholder="'+esc(m.auto === '' ? '-' : m.auto)+'" value="'+esc(u == null ? '' : u)+'"></td>' +
-            '<td><textarea class="rkD" data-k="'+esc(m._key)+'" rows="2" style="min-width:260px" placeholder="'+esc(m.deskAuto || '(otomatis setelah nilai ada)')+'">'+esc(d || '')+'</textarea></td></tr>';
+            '<td><textarea class="rkD" data-k="'+esc(m._key)+'" data-auto="'+esc(m.deskAuto || '')+'" rows="3" style="min-width:300px'+(d ? ';background:#fef9c3' : '')+'" placeholder="(otomatis setelah nilai ada)">'+esc(d || m.deskAuto || '')+'</textarea>' +
+              '<div style="display:flex;justify-content:space-between;gap:6px;font-size:11px"><span class="muted">'+(d ? 'Diedit manual' : 'Otomatis &mdash; boleh langsung diedit')+'</span>'+(d ? '<a href="#" class="rkDAuto" data-k="'+esc(m._key)+'">Kembalikan ke otomatis</a>' : '')+'</div></td></tr>';
         }).join('') + '</table></div>' + ujtRincianHtml(s, ctx.ujianAtur), true) +
       sek(3, 'Ekstrakurikuler', '<p class="muted" style="font-size:12px;margin:0 0 6px">'+(o.ekskulAuto.length ? 'Terisi otomatis dari nilai ekstrakurikuler di WASIAT.' : 'Belum ada nilai ekstrakurikuler di WASIAT untuk santri ini; isi manual bila ada.')+'</p>' +
         ekRows.map(function(x, i){ return '<div class="grid2" style="grid-template-columns:2fr 1fr 2fr"><div><label>Kegiatan '+(i+1)+'</label><input class="rkEn" value="'+esc(x.nama||'')+'"></div><div><label>Nilai</label><input class="rkEv" list="rkEkOpt" value="'+esc(x.nilai||'')+'"></div><div><label>Keterangan</label><input class="rkEk" value="'+esc(x.ket||'')+'"></div></div>'; }).join('') +
@@ -6664,7 +6665,8 @@
       induk.foto = fotoBaru || idn.foto || '';
       var baru = {nilai: {}, desk: {}, hadir: {}};
       q('.rkN').forEach(function(x){ if (x.value !== '') baru.nilai[x.dataset.k] = Number(x.value); });
-      q('.rkD').forEach(function(x){ if (x.value.trim()) baru.desk[x.dataset.k] = x.value.trim(); });
+      // hanya disimpan bila berbeda dari kalimat otomatis (supaya tetap ikut berubah bila nilai/materi berubah)
+      q('.rkD').forEach(function(x){ var v = x.value.trim(); if (v && v !== String(x.dataset.auto || '').trim()) baru.desk[x.dataset.k] = v; });
       q('.rkH').forEach(function(x){ if (x.value !== '') baru.hadir[x.dataset.f] = Number(x.value); });
       var ek = q('.rkEn').map(function(x, i){ return {nama: x.value.trim(), nilai: q('.rkEv')[i].value.trim(), ket: q('.rkEk')[i].value.trim()}; }).filter(function(x){ return x.nama || x.nilai || x.ket; });
       var pr = q('.rkPj').map(function(x, i){ return {jenis: x.value.trim(), ket: q('.rkPk')[i].value.trim()}; }).filter(function(x){ return x.jenis || x.ket; });
@@ -6675,6 +6677,7 @@
       var nk = m.el.querySelector('#rkNaik'); if (nk) baru.naik = nk.value.trim();
       return {induk: induk, isian: Object.assign({}, s.isian || {}, {km: baru, tahfidzPlus: ujtAmbilPlus(m.el)})};
     }
+    m.el.addEventListener('click', function(e){ var x = e.target.closest('.rkDAuto'); if (!x) return; e.preventDefault(); var ta = m.el.querySelector('.rkD[data-k="'+x.dataset.k+'"]'); if (ta) { ta.value = ta.dataset.auto || ''; ta.style.background = ''; } x.textContent = 'Kembali otomatis (simpan untuk menerapkan)'; });
     m.el.querySelector('#rkSimpan').onclick = function(){
       var b = this, d = kumpul(); loadingBtn(b, 'Menyimpan...');
       apiPrm('raporWuSimpan', {kelas: ctx.kelas, nisn: s.nisn, nama: s.nama, induk: d.induk, isian: d.isian}).then(function(r){
