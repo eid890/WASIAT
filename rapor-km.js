@@ -119,7 +119,7 @@ function identitasRingkas(cfg, s){
     r('Alamat', esc(L.alamatPendek || L.alamat || ''), 'Tahun Pelajaran', esc(p.tahun || '')) + '</table><div class="garis"></div>';
 }
 function kaki(cfg, s, n){
-  return '<div class="kaki"><span>' + esc([s.kelasLabel || (cfg.periode || {}).kelas, s.nama, s.nisn].filter(Boolean).join(' _ ')) + '</span><span>Halaman ' + n + '</span></div>';
+  return '<div class="kaki" data-k="' + esc(String(s.nisn || '') + '|' + String(s.nama || '')) + '"><span>' + esc([s.kelasLabel || (cfg.periode || {}).kelas, s.nama, s.nisn].filter(Boolean).join(' _ ')) + '</span><span>Halaman ' + n + '</span></div>';
 }
 function bungkus(cfg, kelas, isi, opsi){
   opsi = opsi || {};
@@ -181,7 +181,7 @@ function halCapaian(cfg, s){
   if (cfg.tampilRata && s.rata !== '' && s.rata != null) baris.push('<tr class="jml"><td colspan="2">Rata-rata</td><td class="na">' + esc(s.rata) + '</td><td></td></tr>');
   var isi = kop(cfg) + identitasRingkas(cfg, s) + '<div class="judul">CAPAIAN HASIL BELAJAR</div>' +
     '<table class="tn"><tr><th colspan="2">Mata Pelajaran</th><th>Nilai Akhir</th><th>Capaian Kompetensi</th></tr>' + baris.join('') + '</table>';
-  return bungkus(cfg, '', isi, {kaki: kaki(cfg, s, 1)});
+  return bungkus(cfg, 'kap', isi, {kaki: kaki(cfg, s, 1)});
 }
 function halLanjutan(cfg, s){
   var L = cfg.lembaga || {}, p = cfg.periode || {};
@@ -275,6 +275,35 @@ function halaman(cfg, daftar, lembar){
   var pg = LEMBAR.filter(function(x){ return !lembar || !lembar.length || lembar.indexOf(x[0]) >= 0; });
   return (daftar || []).map(function(s){ return pg.map(function(x){ return x[2](cfg, s); }).join(''); }).join('');
 }
+/* Dijalankan DI jendela cetak: tabel Capaian Hasil Belajar yang terlalu panjang (deskripsi panjang)
+   dipindah sebagian ke halaman lanjutan, supaya baris bawah tidak terpotong / tertimpa kaki halaman.
+   Lalu nomor "Halaman n" diurutkan ulang per santri. */
+function PISAH_HALAMAN(){
+  function jalan(){
+    var antre = Array.prototype.slice.call(document.querySelectorAll('section.hal.kap'));
+    while (antre.length) {
+      var sec = antre.shift(), kk = sec.querySelector('.kaki'), tb = sec.querySelector('table.tn');
+      if (!kk || !tb) continue;
+      var batas = kk.getBoundingClientRect().top - 6, rows = Array.prototype.slice.call(tb.rows);
+      if (rows.length < 3 || rows[rows.length - 1].getBoundingClientRect().bottom <= batas) continue;
+      var baru = sec.cloneNode(false), isi = document.createElement('div'); isi.className = 'isi';
+      var t2 = document.createElement('table'); t2.className = 'tn'; t2.appendChild(rows[0].cloneNode(true)); isi.appendChild(t2);
+      baru.appendChild(isi); baru.appendChild(kk.cloneNode(true)); sec.parentNode.insertBefore(baru, sec.nextSibling);
+      var pindah = [];
+      while (rows.length > 2 && rows[rows.length - 1].getBoundingClientRect().bottom > batas) pindah.unshift(rows.pop());
+      // judul kelompok (mis. "1 Pendidikan Agama Islam") jangan tertinggal sendirian di bawah halaman
+      while (rows.length > 2 && /\bnob1\b/.test((rows[rows.length - 1].cells[0] || {}).className || '')) pindah.unshift(rows.pop());
+      pindah.forEach(function(tr){ t2.appendChild(tr); });
+      antre.unshift(baru);
+    }
+    var hit = {};
+    Array.prototype.forEach.call(document.querySelectorAll('.kaki[data-k]'), function(k){
+      var n = hit[k.getAttribute('data-k')] = (hit[k.getAttribute('data-k')] || 0) + 1, sp = k.lastElementChild;
+      if (sp) sp.textContent = 'Halaman ' + n;
+    });
+  }
+  if (document.readyState === 'complete') jalan(); else window.addEventListener('load', jalan);
+}
 window.RaporKM = {
   LEMBAR: LEMBAR.map(function(x){ return [x[0], x[1]]; }), ROMAWI: ROMAWI, AMBANG: AMBANG,
   predikat: predikat, deskripsi: deskripsi, nilaiEkskul: nilaiEkskul, tglIndo: tglIndo, kapital: kapital,
@@ -284,7 +313,7 @@ window.RaporKM = {
     return '<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><title>' + esc(judul) + '</title><style>' + css(cfg) + cssHafalan() + '</style></head><body>' +
       '<div class="noprint" style="font:14px Arial;background:#fef9c3;padding:10px 14px;position:sticky;top:0;z-index:5">Di jendela cetak: Kertas <b>' + (f4 ? 'F4 / Folio (215 x 330 mm)' : 'A4') + '</b>, Margin <b>None / Tidak ada</b>, Skala <b>100</b>, centang <b>Background graphics / Grafik latar</b>. ' +
       '<button onclick="window.print()" style="margin-left:6px;padding:5px 14px;font-weight:bold">&#128424;&#65039; Cetak / Simpan PDF</button></div>' +
-      halaman(cfg, daftar, lembar) + '</body></html>';
+      halaman(cfg, daftar, lembar) + '<script>(' + PISAH_HALAMAN.toString() + ')();</' + 'script></body></html>';
   }
 };
 })();
