@@ -328,7 +328,7 @@
   // MEMASTIKAN versi mana yang sedang berjalan di HP -- bukan menebak. Kalau angka
   // ini tidak berubah setelah upload, berarti berkasnya belum sampai atau browser
   // masih memakai salinan lama.
-  var VERSI_APP = '2026.12.17-a';
+  var VERSI_APP = '2026.12.17-b';
   var root = document.getElementById('absensi-app');
   var STATE = { user: null, pengaturan: {NamaPesantren:'Pondok Pesantren', LogoURL:'', WarnaTema:'#0d9488'} };
 
@@ -6436,11 +6436,22 @@
     var lain = Object.keys(nl).filter(function(m){ return nl[m] && nl[m].p != null && rkmCocokBaris(row, m); });
     return lain.length ? lain[0] : src;
   }
+  // Materi dari kelas lain yang setingkat (mis. 7A putri -> 7B putra) bila kelas ini belum mengisi
+  function rkmMateriSetara(ctx, row, srcSantri){
+    var ms = (ctx.km && ctx.km.materiSetara) || {}, mt = ms.materi || {}, mm = ms.materiMapel || {}, dari = ms.dari || {}, k;
+    if (rkmBarisHafalan(row) && !String(mt[row._key] || '').trim()) return {teks: '', dari: ''};
+    if (String(mt[row._key] || '').trim()) return {teks: String(mt[row._key]).trim(), dari: dari['materi|' + row._key] || ''};
+    var cal = [srcSantri, row._src].filter(function(x){ return x && x !== '#hafalan'; }).map(rwuKunci);
+    for (var i = 0; i < cal.length; i++) if (String(mm[cal[i]] || '').trim()) return {teks: String(mm[cal[i]]).trim(), dari: dari['materiMapel|' + cal[i]] || ''};
+    k = Object.keys(mm).filter(function(x){ return String(mm[x] || '').trim() && rkmCocokBaris(row, x); })[0];
+    return k ? {teks: String(mm[k]).trim(), dari: dari['materiMapel|' + k] || ''} : {teks: '', dari: ''};
+  }
   function rkmMateri(ctx, row, ex, srcSantri){
     var kc = (ctx.km && ctx.km.kelasCfg) || {}, mm = kc.materiMapel || {}, m = String(((kc.materi || {})[row._key]) || '').trim();
     if (!m && srcSantri && srcSantri !== '#hafalan') m = String(mm[rwuKunci(srcSantri)] || '').trim();
     if (!m && row._src && row._src !== '#hafalan') m = String(mm[rwuKunci(row._src)] || '').trim();
     if (!m && !rkmBarisHafalan(row)) { var kk = Object.keys(mm).filter(function(k){ return String(mm[k] || '').trim() && rkmCocokBaris(row, k); }); if (kk.length) m = String(mm[kk[0]]).trim(); }
+    if (!m) m = rkmMateriSetara(ctx, row, srcSantri).teks;
     var haf = rkmTeksHafalan(ex && ex.hafalan);
     if (/\{hafalan\}/i.test(m)) return m.replace(/\{hafalan\}/ig, haf || "menghafal Al-Qur'an").trim();
     if (!m && rkmBarisHafalan(row)) return haf;
@@ -6772,9 +6783,11 @@
       rows.map(function(r){
         var sar = (jurnal[r._src] || []).slice(0, 10);
         var gk = r._src ? rwuKunci(r._src) : '', guru = gk ? ((kc.materiMapel || {})[gk] || '') : '', olehG = gk ? (kc.materiOleh || {})[gk] : null;
+        var st = (!materi[r._key] && !guru) ? rkmMateriSetara(ctx, r) : {teks: '', dari: ''};
+        var catS = st.teks ? '<div class="muted" style="font-size:11.5px;margin:2px 0;color:#1d4ed8">Otomatis dari kelas '+esc(st.dari || 'setingkat')+' (kelas ini belum mengisi). Boleh diubah; bila diubah, tulisan Antum yang dipakai.</div>' : '';
         var catG = guru ? '<div class="muted" style="font-size:11.5px;margin:2px 0">'+(materi[r._key] && materi[r._key] !== guru ? 'Tulisan guru mapel'+(olehG ? ' ('+esc(olehG.nama)+')' : '')+': <i>'+esc(guru)+'</i>. Rapor memakai tulisan Antum di bawah; kosongkan bila ingin memakai tulisan guru.' : 'Diisi guru mapel'+(olehG ? ' <b>'+esc(olehG.nama)+'</b>' : '')+'. Ubah bila perlu.')+'</div>' : '';
         return '<div style="border-top:1px solid #e2e8f0;padding:8px 0;margin-top:6px" data-guru="'+esc(guru)+'"><label style="font-weight:700">'+esc(r.nama)+' <span class="muted" style="font-weight:400;font-size:11.5px">'+(r._src === '#hafalan' ? '(nilai dari hafalan)' : r._src ? '(nilai dari: '+esc(r._src)+')' : '(nilai diisi manual)')+(rkmBarisHafalan(r) ? ' &middot; kosongkan = otomatis cakupan hafalan santri' : '')+(r._tampil ? '' : ' &middot; belum ada nilai, tidak dicetak')+'</span></label>' +
-          catG + '<textarea class="rmM" data-k="'+esc(r._key)+'" data-guru="'+esc(guru)+'" rows="2" placeholder="'+(rkmBarisHafalan(r) ? 'Kosongkan = otomatis {hafalan}' : (guru ? guru : 'contoh: memahami hukum bacaan mad dan menerapkannya dalam tilawah'))+'">'+esc(materi[r._key] || guru || '')+'</textarea>' +
+          catG + catS + '<textarea class="rmM" data-k="'+esc(r._key)+'" data-guru="'+esc(guru)+'" data-setara="'+esc(st.teks)+'" rows="2" placeholder="'+(rkmBarisHafalan(r) ? 'Kosongkan = otomatis {hafalan}' : (guru ? guru : 'contoh: memahami hukum bacaan mad dan menerapkannya dalam tilawah'))+'">'+esc(materi[r._key] || guru || st.teks || '')+'</textarea>' +
           (sar.length ? '<div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:4px"><span class="muted" style="font-size:11px;align-self:center">Dari Jurnal Mengajar:</span>'+sar.map(function(x, j){ return '<button type="button" class="small secondary rmSar" data-k="'+esc(r._key)+'" data-s="'+esc(r._src)+'" data-j="'+j+'" style="font-size:11px" title="'+esc(x.t+' ('+x.n+' kali, terakhir '+x.tgl+')')+'">+ '+esc(x.t.length > 70 ? x.t.slice(0, 70) + '...' : x.t)+'</button>'; }).join('')+'</div>' : '') +
           '</div>';
       }).join('');
@@ -6789,7 +6802,8 @@
     }; });
     m.el.querySelector('#rmSimpan').onclick = function(){
       var btn = this, baru = {materi: {}, tglRapor: m.el.querySelector('#rmTgl').value, catatanDefault: m.el.querySelector('#rmCat').value.trim()};
-      m.el.querySelectorAll('.rmM').forEach(function(t){ var v = t.value.trim(); if (v && v !== (t.dataset.guru || '').trim()) baru.materi[t.dataset.k] = v; });
+      // tulisan yang sama dengan tulisan guru / kelas setingkat tidak disimpan, supaya tetap mengikuti sumbernya
+      m.el.querySelectorAll('.rmM').forEach(function(t){ var v = t.value.trim(); if (v && v !== (t.dataset.guru || '').trim() && v !== (t.dataset.setara || '').trim()) baru.materi[t.dataset.k] = v; });
       loadingBtn(btn, 'Menyimpan...');
       apiPrm('raporKmSimpanKelas', {kelas: ctx.kelas, kelasCfg: baru}).then(function(r){
         resetBtn(btn, 'Simpan');
