@@ -328,7 +328,7 @@
   // MEMASTIKAN versi mana yang sedang berjalan di HP -- bukan menebak. Kalau angka
   // ini tidak berubah setelah upload, berarti berkasnya belum sampai atau browser
   // masih memakai salinan lama.
-  var VERSI_APP = '2026.12.17-b';
+  var VERSI_APP = '2026.12.17-c';
   var root = document.getElementById('absensi-app');
   var STATE = { user: null, pengaturan: {NamaPesantren:'Pondok Pesantren', LogoURL:'', WarnaTema:'#0d9488'} };
 
@@ -6003,7 +6003,7 @@
     return o;
   }
   function rwuTglTtd(ctx){
-    var A = ctx.aturanKm || {}, kc = (ctx.km && ctx.km.kelasCfg) || {}, iso = String(kc.tglRapor || A.tglRapor || rkmHariIni());
+    var A = ctx.aturanKm || {}, kc = (ctx.km && ctx.km.kelasCfg) || {}, iso = String(ctx.tglKelas || kc.tglRapor || A.tglRapor || rkmHariIni());
     var m = iso.match(/^(\d{4})-(\d{2})-(\d{2})/), bl = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
     return (A.kota || 'Poso') + ', ' + (m ? Number(m[3]) + ' ' + bl[Number(m[2]) - 1] + ' ' + m[1] : iso);
   }
@@ -6124,11 +6124,22 @@
         (ctx.hafalan ? '<label style="display:flex;gap:5px;align-items:center;font-size:13px;margin:0"><input type="checkbox" id="rwuHf" style="width:auto"'+(ctx.tanpaHafalan ? '' : ' checked')+'> Sertakan lembar Capaian Hafalan</label>' : '') +
         '<button class="small secondary" id="rwuImpor">&#128229; Impor identitas dari file rapor Excel lama</button><input type="file" id="rwuFile" accept=".xlsx,.xls" multiple hidden></div>' +
         '<p class="muted" style="font-size:12px;margin:0 0 6px">Wali kelas: <b>'+esc(ctx.wali || '(belum diatur di Data Guru)')+'</b> &middot; Kelas di rapor: <b>'+esc(cfg.periode.kelas)+'</b> &middot; Kolom "Mapel" = jumlah baris nilai yang sudah terisi.</p>' +
+        ('tglKelas' in ctx ? '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:0 0 8px;padding:8px 10px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px"><b style="font-size:13px">&#128197; Tanggal cetak rapor</b>' +
+          '<input type="date" id="rwuTgl" value="'+esc(ctx.tglKelas || '')+'" style="width:auto;margin:0"><button class="small" id="rwuTglSimpan">Simpan</button>' +
+          '<span class="muted" style="font-size:12px">Tertulis di rapor: <b>'+esc(cfg.periode.tglTtd)+'</b>'+(ctx.tglKelas ? '' : ' (belum diatur &rarr; tanggal hari ini)')+'</span><span id="rwuTglPesan" style="font-size:12px"></span></div>' : '') +
         (ctx.santri.length ? '<div style="overflow-x:auto"><table><tr><th>No</th><th>Santri</th><th>Mapel</th><th>S / I / A</th><th>Hafalan baru</th><th>Isian</th><th></th></tr>'+baris+'</table></div>' : '<p class="muted">Belum ada santri di kelas ini.</p>');
       isi.querySelectorAll('.rwuIsi').forEach(function(b){ b.onclick = function(){ editorRaporWU(ctx, ctx.santri[Number(b.dataset.i)], gambarDaftar); }; });
       isi.querySelectorAll('.rhfEdit').forEach(function(b){ b.onclick = function(){ rhfEditManual(ctx, ctx.santri[Number(b.dataset.i)], gambarDaftar); }; });
       isi.querySelectorAll('.rwuCetak1').forEach(function(b){ b.onclick = function(){ cetakRaporWU(ctx, [ctx.santri[Number(b.dataset.i)]]); }; });
       document.getElementById('rwuCetakSemua').onclick = function(){ cetakRaporWU(ctx, ctx.santri); };
+      var bTgl = document.getElementById('rwuTglSimpan'); if (bTgl) bTgl.onclick = function(){
+        var v = document.getElementById('rwuTgl').value, btn = this; loadingBtn(btn, 'Menyimpan...');
+        apiPrm('raporWuTglSimpan', {kelas: ctx.kelas, tgl: v}).then(function(r){
+          resetBtn(btn, 'Simpan');
+          if (!r.ok) { document.getElementById('rwuTglPesan').innerHTML = errBox(r.error); return; }
+          ctx.tglKelas = v; gambarDaftar();
+        });
+      };
       var cbHf = document.getElementById('rwuHf'); if (cbHf) cbHf.onchange = function(){ ctx.tanpaHafalan = !cbHf.checked; };
       var f = document.getElementById('rwuFile');
       document.getElementById('rwuImpor').onclick = function(){ f.click(); };
