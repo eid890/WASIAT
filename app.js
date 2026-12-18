@@ -328,7 +328,7 @@
   // MEMASTIKAN versi mana yang sedang berjalan di HP -- bukan menebak. Kalau angka
   // ini tidak berubah setelah upload, berarti berkasnya belum sampai atau browser
   // masih memakai salinan lama.
-  var VERSI_APP = '2026.12.19-a';
+  var VERSI_APP = '2026.12.19-c';
   var root = document.getElementById('absensi-app');
   var STATE = { user: null, pengaturan: {NamaPesantren:'Pondok Pesantren', LogoURL:'', WarnaTema:'#0d9488'} };
 
@@ -6120,7 +6120,7 @@
           ['p', 'k'].forEach(function(f){ var v = o.nilai[k][f]; if (v !== '' && v != null && !isNaN(Number(v))) { tot += Number(v); nAng++; } }); });
         totalK13.push({nama: s.nama, total: nAng ? tot : null, rata: nAng ? tot / nAng : ''});
         return '<tr><td>'+(i+1)+'</td><td><b>'+esc(s.nama)+'</b><div class="muted" style="font-size:11.5px">NISN '+esc(s.nisn)+(s.induk ? '' : ' &middot; <span style="color:#b45309">Buku Induk belum diisi</span>')+'</div></td>' +
-          '<td>'+terisi+'/'+cfg.mapel.length+'</td><td>'+o.hadir.s+' / '+o.hadir.i+' / '+o.hadir.a+'</td><td>'+rhfLabelSel(rhfSantri(ctx.hafalan, s))+(ctx.hafalan ? ' <button class="small secondary rhfEdit" data-i="'+i+'" title="Isi / koreksi capaian hafalan manual">&#9998;</button>' : '')+'</td><td>'+(s.isian && s.isian.nilai ? '&#9989;' : '<span class="muted">-</span>')+'</td>' +
+          '<td>'+terisi+'/'+cfg.mapel.length+'</td><td>'+o.hadir.s+' / '+o.hadir.i+' / '+o.hadir.a+rapSumberHadir(s)+'</td><td>'+rhfLabelSel(rhfSantri(ctx.hafalan, s))+(ctx.hafalan ? ' <button class="small secondary rhfEdit" data-i="'+i+'" title="Isi / koreksi capaian hafalan manual">&#9998;</button>' : '')+'</td><td>'+(s.isian && s.isian.nilai ? '&#9989;' : '<span class="muted">-</span>')+'</td>' +
           '<td style="white-space:nowrap"><button class="small rwuIsi" data-i="'+i+'">Isi / periksa</button>'+(ctx.hafalan ? ' <button class="small secondary rhfEdit" data-i="'+i+'" title="Edit capaian hafalan &amp; surah yang dihafal (dicetak di rapor)">&#128214; Hafalan</button>' : '')+' <button class="small secondary rwuCetak1" data-i="'+i+'">&#128424;&#65039;</button></td></tr>';
       }).join('');
       isi.innerHTML = '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px"><button class="small" id="rwuCetakSemua">&#128424;&#65039; Cetak rapor semua santri ('+ctx.santri.length+')</button>' +
@@ -6459,8 +6459,10 @@
     while (i < a.length) { var j = i; while (j + 1 < a.length && a[j + 1] === a[j] + 1) j++; hasil.push(j > i ? a[i] + '–' + a[j] : String(a[i])); i = j + 1; }
     return hasil.join(', ');
   }
-  function rkmTeksHafalan(h){
+  function rkmTeksHafalan(h, ringkas){
     if (!h || !h.n) return '';
+    if (ringkas) return "menghafal Al-Qur'an";
+    h = Object.assign({}, h, {juz: (h.juz || []).map(Number).filter(function(j){ return j >= 1 && j <= 30; })});
     var qs = function(x){ return 'QS. ' + String(x).replace(/^\s*(qs\.?|q\.s\.?|surah|surat)\s*/i, ''); };
     var t = "menghafal Al-Qur'an" + (h.juz && h.juz.length ? ' Juz ' + rkmRentangJuz(h.juz) : '');
     if (h.awal && h.akhir && rwuKunci(h.awal) !== rwuKunci(h.akhir)) t += ' (' + qs(h.awal) + ' s.d. ' + qs(h.akhir) + ')';
@@ -6560,7 +6562,8 @@
     if (!m && row._src && row._src !== '#hafalan') m = String(mm[rwuKunci(row._src)] || '').trim();
     if (!m && !rkmBarisHafalan(row)) { var kk = Object.keys(mm).filter(function(k){ return String(mm[k] || '').trim() && rkmCocokBaris(row, k); }); if (kk.length) m = String(mm[kk[0]]).trim(); }
     if (!m) m = rkmMateriSetara(ctx, row, srcSantri).teks;
-    var haf = rkmTeksHafalan(ex && ex.hafalan);
+    // Pengaturan rapor Kurmer: kelas tertentu hanya "menghafal Al-Qur'an" tanpa rincian juz/surah
+    var haf = rkmTeksHafalan(ex && ex.hafalan, ((ctx.aturanKm || {}).tahfidzRingkas || []).indexOf(ctx.kelas) >= 0);
     if (/\{hafalan\}/i.test(m)) return m.replace(/\{hafalan\}/ig, haf || "menghafal Al-Qur'an").trim();
     if (!m && rkmBarisHafalan(row)) return haf;
     return m;
@@ -6784,6 +6787,12 @@
     c.labelSatuanHafalan = 'Nama PK PPS'; c.namaSatuanHafalan = cfgK.lembaga.nama;
     return c;
   }
+  // Asal angka ketidakhadiran: jumlah hari yang tercatat di Halaqoh Maghrib & absensi asrama (pembina)
+  function rapSumberHadir(s){
+    var h = s.hadir || {}; if (h.hariMaghrib == null && h.hariAsrama == null) return '';
+    var kosong = !h.hariMaghrib && !h.hariAsrama;
+    return '<div style="font-size:10.5px;'+(kosong ? 'color:#b45309' : 'color:#64748b')+'" title="Hari tercatat: Halaqoh Maghrib / Absensi asrama (pembina)">'+(kosong ? 'belum ada catatan absensi' : 'Maghrib '+(h.hariMaghrib || 0)+' hr &middot; Asrama '+(h.hariAsrama || 0)+' hr')+'</div>';
+  }
   // Info peringkat 1-3 kelas berdasarkan total nilai -- hanya tampil di layar wali kelas, TIDAK dicetak di rapor
   function rapInfoPeringkat(daftar, ketTotal){
     var urut = daftar.filter(function(x){ return typeof x.total === 'number' && x.total > 0; }).sort(function(a, b){ return b.total - a.total; });
@@ -6841,7 +6850,7 @@
         totalKm.push({nama: s.nama, total: o.jumlah === '' ? null : Number(o.jumlah), rata: o.rata});
         var terisi = o.mapel.filter(function(m){ return !m.judul && m.nilai !== ''; }).length, jml = o.mapel.filter(function(m){ return !m.judul; }).length;
         return '<tr><td>'+(i+1)+'</td><td><b>'+esc(s.nama)+'</b><div class="muted" style="font-size:11.5px">NISN '+esc(s.nisn)+(s.induk ? '' : ' &middot; <span style="color:#b45309">Buku Induk belum diisi</span>')+'</div></td>' +
-          '<td>'+terisi+'/'+jml+'</td><td>'+esc(o.rata === '' ? '-' : o.rata)+'</td><td>'+o.hadir.s+' / '+o.hadir.i+' / '+o.hadir.a+'</td><td>'+rhfLabelSel(o.hafalan)+(ctx.hafalan ? ' <button class="small secondary rhfEdit" data-i="'+i+'" title="Isi / koreksi capaian hafalan manual">&#9998;</button>' : '')+'</td><td>'+(s.isian && s.isian.km ? '&#9989;' : '<span class="muted">-</span>')+'</td>' +
+          '<td>'+terisi+'/'+jml+'</td><td>'+esc(o.rata === '' ? '-' : o.rata)+'</td><td>'+o.hadir.s+' / '+o.hadir.i+' / '+o.hadir.a+rapSumberHadir(s)+'</td><td>'+rhfLabelSel(o.hafalan)+(ctx.hafalan ? ' <button class="small secondary rhfEdit" data-i="'+i+'" title="Isi / koreksi capaian hafalan manual">&#9998;</button>' : '')+'</td><td>'+(s.isian && s.isian.km ? '&#9989;' : '<span class="muted">-</span>')+'</td>' +
           '<td style="white-space:nowrap"><button class="small rkmIsi" data-i="'+i+'">Isi / periksa</button>'+(ctx.hafalan ? ' <button class="small secondary rhfEdit" data-i="'+i+'" title="Edit capaian hafalan &amp; surah yang dihafal (dicetak di rapor)">&#128214; Hafalan</button>' : '')+' <button class="small secondary rkmCetak1" data-i="'+i+'">&#128424;&#65039;</button></td></tr>';
       }).join('');
       isi.innerHTML = (ctx.kmGalat ? warnBox('Data tambahan Kurmer belum termuat: ' + ctx.kmGalat) : '') +
@@ -8006,6 +8015,8 @@
         '<div style="display:flex;flex-direction:column;gap:4px;justify-content:center"><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="kaRata" style="width:auto"'+(A.tampilRata?' checked':'')+'> Tampilkan baris rata-rata</label>' +
         '<label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="kaRank" style="width:auto"'+(A.peringkat?' checked':'')+'> Cantumkan peringkat kelas di Prestasi</label>' +
         '<label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="kaSembunyi" style="width:auto"'+(A.sembunyikanKosong===false?'':' checked')+'> Sembunyikan mapel yang tidak ada nilainya di kelas</label></div></div>' +
+      '<h4>Deskripsi Tahfizhul Qur&#39;an</h4><p class="muted" style="font-size:12px;margin:0 0 6px">Centang kelas yang deskripsinya <b>tanpa rincian</b>: cukup <i>"Menunjukkan penguasaan yang ... dalam menghafal Al-Qur&#39;an."</i> Kelas yang tidak dicentang tetap menampilkan juz &amp; surah yang dihafal.</p>' +
+        '<div style="display:flex;flex-wrap:wrap;gap:6px 14px">' + (info.kelas || []).filter(function(k){ return rkmJenisKelas(info, k) === 'km'; }).map(function(k){ return '<label style="display:flex;gap:5px;align-items:center;margin:0"><input type="checkbox" class="kaThR" value="'+esc(k)+'" style="width:auto"'+((A.tahfidzRingkas || []).indexOf(k) >= 0 ? ' checked' : '')+'> '+esc(k)+'</label>'; }).join('') + '</div>' +
       '<h4>Mata pelajaran rapor &amp; sumber nilainya</h4><div style="overflow-x:auto"><table id="kaMapel"><tr><th>Jenis baris</th><th>Nama di rapor</th><th>Ambil nilai dari (WASIAT)</th><th></th></tr>' + rows.map(barisMapel).join('') + '</table></div>' +
       '<button type="button" class="small secondary" id="kaTambah" style="margin-top:6px">+ Tambah baris</button> <button type="button" class="small secondary" id="kaBawaan" style="margin-top:6px">Kembalikan susunan bawaan</button>' +
       '<h4>Mapel WASIAT yang dihitung sebagai ekstrakurikuler</h4><div class="grid2">' + info.mapelWasiat.map(function(x){ return '<label style="display:flex;gap:6px;align-items:center"><input type="checkbox" class="kaE" value="'+esc(x)+'" style="width:auto"'+(eks.indexOf(x)>=0?' checked':'')+'> '+esc(x)+'</label>'; }).join('') + '</div>' +
@@ -8050,6 +8061,7 @@
         lembaga: ambil('.kaL'), kop: ambil('.kaK'), sampul: ambil('.kaS'), kota: m.el.querySelector('#kaKota').value.trim(), tglRapor: m.el.querySelector('#kaTgl').value,
         tglIdentitas: m.el.querySelector('#kaTglId').value, semester: m.el.querySelector('#kaSemester').value, logoKanan: m.el.querySelector('#kaLogoKanan').value, kertas: m.el.querySelector('#kaKertas').value,
         watermark: !!wm, watermarkTeks: wm, ambang: am, tampilRata: m.el.querySelector('#kaRata').checked, peringkat: m.el.querySelector('#kaRank').checked,
+        tahfidzRingkas: Array.prototype.slice.call(m.el.querySelectorAll('.kaThR')).filter(function(c){ return c.checked; }).map(function(c){ return c.value; }),
         sembunyikanKosong: m.el.querySelector('#kaSembunyi').checked, mapel: mapel, ekskul: q('.kaE').filter(function(x){ return x.checked; }).map(function(x){ return x.value; }),
         kelasLabel: kl, fase: fs, niy: niy, niyTampil: niyTampil });
       loadingBtn(btn, 'Menyimpan...');
