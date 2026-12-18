@@ -328,7 +328,7 @@
   // MEMASTIKAN versi mana yang sedang berjalan di HP -- bukan menebak. Kalau angka
   // ini tidak berubah setelah upload, berarti berkasnya belum sampai atau browser
   // masih memakai salinan lama.
-  var VERSI_APP = '2026.12.18-c';
+  var VERSI_APP = '2026.12.19-a';
   var root = document.getElementById('absensi-app');
   var STATE = { user: null, pengaturan: {NamaPesantren:'Pondok Pesantren', LogoURL:'', WarnaTema:'#0d9488'} };
 
@@ -6125,7 +6125,7 @@
       }).join('');
       isi.innerHTML = '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px"><button class="small" id="rwuCetakSemua">&#128424;&#65039; Cetak rapor semua santri ('+ctx.santri.length+')</button>' +
         (ctx.hafalan ? '<label style="display:flex;gap:5px;align-items:center;font-size:13px;margin:0"><input type="checkbox" id="rwuHf" style="width:auto"'+(ctx.tanpaHafalan ? '' : ' checked')+'> Sertakan lembar Capaian Hafalan</label>' : '') +
-        '<button class="small secondary" id="rwuImpor">&#128229; Impor identitas dari file rapor Excel lama</button><input type="file" id="rwuFile" accept=".xlsx,.xls" multiple hidden></div>' +
+        '<button class="small secondary" id="rwuTtd">&#9997;&#65039; Tanda tangan</button><button class="small secondary" id="rwuImpor">&#128229; Impor identitas dari file rapor Excel lama</button><input type="file" id="rwuFile" accept=".xlsx,.xls" multiple hidden></div>' +
         '<p class="muted" style="font-size:12px;margin:0 0 6px">Wali kelas: <b>'+esc(ctx.wali || '(belum diatur di Data Guru)')+'</b> &middot; Kelas di rapor: <b>'+esc(cfg.periode.kelas)+'</b> &middot; Kolom "Mapel" = jumlah baris nilai yang sudah terisi.</p>' +
         ('tglKelas' in ctx ? '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:0 0 8px;padding:8px 10px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px"><b style="font-size:13px">&#128197; Tanggal cetak rapor</b>' +
           '<input type="date" id="rwuTgl" value="'+esc(ctx.tglKelas || '')+'" style="width:auto;margin:0"><button class="small" id="rwuTglSimpan">Simpan</button>' +
@@ -6134,8 +6134,9 @@
         (ctx.santri.length ? '<div style="overflow-x:auto"><table><tr><th>No</th><th>Santri</th><th>Mapel</th><th>S / I / A</th><th>Hafalan baru</th><th>Isian</th><th></th></tr>'+baris+'</table></div>' : '<p class="muted">Belum ada santri di kelas ini.</p>');
       isi.querySelectorAll('.rwuIsi').forEach(function(b){ b.onclick = function(){ editorRaporWU(ctx, ctx.santri[Number(b.dataset.i)], gambarDaftar); }; });
       isi.querySelectorAll('.rhfEdit').forEach(function(b){ b.onclick = function(){ rhfEditManual(ctx, ctx.santri[Number(b.dataset.i)], gambarDaftar); }; });
-      isi.querySelectorAll('.rwuCetak1').forEach(function(b){ b.onclick = function(){ cetakRaporWU(ctx, [ctx.santri[Number(b.dataset.i)]]); }; });
-      document.getElementById('rwuCetakSemua').onclick = function(){ cetakRaporWU(ctx, ctx.santri); };
+      isi.querySelectorAll('.rwuCetak1').forEach(function(b){ b.onclick = function(){ var s = ctx.santri[Number(b.dataset.i)]; rapPilihCetak(ctx, function(p){ cetakRaporWU(ctx, [s], p); }); }; });
+      document.getElementById('rwuCetakSemua').onclick = function(){ rapPilihCetak(ctx, function(p){ cetakRaporWU(ctx, ctx.santri, p); }); };
+      var bTtd = document.getElementById('rwuTtd'); if (bTtd) bTtd.onclick = function(){ ttdKelola(ctx); };
       var bTgl = document.getElementById('rwuTglSimpan'); if (bTgl) bTgl.onclick = function(){
         var v = document.getElementById('rwuTgl').value, btn = this; loadingBtn(btn, 'Menyimpan...');
         apiPrm('raporWuTglSimpan', {kelas: ctx.kelas, tgl: v}).then(function(r){
@@ -6151,7 +6152,98 @@
     }
   }
 
-  function cetakRaporWU(ctx, daftar){
+  // ===== Tanda tangan (gambar) pada cetakan rapor =====
+  function ttdKunci(n){ return String(n || '').toLowerCase().replace(/,.*$/, '').replace(/^\s*(ustadzah|ustadz|ustazah|ustaz|ustz|ust|ustd)\.?\s+/, '').replace(/[^a-z]/g, ''); }
+  function ttdOrang(ctx){
+    var out = [], ada = {}, tambah = function(peran, nama){ nama = String(nama || '').trim(); var k = ttdKunci(nama); if (!k || ada[k]) return; ada[k] = 1; out.push({peran: peran, nama: nama, k: k}); };
+    var L = (ctx.cfg && ctx.cfg.lembaga) || (ctx.cfgKm && ctx.cfgKm.lembaga) || {};
+    tambah('kepala', L.kepala); tambah('wali', ctx.wali);
+    var hs = (ctx.hafalan && ctx.hafalan.santri) || {};
+    Object.keys(hs).forEach(function(k){ String(hs[k].pengampu || '').split(/\s*[;\/&]\s*/).forEach(function(n){ tambah('pengampu', n); }); });
+    return out;
+  }
+  function ttdMuat(ctx){
+    var org = ttdOrang(ctx);
+    return apiPrm('ttdAmbil', {nama: org.map(function(o){ return o.nama; })}).then(function(r){ ctx.ttd = (r && r.ok && r.data && r.data.ttd) || {}; ctx.ttdServer = !!(r && r.ok); return org; })
+      .catch(function(){ ctx.ttd = {}; ctx.ttdServer = false; return org; });
+  }
+  function ttdPilihan(){ try { return JSON.parse(localStorage.getItem('wasiat-ttd-pilih') || 'null') || {kepala: true, wali: true, pengampu: true}; } catch(e){ return {kepala: true, wali: true, pengampu: true}; } }
+  // Kecilkan gambar tanda tangan (maks 360x150 px, PNG) supaya ringan disimpan
+  function ttdKecilkan(file){
+    return new Promise(function(ok, gagal){
+      var fr = new FileReader(); fr.onerror = function(){ gagal(new Error('Gagal membaca file.')); };
+      fr.onload = function(){ var im = new Image(); im.onerror = function(){ gagal(new Error('File bukan gambar.')); };
+        im.onload = function(){ var sk = Math.min(1, 360 / im.width, 150 / im.height), c = document.createElement('canvas');
+          c.width = Math.max(1, Math.round(im.width * sk)); c.height = Math.max(1, Math.round(im.height * sk));
+          var g = c.getContext('2d'); g.drawImage(im, 0, 0, c.width, c.height);
+          // latar putih / terang dibuat transparan supaya tidak menutupi garis tabel
+          try { var d = g.getImageData(0, 0, c.width, c.height), p = d.data; for (var i = 0; i < p.length; i += 4) { var v = (p[i] + p[i+1] + p[i+2]) / 3; if (v > 200) p[i+3] = 0; else if (v > 150) p[i+3] = Math.round(p[i+3] * (200 - v) / 50); } g.putImageData(d, 0, 0); } catch(e){}
+          var url = c.toDataURL('image/png'); if (url.length > 47000) url = c.toDataURL('image/webp', 0.8);
+          if (url.length > 47000) { gagal(new Error('Gambar masih terlalu besar, potong agar hanya tanda tangan.')); return; }
+          ok(url); };
+        im.src = fr.result; };
+      fr.readAsDataURL(file);
+    });
+  }
+  var TTD_PERAN = {kepala: 'Kepala / Mudir', wali: 'Wali kelas', pengampu: 'Pengampu hafalan'};
+  // Kelola: unggah / hapus tanda tangan orang-orang di kelas ini
+  function ttdKelola(ctx){
+    var m = keuModal('<div style="display:flex;justify-content:space-between;align-items:center"><b>&#9997;&#65039; Tanda tangan untuk cetak rapor &middot; '+esc(ctx.kelas)+'</b><button class="small secondary" data-tutup>Tutup</button></div><div id="ttdIsi"><p class="muted">Memuat...</p></div>', 640);
+    var isi = m.el.querySelector('#ttdIsi');
+    function gambar(org){
+      isi.innerHTML = (ctx.ttdServer ? '' : warnBox('Kode server (Code.gs) belum mendukung tanda tangan. Perbarui Code.gs terlebih dahulu.')) +
+        '<p class="muted" style="font-size:12px">Foto / pindai tanda tangan di kertas putih, lalu unggah. Latar putih otomatis dibuat transparan. Setiap orang bisa mengunggah tanda tangannya sendiri; Admin/Mudir bisa mengunggah untuk siapa saja.</p>' +
+        org.map(function(o, i){ var t = ctx.ttd[o.k];
+          return '<div style="display:flex;gap:10px;align-items:center;border-top:1px solid #e2e8f0;padding:8px 0;flex-wrap:wrap"><div style="flex:1;min-width:160px"><b>'+esc(o.nama)+'</b><div class="muted" style="font-size:11.5px">'+TTD_PERAN[o.peran]+'</div></div>' +
+            '<div style="width:150px;height:60px;border:1px dashed #cbd5e1;border-radius:6px;display:flex;align-items:center;justify-content:center;background:#fff">'+(t ? '<img src="'+t.img+'" style="max-width:146px;max-height:56px">' : '<span class="muted" style="font-size:11px">belum ada</span>')+'</div>' +
+            '<label class="small" style="cursor:pointer;margin:0"><span class="btn small secondary" style="display:inline-block;padding:5px 10px;border-radius:6px;background:#e2e8f0">&#128247; '+(t ? 'Ganti' : 'Unggah')+'</span><input type="file" accept="image/*" class="ttdF" data-i="'+i+'" hidden></label>' +
+            (t ? '<button class="small secondary ttdH" data-i="'+i+'">Hapus</button>' : '') + '</div>';
+        }).join('') + '<div id="ttdPesan" style="margin-top:6px"></div>';
+      var pesan = function(h){ isi.querySelector('#ttdPesan').innerHTML = h; };
+      isi.querySelectorAll('.ttdF').forEach(function(f){ f.onchange = function(){
+        var o = org[Number(f.dataset.i)], file = f.files[0]; if (!file) return; pesan('<p class="muted">Mengunggah...</p>');
+        ttdKecilkan(file).then(function(img){ return apiPrm('ttdSimpan', {nama: o.nama, img: img}).then(function(r){ if (!r.ok) throw new Error(r.error); ctx.ttd[o.k] = {nama: o.nama, img: img}; gambar(org); }); })
+          .catch(function(e){ pesan(errBox(e.message)); });
+      }; });
+      isi.querySelectorAll('.ttdH').forEach(function(b){ b.onclick = function(){
+        var o = org[Number(b.dataset.i)]; pesan('<p class="muted">Menghapus...</p>');
+        apiPrm('ttdSimpan', {nama: o.nama, img: ''}).then(function(r){ if (!r.ok) { pesan(errBox(r.error)); return; } delete ctx.ttd[o.k]; gambar(org); });
+      }; });
+    }
+    ttdMuat(ctx).then(gambar);
+  }
+  // Pilihan sebelum cetak: dengan / tanpa tanda tangan, dan tanda tangan siapa saja
+  function rapPilihCetak(ctx, lanjut){
+    var p = ttdPilihan();
+    var m = keuModal('<div style="display:flex;justify-content:space-between;align-items:center"><b>&#128424;&#65039; Cetak rapor</b><button class="small secondary" data-tutup>Batal</button></div><div id="rpcIsi"><p class="muted">Memeriksa tanda tangan...</p></div>', 480);
+    var isi = m.el.querySelector('#rpcIsi');
+    ttdMuat(ctx).then(function(org){
+      var punya = {kepala: [], wali: [], pengampu: []};
+      org.forEach(function(o){ if (ctx.ttd[o.k]) punya[o.peran].push(o.nama); });
+      isi.innerHTML = '<p style="margin:8px 0 4px;font-weight:700">Tanda tangan yang dicetak:</p>' +
+        ['kepala', 'wali', 'pengampu'].map(function(pr){ var n = punya[pr].length;
+          return '<label style="display:flex;gap:8px;align-items:center;margin:6px 0"><input type="checkbox" class="rpcC" data-p="'+pr+'" style="width:auto"'+(p[pr] && n ? ' checked' : '')+(n ? '' : ' disabled')+'> '+TTD_PERAN[pr]+' <span class="muted" style="font-size:11.5px">'+(n ? '('+esc(punya[pr].join(', '))+')' : '(belum ada gambar)')+'</span></label>';
+        }).join('') +
+        '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px"><button class="small" id="rpcCetak">&#128424;&#65039; Cetak</button><button class="small secondary" id="rpcTanpa">Cetak tanpa tanda tangan</button><button class="small secondary" id="rpcKelola">&#9997;&#65039; Unggah tanda tangan</button></div>';
+      var ambil = function(semua){ var o = {}; isi.querySelectorAll('.rpcC').forEach(function(c){ o[c.dataset.p] = !semua && c.checked; }); return o; };
+      isi.querySelector('#rpcCetak').onclick = function(){ var o = ambil(false); try { localStorage.setItem('wasiat-ttd-pilih', JSON.stringify(o)); } catch(e){} m.tutup(); lanjut(o); };
+      isi.querySelector('#rpcTanpa').onclick = function(){ m.tutup(); lanjut({}); };
+      isi.querySelector('#rpcKelola').onclick = function(){ m.tutup(); ttdKelola(ctx); };
+    });
+  }
+  // Sisipkan gambar tanda tangan di atas nama yang bergaris bawah pada jendela cetak
+  function rapSisipTtd(html, ctx, pilih){
+    pilih = pilih || {}; var D = {}, n = 0;
+    ttdOrang(ctx).forEach(function(o){ var t = (ctx.ttd || {})[o.k]; if (t && pilih[o.peran]) { D[o.k] = t.img; n++; } });
+    if (!n) return html;
+    var skrip = '<script>(function(D){function k(n){return String(n||"").toLowerCase().replace(/,.*$/,"").replace(/^\\s*(ustadzah|ustadz|ustazah|ustaz|ustz|ust|ustd)\\.?\\s+/,"").replace(/[^a-z]/g,"");}' +
+      'function jalan(){var el=document.querySelectorAll("body *");for(var i=0;i<el.length;i++){var e=el[i];if(e.children.length||e.tagName==="SCRIPT"||e.tagName==="STYLE")continue;var tx=(e.textContent||"").trim();if(tx.length<3||tx.length>90)continue;var img=D[k(tx)];if(!img)continue;' +
+      'var sec=e.closest("section,.page,.hal")||document.body;if(getComputedStyle(sec).position==="static")sec.style.position="relative";var rg=document.createRange();rg.selectNodeContents(e);var r=rg.getBoundingClientRect(),s=sec.getBoundingClientRect();' +
+      'var im=document.createElement("img");im.src=img;im.style.cssText="position:absolute;height:16mm;max-width:46mm;object-fit:contain;z-index:5;pointer-events:none;left:"+(r.left-s.left+r.width/2)+"px;top:"+(r.top-s.top+r.height*0.35)+"px;transform:translate(-50%,-100%)";sec.appendChild(im);}}' +
+      'if(document.readyState==="complete")setTimeout(jalan,60);else window.addEventListener("load",function(){setTimeout(jalan,60);});})(' + JSON.stringify(D) + ');</' + 'script>';
+    return html.replace(/<\/body>(?![\s\S]*<\/body>)/, skrip + '</body>');
+  }
+  function cetakRaporWU(ctx, daftar, pilihTtd){
     var w = window.open('', '_blank');
     if (w) { try { w.document.write('<p style="font-family:Arial;padding:20px">Menyiapkan rapor...</p>'); } catch(e){} }
     var pakaiHf = !!ctx.hafalan && !ctx.tanpaHafalan;
@@ -6170,6 +6262,7 @@
         }).join('');
         html = R.dokumen(judul, cfg, []).replace('</style>', K.cssHafalan() + '</style>').replace('</body>', isi + '</body>');
       }
+      html = rapSisipTtd(html, ctx, pilihTtd);
       if (w && !w.closed) { w.document.open(); w.document.write(html); w.document.close(); return; }
       var blob = new Blob([html], {type:'text/html'}); var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'Rapor ' + ctx.kelas + '.html'; a.click();
     }).catch(function(e){ alert(e.message); if (w) w.close(); });
@@ -6585,9 +6678,16 @@
   function rhfCariSurah(nama){ var k = rhfNormSurah(nama); if (!k) return null; for (var i = 0; i < QURAN_DB.length; i++) if (rhfNormSurah(QURAN_DB[i][1]) === k) return QURAN_DB[i]; return null; }
   function rhfKelas7Putra(hf, s){
     var kl = String((hf && hf._kelas) || ''), m = kl.match(/\d+/);
-    if (!m || m[0] !== '7') return false;
+    if (!(m ? m[0] === '7' : /(^|[^A-Za-z])VII([^A-Za-z]|$)/i.test(kl))) return false;
     if (s && s.jk) return !rwuPutri(s.jk);
-    return !/\d+\s*[A-Za-z]\s*$/.test(kl);
+    return !/(\d+|VII)\s*[A-Za-z]\s*$/i.test(kl);
+  }
+  // Semester ganjil: baris Juli selalu ada di lembar Capaian Hafalan (kosong = "-")
+  function rhfPastikanJuli(x){
+    var bl = (x && x.bulan) || [], k0 = bl.filter(function(b){ return b.kunci; })[0]; if (!k0) return x;
+    var th = String(k0.kunci).slice(0, 4), kJul = th + '-07';
+    if (Number(String(k0.kunci).slice(5, 7)) < 7 || bl.some(function(b){ return b.kunci === kJul; })) return x;
+    return Object.assign({}, x, {bulan: [Object.assign(rhfInfoBulan(kJul), {teks: '\u2013', rincian: '', status: 'kosong'})].concat(bl)});
   }
   function rhfJuliOtomatis(x){
     var bl = (x.bulan || []).slice(); if (!bl.length) return x;
@@ -6622,6 +6722,7 @@
     if (!hf) return undefined;
     var x = (hf.santri || {})[rkmKunciNisn(s.nisn)];
     if (x && rhfKelas7Putra(hf, s)) x = rhfJuliOtomatis(x);
+    if (x) x = rhfPastikanJuli(x);
     if (x) return Object.assign({}, x, {ujian: s.ujianTahfidz || null});
     return {bulan: (hf.bulanList || []).map(function(b){ return {label: b.label, labelPanjang: b.labelPanjang, teks: '\u2013', status: 'kosong', rincian: ''}; }), jumlahRingkas: '\u2013', totalSemesterTeks: '\u2013', pengampu: (s.ujianTahfidz || {}).pengampu || '', halaqoh: (s.ujianTahfidz || {}).halaqoh || '', ujian: s.ujianTahfidz || null};
   }
@@ -6746,7 +6847,7 @@
       isi.innerHTML = (ctx.kmGalat ? warnBox('Data tambahan Kurmer belum termuat: ' + ctx.kmGalat) : '') +
         (ctx.hafalanGalat ? warnBox('Lembar Capaian Hafalan belum bisa dibuat: ' + ctx.hafalanGalat) : '') +
         '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px"><button class="small" id="rkmMateri">&#128221; Materi capaian kelas ini</button>' +
-        '<button class="small" id="rkmCetakSemua">&#128424;&#65039; Cetak rapor semua santri ('+ctx.santri.length+')</button>' +
+        '<button class="small secondary" id="rkmTtd">&#9997;&#65039; Tanda tangan</button><button class="small" id="rkmCetakSemua">&#128424;&#65039; Cetak rapor semua santri ('+ctx.santri.length+')</button>' +
         '<select id="rkmLembar" style="width:auto;padding:4px 8px"><option value="">Semua halaman</option>'+window.RaporKM.LEMBAR.map(function(l){ return '<option value="'+l[0]+'">Hanya: '+esc(l[1])+'</option>'; }).join('')+'</select></div>' +
         (tanpaMateri.length ? warnBox('Materi capaian belum diisi untuk ' + tanpaMateri.length + ' mapel (' + tanpaMateri.map(function(r){ return r.nama; }).join(', ') + '). Deskripsi di rapor akan berhenti di "Menunjukkan penguasaan yang ...". Minta guru mapel mengisinya di menu Materi Capaian Rapor, atau isi sendiri lewat tombol "Materi capaian kelas ini".') : '') +
         '<p class="muted" style="font-size:12px;margin:0 0 6px">Wali kelas: <b>'+esc(ctx.wali || '(belum diatur di Data Guru)')+'</b> &middot; Kelas di rapor: <b>'+esc(cfg.periode.kelas)+'</b> &middot; Fase <b>'+esc(cfg.periode.fase)+'</b> &middot; Tanggal rapor: <b>'+esc(window.RaporKM.tglIndo(cfg.tglRapor))+'</b> &middot; Mapel dicetak: '+tampil.length+'</p>' +
@@ -6755,19 +6856,20 @@
       var lembar = function(){ var v = document.getElementById('rkmLembar').value; return v ? [v] : null; };
       isi.querySelectorAll('.rkmIsi').forEach(function(b){ b.onclick = function(){ rkmEditor(ctx, ctx.santri[Number(b.dataset.i)], gambar); }; });
       isi.querySelectorAll('.rhfEdit').forEach(function(b){ b.onclick = function(){ rhfEditManual(ctx, ctx.santri[Number(b.dataset.i)], gambar); }; });
-      isi.querySelectorAll('.rkmCetak1').forEach(function(b){ b.onclick = function(){ rkmCetak(ctx, [ctx.santri[Number(b.dataset.i)]], lembar()); }; });
-      document.getElementById('rkmCetakSemua').onclick = function(){ rkmCetak(ctx, ctx.santri, lembar()); };
+      isi.querySelectorAll('.rkmCetak1').forEach(function(b){ b.onclick = function(){ var s = ctx.santri[Number(b.dataset.i)], lb = lembar(); rapPilihCetak(ctx, function(p){ rkmCetak(ctx, [s], lb, p); }); }; });
+      document.getElementById('rkmCetakSemua').onclick = function(){ var lb = lembar(); rapPilihCetak(ctx, function(p){ rkmCetak(ctx, ctx.santri, lb, p); }); };
+      document.getElementById('rkmTtd').onclick = function(){ ttdKelola(ctx); };
       document.getElementById('rkmMateri').onclick = function(){ rkmMateriKelas(ctx, gambar); };
     }
   }
 
-  function rkmCetak(ctx, daftar, lembar){
+  function rkmCetak(ctx, daftar, lembar, pilihTtd){
     var w = window.open('', '_blank');
     if (w) { try { w.document.write('<p style="font-family:Arial;padding:20px">Menyiapkan rapor...</p>'); } catch(e){} }
     muatMesinRaporKM().then(function(R){
       rkmSiapkan(ctx);
       var cfg = ctx.cfgKm;
-      var html = R.dokumen('Rapor ' + (daftar.length === 1 ? daftar[0].nama : ctx.kelas), cfg, daftar.map(function(s){ return rkmSantriCetak(ctx, s, cfg, ctx._peringkat); }), lembar);
+      var html = rapSisipTtd(R.dokumen('Rapor ' + (daftar.length === 1 ? daftar[0].nama : ctx.kelas), cfg, daftar.map(function(s){ return rkmSantriCetak(ctx, s, cfg, ctx._peringkat); }), lembar), ctx, pilihTtd);
       if (w && !w.closed) { w.document.open(); w.document.write(html); w.document.close(); return; }
       var blob = new Blob([html], {type:'text/html'}); var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'Rapor Kurmer ' + ctx.kelas + '.html'; a.click();
     }).catch(function(e){ alert(e.message); if (w) w.close(); });
