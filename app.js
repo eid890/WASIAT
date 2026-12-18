@@ -328,7 +328,7 @@
   // MEMASTIKAN versi mana yang sedang berjalan di HP -- bukan menebak. Kalau angka
   // ini tidak berubah setelah upload, berarti berkasnya belum sampai atau browser
   // masih memakai salinan lama.
-  var VERSI_APP = '2026.12.17-c';
+  var VERSI_APP = '2026.12.18-a';
   var root = document.getElementById('absensi-app');
   var STATE = { user: null, pengaturan: {NamaPesantren:'Pondok Pesantren', LogoURL:'', WarnaTema:'#0d9488'} };
 
@@ -6113,9 +6113,12 @@
     function gambarDaftar(){
       var R = window.RaporWU, cfg = rwuKonfig(R, ctx); ctx.cfg = cfg;
       var isi = document.getElementById('rwuIsi');
+      var totalK13 = [];
       var baris = ctx.santri.map(function(s, i){
-        var o = rwuSantriCetak(R, ctx, s), terisi = 0;
-        Object.keys(o.nilai).forEach(function(k){ if (o.nilai[k].p !== '') terisi++; });
+        var o = rwuSantriCetak(R, ctx, s), terisi = 0, tot = 0, nAng = 0;
+        Object.keys(o.nilai).forEach(function(k){ if (o.nilai[k].p !== '') terisi++;
+          ['p', 'k'].forEach(function(f){ var v = o.nilai[k][f]; if (v !== '' && v != null && !isNaN(Number(v))) { tot += Number(v); nAng++; } }); });
+        totalK13.push({nama: s.nama, total: nAng ? tot : null, rata: nAng ? tot / nAng : ''});
         return '<tr><td>'+(i+1)+'</td><td><b>'+esc(s.nama)+'</b><div class="muted" style="font-size:11.5px">NISN '+esc(s.nisn)+(s.induk ? '' : ' &middot; <span style="color:#b45309">Buku Induk belum diisi</span>')+'</div></td>' +
           '<td>'+terisi+'/'+cfg.mapel.length+'</td><td>'+o.hadir.s+' / '+o.hadir.i+' / '+o.hadir.a+'</td><td>'+rhfLabelSel(rhfSantri(ctx.hafalan, s))+(ctx.hafalan ? ' <button class="small secondary rhfEdit" data-i="'+i+'" title="Isi / koreksi capaian hafalan manual">&#9998;</button>' : '')+'</td><td>'+(s.isian && s.isian.nilai ? '&#9989;' : '<span class="muted">-</span>')+'</td>' +
           '<td style="white-space:nowrap"><button class="small rwuIsi" data-i="'+i+'">Isi / periksa</button> <button class="small secondary rwuCetak1" data-i="'+i+'">&#128424;&#65039;</button></td></tr>';
@@ -6127,6 +6130,7 @@
         ('tglKelas' in ctx ? '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:0 0 8px;padding:8px 10px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px"><b style="font-size:13px">&#128197; Tanggal cetak rapor</b>' +
           '<input type="date" id="rwuTgl" value="'+esc(ctx.tglKelas || '')+'" style="width:auto;margin:0"><button class="small" id="rwuTglSimpan">Simpan</button>' +
           '<span class="muted" style="font-size:12px">Tertulis di rapor: <b>'+esc(cfg.periode.tglTtd)+'</b>'+(ctx.tglKelas ? '' : ' (belum diatur &rarr; tanggal hari ini)')+'</span><span id="rwuTglPesan" style="font-size:12px"></span></div>' : '') +
+        rapInfoPeringkat(totalK13, 'jumlah nilai pengetahuan + keterampilan semua mapel') +
         (ctx.santri.length ? '<div style="overflow-x:auto"><table><tr><th>No</th><th>Santri</th><th>Mapel</th><th>S / I / A</th><th>Hafalan baru</th><th>Isian</th><th></th></tr>'+baris+'</table></div>' : '<p class="muted">Belum ada santri di kelas ini.</p>');
       isi.querySelectorAll('.rwuIsi').forEach(function(b){ b.onclick = function(){ editorRaporWU(ctx, ctx.santri[Number(b.dataset.i)], gambarDaftar); }; });
       isi.querySelectorAll('.rhfEdit').forEach(function(b){ b.onclick = function(){ rhfEditManual(ctx, ctx.santri[Number(b.dataset.i)], gambarDaftar); }; });
@@ -6638,6 +6642,20 @@
     c.labelSatuanHafalan = 'Nama PK PPS'; c.namaSatuanHafalan = cfgK.lembaga.nama;
     return c;
   }
+  // Info peringkat 1-3 kelas berdasarkan total nilai -- hanya tampil di layar wali kelas, TIDAK dicetak di rapor
+  function rapInfoPeringkat(daftar, ketTotal){
+    var urut = daftar.filter(function(x){ return typeof x.total === 'number' && x.total > 0; }).sort(function(a, b){ return b.total - a.total; });
+    if (!urut.length) return '';
+    var rank = [], r = 0;
+    urut.forEach(function(x, i){ r = i > 0 && urut[i - 1].total === x.total ? r : i + 1; if (r <= 3) rank.push({r: r, x: x}); });
+    var med = {1: '&#129351;', 2: '&#129352;', 3: '&#129353;'}, bul = function(v){ return Math.round(v * 100) / 100; };
+    return '<div style="margin:0 0 10px;padding:10px 12px;border:1px solid #fde68a;background:#fffbeb;border-radius:10px">' +
+      '<b style="font-size:13.5px">&#127942; Peringkat kelas (info wali kelas)</b>' +
+      '<div style="display:flex;flex-direction:column;gap:3px;margin:6px 0">' + rank.map(function(o){
+        return '<div style="font-size:13px">' + med[o.r] + ' <b>Peringkat ' + o.r + '</b>: ' + esc(o.x.nama) + ' &middot; total <b>' + bul(o.x.total) + '</b>' + (o.x.rata !== '' && o.x.rata != null ? ' (rata-rata ' + bul(o.x.rata) + ')' : '') + '</div>';
+      }).join('') + '</div>' +
+      '<div class="muted" style="font-size:11.5px">Berdasarkan ' + ketTotal + ' dari ' + urut.length + ' santri yang sudah ada nilainya. Nilai sama = peringkat sama. Hanya keterangan di layar ini, <b>tidak dicetak</b> di rapor.</div></div>';
+  }
   function rkmPeringkat(ctx, cfg){
     var daftar = ctx.santri.map(function(s){ var o = rkmSantriCetak(ctx, s, cfg, null); return {nisn: s.nisn, j: o.jumlah === '' ? -1 : o.jumlah}; });
     var urut = daftar.filter(function(x){ return x.j >= 0; }).sort(function(a, b){ return b.j - a.j; }), hasil = {};
@@ -6675,8 +6693,10 @@
       var cfg = ctx.cfgKm, isi = document.getElementById('rkmIsi');
       var tampil = ctx._baris.filter(function(r){ return !r.judul && r._tampil; });
       var tanpaMateri = tampil.filter(function(r){ return !rkmMateri(ctx, r, null) && !rkmBarisHafalan(r); });
+      var totalKm = [];
       var baris = ctx.santri.map(function(s, i){
         var o = rkmSantriCetak(ctx, s, cfg, ctx._peringkat);
+        totalKm.push({nama: s.nama, total: o.jumlah === '' ? null : Number(o.jumlah), rata: o.rata});
         var terisi = o.mapel.filter(function(m){ return !m.judul && m.nilai !== ''; }).length, jml = o.mapel.filter(function(m){ return !m.judul; }).length;
         return '<tr><td>'+(i+1)+'</td><td><b>'+esc(s.nama)+'</b><div class="muted" style="font-size:11.5px">NISN '+esc(s.nisn)+(s.induk ? '' : ' &middot; <span style="color:#b45309">Buku Induk belum diisi</span>')+'</div></td>' +
           '<td>'+terisi+'/'+jml+'</td><td>'+esc(o.rata === '' ? '-' : o.rata)+'</td><td>'+o.hadir.s+' / '+o.hadir.i+' / '+o.hadir.a+'</td><td>'+rhfLabelSel(o.hafalan)+(ctx.hafalan ? ' <button class="small secondary rhfEdit" data-i="'+i+'" title="Isi / koreksi capaian hafalan manual">&#9998;</button>' : '')+'</td><td>'+(s.isian && s.isian.km ? '&#9989;' : '<span class="muted">-</span>')+'</td>' +
@@ -6689,6 +6709,7 @@
         '<select id="rkmLembar" style="width:auto;padding:4px 8px"><option value="">Semua halaman</option>'+window.RaporKM.LEMBAR.map(function(l){ return '<option value="'+l[0]+'">Hanya: '+esc(l[1])+'</option>'; }).join('')+'</select></div>' +
         (tanpaMateri.length ? warnBox('Materi capaian belum diisi untuk ' + tanpaMateri.length + ' mapel (' + tanpaMateri.map(function(r){ return r.nama; }).join(', ') + '). Deskripsi di rapor akan berhenti di "Menunjukkan penguasaan yang ...". Minta guru mapel mengisinya di menu Materi Capaian Rapor, atau isi sendiri lewat tombol "Materi capaian kelas ini".') : '') +
         '<p class="muted" style="font-size:12px;margin:0 0 6px">Wali kelas: <b>'+esc(ctx.wali || '(belum diatur di Data Guru)')+'</b> &middot; Kelas di rapor: <b>'+esc(cfg.periode.kelas)+'</b> &middot; Fase <b>'+esc(cfg.periode.fase)+'</b> &middot; Tanggal rapor: <b>'+esc(window.RaporKM.tglIndo(cfg.tglRapor))+'</b> &middot; Mapel dicetak: '+tampil.length+'</p>' +
+        rapInfoPeringkat(totalKm, 'jumlah nilai akhir semua mapel di rapor') +
         (ctx.santri.length ? '<div style="overflow-x:auto"><table><tr><th>No</th><th>Santri</th><th>Nilai</th><th>Rata-rata</th><th>S / I / A</th><th>Hafalan baru</th><th>Isian</th><th></th></tr>'+baris+'</table></div>' : '<p class="muted">Belum ada santri di kelas ini.</p>');
       var lembar = function(){ var v = document.getElementById('rkmLembar').value; return v ? [v] : null; };
       isi.querySelectorAll('.rkmIsi').forEach(function(b){ b.onclick = function(){ rkmEditor(ctx, ctx.santri[Number(b.dataset.i)], gambar); }; });
