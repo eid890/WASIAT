@@ -328,7 +328,7 @@
   // MEMASTIKAN versi mana yang sedang berjalan di HP -- bukan menebak. Kalau angka
   // ini tidak berubah setelah upload, berarti berkasnya belum sampai atau browser
   // masih memakai salinan lama.
-  var VERSI_APP = '2026.12.18-b';
+  var VERSI_APP = '2026.12.18-c';
   var root = document.getElementById('absensi-app');
   var STATE = { user: null, pengaturan: {NamaPesantren:'Pondok Pesantren', LogoURL:'', WarnaTema:'#0d9488'} };
 
@@ -6522,7 +6522,7 @@
   // Lembar Capaian Hafalan: data per santri dari rekap hafalan bulanan (raporHafalanKelas)
   function rhfMuat(kelas, lama){
     if (lama) return Promise.resolve({data: null, galat: ''});
-    return apiPrm('raporHafalanKelas', {kelas: kelas}).then(function(r){ return r && r.ok ? {data: r.data, galat: ''} : {data: null, galat: (r && r.error) || 'gagal'}; })
+    return apiPrm('raporHafalanKelas', {kelas: kelas}).then(function(r){ if (r && r.ok && r.data) r.data._kelas = kelas; return r && r.ok ? {data: r.data, galat: ''} : {data: null, galat: (r && r.error) || 'gagal'}; })
       .catch(function(e){ return {data: null, galat: e && e.message || 'gagal'}; });
   }
   // ===== Capaian Hafalan manual (data final rapor) =====
@@ -6578,9 +6578,50 @@
     var man = s && s.isian && s.isian.hafalanManual;
     return rhfTerapkanManual(rhfSantriOtomatis(hf, s), man);
   }
+  // ===== Juli otomatis untuk santri baru kelas 7 putra =====
+  // Bulan Juli (belum ada setoran di aplikasi) diisi: QS. An-Nas mundur sampai surah sebelum
+  // awal hafalan Agustus (mis. Agustus mulai Al-Fajr -> Juli = An-Nas s.d. Al-Balad).
+  function rhfNormSurah(x){ return String(x || '').toLowerCase().replace(/^(qs\.?|surah|surat)\s*/i, '').replace(/[^a-z]/g, '').replace(/^(al|an|ar|as|asy|at|az|ad|adh)/, ''); }
+  function rhfCariSurah(nama){ var k = rhfNormSurah(nama); if (!k) return null; for (var i = 0; i < QURAN_DB.length; i++) if (rhfNormSurah(QURAN_DB[i][1]) === k) return QURAN_DB[i]; return null; }
+  function rhfKelas7Putra(hf, s){
+    var kl = String((hf && hf._kelas) || ''), m = kl.match(/\d+/);
+    if (!m || m[0] !== '7') return false;
+    if (s && s.jk) return !rwuPutri(s.jk);
+    return !/\d+\s*[A-Za-z]\s*$/.test(kl);
+  }
+  function rhfJuliOtomatis(x){
+    var bl = (x.bulan || []).slice(); if (!bl.length) return x;
+    var k0 = bl.filter(function(b){ return b.kunci; })[0]; if (!k0) return x;
+    var th = String(k0.kunci).slice(0, 4), kJul = th + '-07', iJul = -1;
+    bl.forEach(function(b, i){ if (b.kunci === kJul) iJul = i; });
+    if (iJul >= 0 && bl[iJul].rincian && bl[iJul].status !== 'kosong') return x;   // Juli sudah ada setoran
+    var awal = bl.filter(function(b){ return b.kunci > kJul && b.rincian && /QS/i.test(b.rincian); })[0]; if (!awal) return x;
+    // surah bernomor tertinggi yang disebut di rincian bulan pertama = titik mulai hafalan di aplikasi
+    var re = /QS\.?\s*([^:,+]+?)\s*:\s*(\d+)/g, m, top = null, ayatTop = 1;
+    while ((m = re.exec(awal.rincian))) { var sr = rhfCariSurah(m[1]); if (sr && (!top || sr[0] > top[0])) { top = sr; ayatTop = Number(m[2]) || 1; } }
+    if (!top || top[0] < 78) return x;                                                // hanya bila mulai di Juz 30
+    var akhirNo, akhirAyat;
+    if (ayatTop > 1) { akhirNo = top[0]; akhirAyat = ayatTop - 1; } else { if (top[0] >= 114) return x; akhirNo = top[0] + 1; akhirAyat = QURAN_DB[akhirNo - 1][2]; }
+    var pAwal = akhirNo === top[0] ? halamanDariSurahAyat(akhirNo, 1) : halamanDariSurahAyat(akhirNo, 1), hal = pAwal ? 604 - pAwal + 1 : 0;
+    if (ayatTop > 1) hal = Math.max(1, 604 - halamanDariSurahAyat(top[0], 1) + 1);
+    var rinc = 'QS. An-Nas: 1 s.d. QS. ' + QURAN_DB[akhirNo - 1][1] + ': ' + akhirAyat;
+    var jul = Object.assign(rhfInfoBulan(kJul), {teks: rhfTeksLembar(hal) || '\u2013', rincian: rinc, status: 'otomatis', halaman: hal});
+    if (iJul >= 0) bl[iJul] = Object.assign({}, bl[iJul], jul); else bl.unshift(jul);
+    bl.sort(function(a, b){ return String(a.kunci).localeCompare(String(b.kunci)); });
+    var y = Object.assign({}, x, {bulan: bl, juliOtomatis: true});
+    var ts = Number(x.totalSemester); if (!isNaN(ts) && x.totalSemester != null) { y.totalSemester = ts + hal; y.totalSemesterTeks = rhfTeksLembar(ts + hal) || y.totalSemesterTeks; }
+    // Jumlah hafalan: bila seluruhnya masih di Juz 30, tambahkan halaman Juli (maks. 1 juz = 23 halaman)
+    var jm = String(x.jumlah || '').match(/^(?:(\d+)\s*Lembar)?\s*(?:(\d+)\s*Halaman)?\s*Juz\s*30$/i);
+    if (jm && (jm[1] || jm[2])) {
+      var tot = Math.min(23, (Number(jm[1] || 0) * 2 + Number(jm[2] || 0)) + hal);
+      y.jumlah = tot >= 23 ? '1 Juz (30)' : rhfTeksLembar(tot) + ' Juz 30'; y.jumlahRingkas = tot >= 23 ? '1 Juz' : rhfTeksLembar(tot);
+    } else if (!x.jumlah || x.jumlah === '\u2013') { y.jumlah = rhfTeksLembar(Math.min(23, hal)) + ' Juz 30'; y.jumlahRingkas = rhfTeksLembar(Math.min(23, hal)); }
+    return y;
+  }
   function rhfSantriOtomatis(hf, s){
     if (!hf) return undefined;
     var x = (hf.santri || {})[rkmKunciNisn(s.nisn)];
+    if (x && rhfKelas7Putra(hf, s)) x = rhfJuliOtomatis(x);
     if (x) return Object.assign({}, x, {ujian: s.ujianTahfidz || null});
     return {bulan: (hf.bulanList || []).map(function(b){ return {label: b.label, labelPanjang: b.labelPanjang, teks: '\u2013', status: 'kosong', rincian: ''}; }), jumlahRingkas: '\u2013', totalSemesterTeks: '\u2013', pengampu: (s.ujianTahfidz || {}).pengampu || '', halaqoh: (s.ujianTahfidz || {}).halaqoh || '', ujian: s.ujianTahfidz || null};
   }
