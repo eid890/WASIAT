@@ -328,7 +328,7 @@
   // MEMASTIKAN versi mana yang sedang berjalan di HP -- bukan menebak. Kalau angka
   // ini tidak berubah setelah upload, berarti berkasnya belum sampai atau browser
   // masih memakai salinan lama.
-  var VERSI_APP = '2026.12.18-a';
+  var VERSI_APP = '2026.12.18-b';
   var root = document.getElementById('absensi-app');
   var STATE = { user: null, pengaturan: {NamaPesantren:'Pondok Pesantren', LogoURL:'', WarnaTema:'#0d9488'} };
 
@@ -6121,7 +6121,7 @@
         totalK13.push({nama: s.nama, total: nAng ? tot : null, rata: nAng ? tot / nAng : ''});
         return '<tr><td>'+(i+1)+'</td><td><b>'+esc(s.nama)+'</b><div class="muted" style="font-size:11.5px">NISN '+esc(s.nisn)+(s.induk ? '' : ' &middot; <span style="color:#b45309">Buku Induk belum diisi</span>')+'</div></td>' +
           '<td>'+terisi+'/'+cfg.mapel.length+'</td><td>'+o.hadir.s+' / '+o.hadir.i+' / '+o.hadir.a+'</td><td>'+rhfLabelSel(rhfSantri(ctx.hafalan, s))+(ctx.hafalan ? ' <button class="small secondary rhfEdit" data-i="'+i+'" title="Isi / koreksi capaian hafalan manual">&#9998;</button>' : '')+'</td><td>'+(s.isian && s.isian.nilai ? '&#9989;' : '<span class="muted">-</span>')+'</td>' +
-          '<td style="white-space:nowrap"><button class="small rwuIsi" data-i="'+i+'">Isi / periksa</button> <button class="small secondary rwuCetak1" data-i="'+i+'">&#128424;&#65039;</button></td></tr>';
+          '<td style="white-space:nowrap"><button class="small rwuIsi" data-i="'+i+'">Isi / periksa</button>'+(ctx.hafalan ? ' <button class="small secondary rhfEdit" data-i="'+i+'" title="Edit capaian hafalan &amp; surah yang dihafal (dicetak di rapor)">&#128214; Hafalan</button>' : '')+' <button class="small secondary rwuCetak1" data-i="'+i+'">&#128424;&#65039;</button></td></tr>';
       }).join('');
       isi.innerHTML = '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px"><button class="small" id="rwuCetakSemua">&#128424;&#65039; Cetak rapor semua santri ('+ctx.santri.length+')</button>' +
         (ctx.hafalan ? '<label style="display:flex;gap:5px;align-items:center;font-size:13px;margin:0"><input type="checkbox" id="rwuHf" style="width:auto"'+(ctx.tanpaHafalan ? '' : ' checked')+'> Sertakan lembar Capaian Hafalan</label>' : '') +
@@ -6700,7 +6700,7 @@
         var terisi = o.mapel.filter(function(m){ return !m.judul && m.nilai !== ''; }).length, jml = o.mapel.filter(function(m){ return !m.judul; }).length;
         return '<tr><td>'+(i+1)+'</td><td><b>'+esc(s.nama)+'</b><div class="muted" style="font-size:11.5px">NISN '+esc(s.nisn)+(s.induk ? '' : ' &middot; <span style="color:#b45309">Buku Induk belum diisi</span>')+'</div></td>' +
           '<td>'+terisi+'/'+jml+'</td><td>'+esc(o.rata === '' ? '-' : o.rata)+'</td><td>'+o.hadir.s+' / '+o.hadir.i+' / '+o.hadir.a+'</td><td>'+rhfLabelSel(o.hafalan)+(ctx.hafalan ? ' <button class="small secondary rhfEdit" data-i="'+i+'" title="Isi / koreksi capaian hafalan manual">&#9998;</button>' : '')+'</td><td>'+(s.isian && s.isian.km ? '&#9989;' : '<span class="muted">-</span>')+'</td>' +
-          '<td style="white-space:nowrap"><button class="small rkmIsi" data-i="'+i+'">Isi / periksa</button> <button class="small secondary rkmCetak1" data-i="'+i+'">&#128424;&#65039;</button></td></tr>';
+          '<td style="white-space:nowrap"><button class="small rkmIsi" data-i="'+i+'">Isi / periksa</button>'+(ctx.hafalan ? ' <button class="small secondary rhfEdit" data-i="'+i+'" title="Edit capaian hafalan &amp; surah yang dihafal (dicetak di rapor)">&#128214; Hafalan</button>' : '')+' <button class="small secondary rkmCetak1" data-i="'+i+'">&#128424;&#65039;</button></td></tr>';
       }).join('');
       isi.innerHTML = (ctx.kmGalat ? warnBox('Data tambahan Kurmer belum termuat: ' + ctx.kmGalat) : '') +
         (ctx.hafalanGalat ? warnBox('Lembar Capaian Hafalan belum bisa dibuat: ' + ctx.hafalanGalat) : '') +
