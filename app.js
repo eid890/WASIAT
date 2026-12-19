@@ -328,7 +328,7 @@
   // MEMASTIKAN versi mana yang sedang berjalan di HP -- bukan menebak. Kalau angka
   // ini tidak berubah setelah upload, berarti berkasnya belum sampai atau browser
   // masih memakai salinan lama.
-  var VERSI_APP = '2026.12.19-e';
+  var VERSI_APP = '2026.12.19-f';
   var root = document.getElementById('absensi-app');
   var STATE = { user: null, pengaturan: {NamaPesantren:'Pondok Pesantren', LogoURL:'', WarnaTema:'#0d9488'} };
 
@@ -3176,6 +3176,7 @@
       {key:'rekaptahfidz',    label:'Rekap Nilai Tahfidz',  icon:'&#128202;'},
       {key:'cbt',             label:'CBT Ujian Online',     icon:'&#128187;'},
       {key:'rekapsantriguru', label:'Rekap Per Santri',    icon:'&#128209;'},
+      {key:'mutabaah',        label:"Mutaba'ah Liburan",   icon:'&#127769;'},
       {key:'pelanggaran',     label:'Catat Pelanggaran',   icon:'&#9888;&#65039;'},
       {key:'modulajar',       label:'Modul Ajar & RPP',    icon:'&#128218;'},
       {key:'riwayatjurnal',   label:'Riwayat Jurnal',      icon:'&#128221;'},
@@ -3239,6 +3240,7 @@
       {key:'perizinan',        label:'Perizinan Santri',     icon:'&#128196;'},
       {key:'catatpelanggaran', label:'Catat Pelanggaran',    icon:'&#128221;'},
       {key:'peringatandini',   label:'Peringatan Dini',      icon:'&#9888;&#65039;'},
+      {key:'mutabaah', label:"Mutaba'ah Liburan", icon:'&#127769;'},
       {key:'kartubelanja',       label:'Kartu Belanja Saya', icon:'&#128179;'},
       {key:'profilsaya',       label:'Profil Saya',          icon:'&#128100;'},
     ],
@@ -3249,6 +3251,7 @@
       {key:'perizinan',        label:'Perizinan Santri',     icon:'&#128196;'},
       {key:'catatpelanggaran', label:'Catat Pelanggaran',    icon:'&#128221;'},
       {key:'peringatandini',   label:'Peringatan Dini',      icon:'&#9888;&#65039;'},
+      {key:'mutabaah', label:"Mutaba'ah Liburan", icon:'&#127769;'},
       {key:'kartubelanja',       label:'Kartu Belanja Saya', icon:'&#128179;'},
       {key:'profilsaya',       label:'Profil Saya',          icon:'&#128100;'},
     ],
@@ -3259,12 +3262,14 @@
       {key:'perizinan',        label:'Perizinan Santri',     icon:'&#128196;'},
       {key:'catatpelanggaran', label:'Catat Pelanggaran',    icon:'&#128221;'},
       {key:'peringatandini',   label:'Peringatan Dini',      icon:'&#9888;&#65039;'},
+      {key:'mutabaah', label:"Mutaba'ah Liburan", icon:'&#127769;'},
       {key:'kartubelanja',       label:'Kartu Belanja Saya', icon:'&#128179;'},
       {key:'profilsaya',       label:'Profil Saya',          icon:'&#128100;'},
     ],
     'Admin': [
       {key:'adminpenuh',      label:'Dashboard Admin',     icon:'&#9881;&#65039;'},
       {key:'kondisipondok',   label:'Kondisi Pondok Hari Ini', icon:'&#127979;'},
+      {key:'mutabaah', label:"Mutaba'ah Liburan", icon:'&#127769;'},
       {key:'raporwu',         label:'Rapor Semester (K13 / Kurmer)', icon:'&#128216;'},
       {key:'ujiantahfidz',    label:'Ujian Tahfidz', icon:'&#128214;'},
       {key:'rekaptahfidz',    label:'Rekap Nilai Tahfidz', icon:'&#128202;'},
@@ -3279,6 +3284,7 @@
     'Mudir': [
       {key:'adminpenuh',      label:'Dashboard Mudir',     icon:'&#9881;&#65039;'},
       {key:'kondisipondok',   label:'Kondisi Pondok Hari Ini', icon:'&#127979;'},
+      {key:'mutabaah', label:"Mutaba'ah Liburan", icon:'&#127769;'},
       {key:'raporwu',         label:'Rapor Semester (K13 / Kurmer)', icon:'&#128216;'},
       {key:'ujiantahfidz',    label:'Ujian Tahfidz', icon:'&#128214;'},
       {key:'rekaptahfidz',    label:'Rekap Nilai Tahfidz', icon:'&#128202;'},
@@ -3303,7 +3309,7 @@
       hafalan:guruIsiHafalan, alquran:function(){ halAlQuran(); }, riwayathafalan:guruRiwayatHafalan, progresshafalan:function(){ renderRekapProgressHafalan({pengampu:STATE.user.nama}); }, rekaphafalanbulan:halamanRekapHafalanBulanan, kotaksurat:halamanPersuratan, persuratan:halamanPersuratan,
       inputnilai:guruInputNilai, riwayatnilai:guruRiwayatNilai, rekapnilai:guruRekapNilaiRapor, materirapor:halMateriRaporGuru, ujiantahfidz:halUjianTahfidz, rekaptahfidz:halRekapNilaiTahfidz, cbt:halCbt, rekapsantriguru:guruRekapPerSantri,
       raporkelassaya:guruRaporKelas,
-      pelanggaran:guruCatatPelanggaran, santrisaya:guruSantriSaya, profilsaya:guruProfilSaya, kartubelanja:halKartuBelanjaSaya, kartupegawai:bendKartuPegawai,
+      pelanggaran:guruCatatPelanggaran, santrisaya:guruSantriSaya, profilsaya:guruProfilSaya, kartubelanja:halKartuBelanjaSaya, kartupegawai:bendKartuPegawai, mutabaah:halMutabaah,
       modulajar:guruModulAjar, riwayatjurnal:guruRiwayatJurnal, sop:guruSOP,
       flyertasmi:halamanFlyerTasmi, riwayattasmi:halamanRiwayatTasmi,
       // Wali Kelas
@@ -7212,6 +7218,208 @@
   // REKAP NILAI TAHFIDZ (pengampu halaqoh): tabel semua santri yang diampu, nilai Manzil, Sabaq,
   // dan perbaikan bisa langsung diisi/dikoreksi. Nilai akhir memakai rumus yang sama dengan rapor.
   // =====================================================================
+  // ===== MUTABA'AH LIBURAN =====
+  // Orang tua mengisi laporan ibadah harian ananda selama libur; ustadz melihat rekap per kelas.
+  var MTB_SHALAT = [['subuh','Subuh'],['dzuhur','Dzuhur'],['ashar','Ashar'],['maghrib','Maghrib'],['isya',"Isya'"]];
+  var MTB_SH_OPSI = [['j','Berjamaah'],['s','Sendiri'],['x','Terlewat']];
+  var MTB_HP = [['a','< 1 jam'],['b','1\u20133 jam'],['c','> 3 jam']];
+  var MTB_BLN = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+  var MTB_HARI = ['Ahad','Senin','Selasa','Rabu','Kamis',"Jum'at",'Sabtu'];
+  function mtbTgl(ymd, panjang){
+    var p = String(ymd || '').split('-').map(Number); if (p.length < 3 || !p[0]) return ymd || '';
+    var d = new Date(p[0], p[1] - 1, p[2]);
+    return panjang ? MTB_HARI[d.getDay()] + ', ' + p[2] + ' ' + MTB_BLN[p[1] - 1] + ' ' + p[0] : p[2] + ' ' + MTB_BLN[p[1] - 1];
+  }
+  function mtbGeser(ymd, n){ var p = String(ymd).split('-').map(Number), d = new Date(p[0], p[1] - 1, p[2] + n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+  function mtbSamaNisn(a, b){ var f = function(x){ return String(x == null ? '' : x).replace(/^'+/, '').replace(/\.0$/, '').replace(/^0+/, '').trim(); }; return !!f(a) && f(a) === f(b); }
+  // Nilai ringkas satu hari: {jamaah, terlewat, hpLama, baik}
+  function mtbNilai(d){
+    if (!d) return null;
+    var sh = d.shalat || {}, j = 0, x = 0;
+    MTB_SHALAT.forEach(function(s){ if (sh[s[0]] === 'j') j++; if (sh[s[0]] === 'x') x++; });
+    return {jamaah: j, terlewat: x, hpLama: d.hp === 'c', baik: !x && d.hp !== 'c'};
+  }
+
+  // Kartu ajakan di beranda akun Orang Tua Santri (hanya selama masa libur yang diaktifkan)
+  function muatBannerMutabaah(nisn, bukaForm){
+    apiPrm('mutabaahInfo', {}).then(function(r){
+      if (!r || !r.ok || !r.data || !r.data.atur || !r.data.atur.aktif) return;
+      var D = r.data, A = D.atur, hari = D.hariIni;
+      if (!A.mulai || hari > A.selesai || hari < mtbGeser(A.mulai, -3)) return;
+      var s = (D.santri || []).filter(function(x){ return mtbSamaNisn(x.nisn, nisn); })[0]; if (!s) return;
+      var sudah = !!(s.isian || {})[hari], belumMulai = hari < A.mulai;
+      var nav = document.getElementById('dw-nav'); if (!nav || document.getElementById('dwMtbKartu')) return;
+      var el = document.createElement('div'); el.id = 'dwMtbKartu';
+      el.style.cssText = 'margin:12px 16px 4px;padding:14px;border-radius:16px;background:linear-gradient(135deg,#0f766e,#115e59);color:#fff;box-shadow:0 6px 18px rgba(15,118,110,.25)';
+      el.innerHTML = '<div style="font-size:12px;opacity:.85">&#127769; ' + esc(A.judul) + ' &middot; ' + esc(mtbTgl(A.mulai)) + ' &ndash; ' + esc(mtbTgl(A.selesai)) + '</div>' +
+        '<div style="font-weight:700;font-size:15.5px;margin:4px 0 10px">' + (belumMulai ? 'Dimulai ' + esc(mtbTgl(A.mulai, true)) : (sudah ? 'Alhamdulillah, laporan hari ini sudah terisi &#10003;' : 'Isi laporan ibadah ananda hari ini')) + '</div>' +
+        '<button type="button" id="dwMtbBuka" style="background:#fff;color:#0f766e;border:0;border-radius:999px;padding:8px 16px;font-weight:700">' + (belumMulai ? 'Lihat' : (sudah ? 'Lihat / ubah' : 'Isi sekarang')) + ' &rarr;</button>';
+      nav.parentNode.insertBefore(el, nav);
+      el.querySelector('#dwMtbBuka').onclick = bukaForm;
+    }).catch(function(){});
+  }
+
+  // Formulir harian untuk orang tua
+  function renderMutabaahWali(nisn, body){
+    body.innerHTML = '<div style="padding:16px"><p class="muted">Memuat...</p></div>';
+    apiPrm('mutabaahInfo', {}).then(function(r){
+      if (!r || !r.ok) { body.innerHTML = '<div style="padding:16px">' + errBox((r && r.error) || 'Gagal memuat.') + '</div>'; return; }
+      var D = r.data, A = D.atur, hari = D.hariIni;
+      var s = (D.santri || []).filter(function(x){ return mtbSamaNisn(x.nisn, nisn); })[0];
+      if (!A.aktif || !D.tanggal.length) { body.innerHTML = '<div style="padding:16px">' + warnBox("Saat ini belum ada program Mutaba'ah Liburan.") + '</div>'; return; }
+      if (!s) { body.innerHTML = '<div style="padding:16px">' + warnBox('Data ananda belum terhubung. Hubungi Admin pondok.') + '</div>'; return; }
+      var isian = s.isian || {}, batasLama = mtbGeser(hari, -3);
+      var tglBoleh = D.tanggal.filter(function(t){ return t <= hari; });
+      var pilih = isian[hari] || tglBoleh.indexOf(hari) >= 0 ? (tglBoleh.indexOf(hari) >= 0 ? hari : tglBoleh[tglBoleh.length - 1]) : tglBoleh[tglBoleh.length - 1];
+      function gambar(){
+        var terisi = D.tanggal.filter(function(t){ return isian[t]; }).length;
+        var h = '<div style="padding:14px 16px">' +
+          '<div style="background:#ecfdf5;border-radius:14px;padding:12px 14px;margin-bottom:12px"><b style="color:#065f46">&#127769; ' + esc(A.judul) + '</b>' +
+          '<div style="font-size:12.5px;color:#065f46;margin-top:2px">' + esc(s.nama) + ' &middot; ' + esc(mtbTgl(A.mulai)) + ' &ndash; ' + esc(mtbTgl(A.selesai)) + '</div>' +
+          '<div style="font-size:12.5px;color:#065f46;margin-top:6px">Terisi <b>' + terisi + '</b> dari ' + D.tanggal.length + ' hari</div></div>';
+        if (!tglBoleh.length) { body.innerHTML = h + warnBox('Pengisian dimulai ' + mtbTgl(A.mulai, true) + '. Silakan kembali di hari itu, in syaa Allah.') + '</div>'; return; }
+        h += '<div style="display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin-bottom:10px">' + tglBoleh.map(function(t){
+          var ad = !!isian[t], on = t === pilih;
+          return '<button type="button" class="mtbTgl" data-t="' + t + '" style="flex:0 0 auto;border-radius:12px;padding:6px 10px;font-size:12px;border:2px solid ' + (on ? '#0f766e' : '#e2e8f0') + ';background:' + (ad ? '#d1fae5' : '#fff') + ';color:#0f2a26">' + esc(mtbTgl(t)) + (ad ? ' &#10003;' : '') + '</button>';
+        }).join('') + '</div>';
+        var d = isian[pilih] || {}, sh = d.shalat || {}, kunci = pilih < batasLama;
+        h += '<div style="font-weight:700;margin:4px 0 8px">' + esc(mtbTgl(pilih, true)) + (kunci ? ' <span class="muted" style="font-size:12px;font-weight:400">(sudah ditutup)</span>' : '') + '</div>';
+        var tombol = function(grup, opsi, nilai){ return '<div style="display:flex;gap:5px;flex-wrap:wrap">' + opsi.map(function(o){ var on = nilai === o[0];
+          return '<button type="button" class="mtbOp" data-g="' + grup + '" data-v="' + o[0] + '" ' + (kunci ? 'disabled ' : '') + 'style="border-radius:999px;padding:5px 11px;font-size:12.5px;border:1px solid ' + (on ? '#0f766e' : '#cbd5e1') + ';background:' + (on ? (o[0] === 'x' || o[0] === 'c' ? '#fee2e2' : '#0f766e') : '#fff') + ';color:' + (on ? (o[0] === 'x' || o[0] === 'c' ? '#991b1b' : '#fff') : '#334155') + '">' + esc(o[1]) + '</button>'; }).join('') + '</div>'; };
+        var kotak = function(judul, isi){ return '<div style="background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:12px;margin-bottom:10px"><div style="font-weight:700;font-size:13.5px;margin-bottom:8px">' + judul + '</div>' + isi + '</div>'; };
+        h += kotak('&#128332; Shalat 5 waktu', MTB_SHALAT.map(function(x){ return '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin:6px 0"><span style="min-width:62px;font-size:13px">' + x[1] + '</span>' + tombol('sh_' + x[0], MTB_SH_OPSI, sh[x[0]]) + '</div>'; }).join(''));
+        h += kotak('&#128214; Murojaah hafalan', '<div style="display:flex;gap:8px;align-items:center"><input id="mtbMur" type="number" min="0" max="200" inputmode="numeric" style="width:90px" value="' + (d.murojaah || '') + '" ' + (kunci ? 'disabled' : '') + '> <span style="font-size:13px">halaman</span></div>' +
+          '<input id="mtbMurS" placeholder="Surah yang dimurojaah, mis. An-Naba\' &ndash; An-Nazi\'at" style="margin-top:6px" value="' + esc(d.murojaahSurah || '') + '" ' + (kunci ? 'disabled' : '') + '>');
+        h += kotak('&#128218; Tilawah Al-Qur\'an', '<div style="display:flex;gap:8px;align-items:center"><input id="mtbTil" type="number" min="0" max="604" inputmode="numeric" style="width:90px" value="' + (d.tilawah || '') + '" ' + (kunci ? 'disabled' : '') + '> <span style="font-size:13px">halaman</span></div>');
+        var cek = function(id, label, v){ return '<label style="display:flex;gap:8px;align-items:center;margin:5px 0;font-size:13.5px"><input type="checkbox" id="' + id + '" style="width:auto"' + (v ? ' checked' : '') + (kunci ? ' disabled' : '') + '> ' + label + '</label>'; };
+        h += kotak('&#129330; Amalan lain', cek('mtbDzP', 'Dzikir pagi', d.dzikirPagi) + cek('mtbDzS', 'Dzikir petang', d.dzikirPetang) + cek('mtbBantu', 'Membantu orang tua di rumah', d.bantu));
+        h += kotak('&#128241; Pemakaian HP / gadget hari ini', tombol('hp', MTB_HP, d.hp));
+        h += kotak('&#128221; Catatan orang tua (opsional)', '<textarea id="mtbCat" rows="2" maxlength="300" ' + (kunci ? 'disabled' : '') + '>' + esc(d.catatan || '') + '</textarea>');
+        h += '<div id="mtbPesan"></div>' + (kunci ? '' : '<button type="button" id="mtbSimpan" style="width:100%;padding:12px;border-radius:12px;font-weight:700">&#128190; Simpan laporan ' + esc(mtbTgl(pilih)) + '</button>') + '</div>';
+        body.innerHTML = h;
+        var nilaiOp = {}; MTB_SHALAT.forEach(function(x){ if (sh[x[0]]) nilaiOp['sh_' + x[0]] = sh[x[0]]; }); if (d.hp) nilaiOp.hp = d.hp;
+        body.querySelectorAll('.mtbTgl').forEach(function(b){ b.onclick = function(){ pilih = b.dataset.t; gambar(); }; });
+        body.querySelectorAll('.mtbOp').forEach(function(b){ b.onclick = function(){
+          var g = b.dataset.g; nilaiOp[g] = b.dataset.v;
+          body.querySelectorAll('.mtbOp[data-g="' + g + '"]').forEach(function(x){ var on = x === b, merah = x.dataset.v === 'x' || x.dataset.v === 'c';
+            x.style.background = on ? (merah ? '#fee2e2' : '#0f766e') : '#fff'; x.style.color = on ? (merah ? '#991b1b' : '#fff') : '#334155'; x.style.borderColor = on ? '#0f766e' : '#cbd5e1'; });
+        }; });
+        var bs = document.getElementById('mtbSimpan');
+        if (bs) bs.onclick = function(){
+          var kurang = MTB_SHALAT.filter(function(x){ return !nilaiOp['sh_' + x[0]]; });
+          var ps = document.getElementById('mtbPesan');
+          if (kurang.length) { ps.innerHTML = warnBox('Mohon pilih keterangan shalat ' + kurang.map(function(x){ return x[1]; }).join(', ') + '.'); return; }
+          var data = {shalat: {}, murojaah: document.getElementById('mtbMur').value, murojaahSurah: document.getElementById('mtbMurS').value, tilawah: document.getElementById('mtbTil').value,
+            dzikirPagi: document.getElementById('mtbDzP').checked, dzikirPetang: document.getElementById('mtbDzS').checked, bantu: document.getElementById('mtbBantu').checked,
+            hp: nilaiOp.hp || '', catatan: document.getElementById('mtbCat').value};
+          MTB_SHALAT.forEach(function(x){ data.shalat[x[0]] = nilaiOp['sh_' + x[0]]; });
+          bs.disabled = true; bs.textContent = 'Menyimpan...';
+          apiPrm('mutabaahSimpan', {nisn: s.nisn, tanggal: pilih, data: data}).then(function(h2){
+            if (!h2 || !h2.ok) { bs.disabled = false; bs.innerHTML = '&#128190; Simpan'; ps.innerHTML = errBox((h2 && h2.error) || 'Gagal menyimpan.'); return; }
+            isian[pilih] = h2.data.data; gambar();
+            var p2 = document.getElementById('mtbPesan'); if (p2) p2.innerHTML = '<div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:10px;padding:10px;font-size:13px;color:#166534;margin-bottom:8px">Jazaakumullahu khairan, laporan ' + esc(mtbTgl(pilih, true)) + ' tersimpan.</div>';
+            var k = document.getElementById('dwMtbKartu'); if (k && pilih === hari) k.remove();
+          });
+        };
+      }
+      gambar();
+    });
+  }
+
+  // Halaman ustadz/ustadzah: pengaturan (Admin/Mudir) + rekap per kelas
+  function halMutabaah(){
+    var c = getContentEl(), judul = '<h3 style="margin:0">&#127769; Mutaba\'ah Liburan</h3>';
+    c.innerHTML = '<div class="card">' + judul + '<p class="muted">Memuat...</p></div>';
+    var D = null, kelas = '';
+    try { kelas = localStorage.getItem('mtb-kelas') || ''; } catch(e){}
+    function muat(){
+      apiPrm('mutabaahRekap', {}).then(function(r){
+        if (!r || !r.ok) { c.innerHTML = '<div class="card">' + judul + errBox(/tidak dikenal|unknown/i.test((r && r.error) || '') ? 'Fitur ini belum aktif di server. Admin perlu memperbarui Code.gs ke versi 2026.12.19-f.' : ((r && r.error) || 'Gagal memuat.')) + '</div>'; return; }
+        D = r.data; gambar();
+      });
+    }
+    function gambar(){
+      var A = D.atur, hari = D.hariIni;
+      var daftarKelas = []; D.santri.forEach(function(s){ if (daftarKelas.indexOf(s.kelas) < 0) daftarKelas.push(s.kelas); });
+      daftarKelas.sort(function(a, b){ return String(a).localeCompare(String(b), 'id', {numeric: true}); });
+      if (kelas && daftarKelas.indexOf(kelas) < 0) kelas = '';
+      var tgl = D.tanggal.filter(function(t){ return t <= hari; });
+      var h = '<div class="card">' + judul;
+      if (D.bolehAtur) {
+        var st = D.status || {};
+        h += '<details' + (A.aktif ? '' : ' open') + ' style="margin:10px 0"><summary style="cursor:pointer;font-weight:700">&#9881;&#65039; Pengaturan</summary>' +
+          '<label style="display:flex;gap:8px;align-items:center;margin:10px 0"><input type="checkbox" id="mtbAktif" style="width:auto"' + (A.aktif ? ' checked' : '') + '> Aktifkan Mutaba\'ah Liburan (menu muncul di akun orang tua)</label>' +
+          '<div class="grid2"><div><label>Mulai libur</label><input type="date" id="mtbMulai" value="' + esc(A.mulai) + '"></div><div><label>Selesai libur</label><input type="date" id="mtbSelesai" value="' + esc(A.selesai) + '"></div>' +
+          '<div><label>Judul</label><input id="mtbJudul" value="' + esc(A.judul) + '"></div><div><label>Jam pengingat WA (mulai pukul)</label><input type="number" id="mtbJam" min="5" max="22" value="' + esc(A.jam) + '"></div></div>' +
+          '<label style="display:flex;gap:8px;align-items:center;margin:8px 0"><input type="checkbox" id="mtbWa" style="width:auto"' + (A.pengingat ? ' checked' : '') + '> Kirim pengingat WA tiap malam ke orang tua yang belum mengisi</label>' +
+          '<label>Pesan tambahan di pengingat (opsional)</label><textarea id="mtbTambah" rows="2" maxlength="300">' + esc(A.pesanTambahan || '') + '</textarea>' +
+          '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><button class="small" id="mtbSimpanAtur">&#128190; Simpan pengaturan</button><button class="small secondary" id="mtbKirim">&#128232; Kirim pengingat sekarang</button></div>' +
+          '<p class="muted" style="font-size:12px;margin:6px 0 0">Pengingat otomatis berjalan lewat pemicu Otomatisasi &amp; Pengingat (tiap 5 menit), dikirim bertahap mulai jam di atas sampai 22.59. Isi pesan memuat nama ananda dan alamat aplikasi.' +
+          (st.tgl ? ' Terakhir: <b>' + esc(mtbTgl(st.tgl, true)) + '</b> &ndash; terkirim ' + (st.terkirim || 0) + ', gagal ' + (st.gagal || 0) + (st.sisa ? ', sisa ' + st.sisa : '') + (st.dilewati ? ' (jenis pesan ini dimatikan di Pengaturan WhatsApp)' : '') + (st.galat ? ' &middot; galat: ' + esc(st.galat) : '') + '.' : '') + '</p>' +
+          '<div id="mtbAturPesan"></div></details>';
+      }
+      if (!A.aktif || !D.tanggal.length) { h += warnBox("Mutaba'ah Liburan belum diaktifkan." + (D.bolehAtur ? ' Isi tanggal libur di Pengaturan, centang Aktifkan, lalu simpan.' : ' Hubungi Admin/Mudir.')) + '</div>'; c.innerHTML = h; ikatAtur(); return; }
+      h += '<p class="muted" style="font-size:12.5px;margin:6px 0">' + esc(A.judul) + ': <b>' + esc(mtbTgl(A.mulai, true)) + '</b> s.d. <b>' + esc(mtbTgl(A.selesai, true)) + '</b>. Hijau = terisi, kuning = ada shalat terlewat / HP &gt; 3 jam, abu-abu = kosong. Ketuk sel untuk melihat rinciannya.</p>' +
+        '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:6px 0"><label style="margin:0">Kelas</label><select id="mtbKelas" style="width:auto"><option value="">Semua kelas</option>' + daftarKelas.map(function(k){ return '<option' + (k === kelas ? ' selected' : '') + '>' + esc(k) + '</option>'; }).join('') + '</select></div>';
+      var daftar = D.santri.filter(function(s){ return !kelas || s.kelas === kelas; }).sort(function(a, b){ return String(a.kelas).localeCompare(String(b.kelas), 'id', {numeric: true}) || String(a.nama).localeCompare(String(b.nama)); });
+      var cek2 = hari > A.selesai ? [A.selesai, mtbGeser(A.selesai, -1)] : [hari, mtbGeser(hari, -1)];
+      var perhatian = daftar.filter(function(s){ return tgl.length >= 2 && cek2.every(function(t){ return t >= A.mulai && !s.isian[t]; }); });
+      var hariIniIsi = daftar.filter(function(s){ return s.isian[hari]; }).length;
+      h += '<div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0">' +
+        '<div style="background:#ecfdf5;border-radius:10px;padding:8px 12px"><b>' + hariIniIsi + '</b>/' + daftar.length + ' <span class="muted" style="font-size:12px">terisi hari ini</span></div>' +
+        '<div style="background:#fff7ed;border-radius:10px;padding:8px 12px"><b>' + perhatian.length + '</b> <span class="muted" style="font-size:12px">perlu perhatian (kosong 2 hari terakhir)</span></div></div>';
+      if (perhatian.length) h += '<details style="margin:4px 0 8px"><summary style="cursor:pointer;font-size:13px;color:#9a3412">Lihat santri yang perlu disapa</summary><p style="font-size:12.5px;margin:6px 0">' + perhatian.map(function(s){ return esc(s.nama) + ' <span class="muted">(' + esc(s.kelas) + (s.adaWa ? '' : ', tanpa No WA') + ')</span>'; }).join(', ') + '</p></details>';
+      h += '<div style="overflow-x:auto"><table style="font-size:12.5px"><tr><th>No</th><th>Santri</th>' + tgl.map(function(t){ return '<th style="padding:4px 3px;text-align:center;white-space:nowrap">' + esc(mtbTgl(t)).replace(' ', '<br>') + '</th>'; }).join('') +
+        '<th>Terisi</th><th>Shalat berjamaah</th><th>Terlewat</th><th>Murojaah (hal)</th><th>HP &gt;3 jam</th></tr>' +
+        daftar.map(function(s, i){
+          var isi = 0, jm = 0, tot = 0, tl = 0, mur = 0, hp = 0;
+          var sel = tgl.map(function(t){
+            var d = s.isian[t], n = mtbNilai(d);
+            if (!n) return '<td style="text-align:center;background:#f1f5f9;color:#94a3b8">&ndash;</td>';
+            isi++; jm += n.jamaah; tot += 5; tl += n.terlewat; mur += Number(d.murojaah) || 0; if (n.hpLama) hp++;
+            return '<td class="mtbSel" data-n="' + esc(s.nisn) + '" data-t="' + t + '" style="text-align:center;cursor:pointer;background:' + (n.baik ? '#bbf7d0' : '#fde68a') + '">' + n.jamaah + '</td>';
+          }).join('');
+          return '<tr><td>' + (i + 1) + '</td><td style="white-space:nowrap"><b>' + esc(s.nama) + '</b><div class="muted" style="font-size:11px">' + esc(s.kelas) + '</div></td>' + sel +
+            '<td>' + isi + '/' + tgl.length + '</td><td>' + (tot ? Math.round(jm / tot * 100) + '%' : '-') + '</td><td' + (tl ? ' style="color:#b91c1c;font-weight:700"' : '') + '>' + tl + '</td><td>' + mur + '</td><td>' + hp + '</td></tr>';
+        }).join('') + '</table></div><p class="muted" style="font-size:11.5px">Angka di sel = jumlah shalat berjamaah hari itu (dari 5).</p></div>';
+      c.innerHTML = h;
+      ikatAtur();
+      var sk = document.getElementById('mtbKelas'); if (sk) sk.onchange = function(){ kelas = sk.value; try { localStorage.setItem('mtb-kelas', kelas); } catch(e){} gambar(); };
+      c.querySelectorAll('.mtbSel').forEach(function(td){ td.onclick = function(){
+        var s = D.santri.filter(function(x){ return x.nisn === td.dataset.n; })[0], d = s && s.isian[td.dataset.t]; if (!d) return;
+        var sh = d.shalat || {}, lbl = function(v, L){ var o = L.filter(function(x){ return x[0] === v; })[0]; return o ? o[1] : '-'; };
+        keuModal('<div style="display:flex;justify-content:space-between;align-items:center"><b>' + esc(s.nama) + '</b><button class="small secondary" data-tutup>Tutup</button></div>' +
+          '<p class="muted" style="margin:2px 0 8px">' + esc(mtbTgl(td.dataset.t, true)) + ' &middot; diisi ' + esc(d._oleh || '-') + '</p>' +
+          '<table style="font-size:13px">' + MTB_SHALAT.map(function(x){ return '<tr><td>' + x[1] + '</td><td>' + lbl(sh[x[0]], MTB_SH_OPSI) + '</td></tr>'; }).join('') +
+          '<tr><td>Murojaah</td><td>' + (d.murojaah || 0) + ' halaman' + (d.murojaahSurah ? ' (' + esc(d.murojaahSurah) + ')' : '') + '</td></tr>' +
+          '<tr><td>Tilawah</td><td>' + (d.tilawah || 0) + ' halaman</td></tr>' +
+          '<tr><td>Dzikir</td><td>' + [d.dzikirPagi ? 'Pagi' : '', d.dzikirPetang ? 'Petang' : ''].filter(Boolean).join(' & ') + (d.dzikirPagi || d.dzikirPetang ? '' : '-') + '</td></tr>' +
+          '<tr><td>Bantu orang tua</td><td>' + (d.bantu ? 'Ya' : '-') + '</td></tr><tr><td>HP / gadget</td><td>' + lbl(d.hp, MTB_HP) + '</td></tr>' +
+          (d.catatan ? '<tr><td>Catatan</td><td>' + esc(d.catatan) + '</td></tr>' : '') + '</table>', 420);
+      }; });
+    }
+    function ikatAtur(){
+      var b = document.getElementById('mtbSimpanAtur'); if (!b) return;
+      var ps = document.getElementById('mtbAturPesan');
+      b.onclick = function(){
+        var atur = {aktif: document.getElementById('mtbAktif').checked, mulai: document.getElementById('mtbMulai').value, selesai: document.getElementById('mtbSelesai').value,
+          judul: document.getElementById('mtbJudul').value, jam: document.getElementById('mtbJam').value, pengingat: document.getElementById('mtbWa').checked, pesanTambahan: document.getElementById('mtbTambah').value};
+        b.disabled = true;
+        apiPrm('mutabaahAtur', {atur: atur}).then(function(r){ b.disabled = false; if (!r || !r.ok) { ps.innerHTML = errBox((r && r.error) || 'Gagal menyimpan.'); return; } muat(); });
+      };
+      document.getElementById('mtbKirim').onclick = function(){
+        if (!confirm('Kirim pengingat WA sekarang ke orang tua yang belum mengisi laporan hari ini? (maksimal 40 nomor per tekan)')) return;
+        var k = this; k.disabled = true; ps.innerHTML = '<p class="muted">Mengirim...</p>';
+        apiPrm('mutabaahKirimSekarang', {}).then(function(r){
+          k.disabled = false;
+          if (!r || !r.ok) { ps.innerHTML = errBox((r && r.error) || 'Gagal mengirim.'); return; }
+          var x = r.data; ps.innerHTML = warnBox(x.dilewati ? 'Jenis pesan ini dimatikan di Pengaturan WhatsApp.' : 'Terkirim ' + x.terkirim + ', gagal ' + x.gagal + (x.sisa ? ', sisa ' + x.sisa + ' nomor (tekan lagi untuk melanjutkan)' : '') + (x.galat ? '. Galat: ' + x.galat : '') + '.');
+        });
+      };
+    }
+    muat();
+  }
+
   function halRekapNilaiTahfidz(){
     var c = getContentEl();
     var judul = '<h3 style="margin:0">&#128202; Rekap Nilai Tahfidz</h3>';
@@ -10317,7 +10525,7 @@
       hafalan:  'alquran hafalan riwayathafalan progresshafalan rekaphafalanbulan wk_hafalan rekaphalaqoh ujiantahfidz rekaptahfidz templateflyer flyertasmi riwayattasmi',
       nilai:    'inputnilai riwayatnilai rekapnilai wk_rekapnilai materirapor raporwu wk_raporwu cbt rekapsantriguru',
       mengajar: 'modulajar riwayatjurnal rekapjurnal sop defaultjurnal',
-      santri:   'santrisaya wk_santri catatpelanggaran pelanggaran wk_pelanggaran perizinan laporansantri wk_laporan tugasharian kelolatugas rekaptugas rekapsantri kartusantri',
+      santri:   'mutabaah santrisaya wk_santri catatpelanggaran pelanggaran wk_pelanggaran perizinan laporansantri wk_laporan tugasharian kelolatugas rekaptugas rekapsantri kartusantri',
       keuangan: 'terimabayar konfirmasitf kwitansi kwitansijasa transaksi bku laporan laporanresmi pendapatan anggaran pengajuandana persetujuankeu spp tarif kategori wk_kas',
       kantin:   'barangkantin persetujuansaldo persetujuan tambahsaldo tarikkasir tarikpemilik riwayatmutasi kartupegawai pengaturankasir kasir barang riwayat omzet saldo riwsaldo pengaturan',
       surat:    'persuratan kotaksurat notifpush slide websitebuilder ppdb',
@@ -10522,6 +10730,7 @@
       {key:'rekaptahfidz', label:'Rekap Nilai Tahfidz', icon:'&#128202;'},
       {key:'cbt', label:'CBT Ujian Online', icon:'&#128187;'},
       {key:'rekapsantriguru', label:'Rekap Per Santri', icon:'&#128209;'},
+      {key:'mutabaah', label:"Mutaba'ah Liburan", icon:'&#127769;'},
       {key:'pelanggaran', label:'Catat Pelanggaran', icon:'&#9888;&#65039;'},
       {key:'modulajar', label:'Modul Ajar & RPP', icon:'&#128218;'},
       {key:'riwayatjurnal', label:'Riwayat Jurnal', icon:'&#128221;'},
@@ -10534,7 +10743,7 @@
       jadwal:guruJadwal, jammengajar:guruJamMengajar, izinsaya:guruIzinSaya, riwayatabsen:guruRiwayat, rekapabsen:guruRekapAbsensi,
       hafalan:guruIsiHafalan, alquran:function(){ halAlQuran(); }, riwayathafalan:guruRiwayatHafalan, progresshafalan:function(){ renderRekapProgressHafalan({pengampu:STATE.user.nama}); }, rekaphafalanbulan:halamanRekapHafalanBulanan, kotaksurat:halamanPersuratan, persuratan:halamanPersuratan,
       inputnilai:guruInputNilai, riwayatnilai:guruRiwayatNilai, rekapnilai:guruRekapNilaiRapor, materirapor:halMateriRaporGuru, ujiantahfidz:halUjianTahfidz, rekaptahfidz:halRekapNilaiTahfidz, cbt:halCbt, rekapsantriguru:guruRekapPerSantri,
-      pelanggaran:guruCatatPelanggaran, santrisaya:guruSantriSaya, profilsaya:guruProfilSaya, kartubelanja:halKartuBelanjaSaya,
+      pelanggaran:guruCatatPelanggaran, santrisaya:guruSantriSaya, profilsaya:guruProfilSaya, kartubelanja:halKartuBelanjaSaya, mutabaah:halMutabaah,
       modulajar:guruModulAjar, riwayatjurnal:guruRiwayatJurnal, sop:guruSOP
     };
     activeKey = activeKey && map[activeKey] ? activeKey : 'jadwal';
@@ -19104,6 +19313,7 @@
       var adaTab = {}; TABS.forEach(function(t){ adaTab[t.id] = true; });
       var JUDUL = {ringkasan:'Beranda', laporan:'Laporan Perkembangan', kehadiran:'Kehadiran', hafalan:'Hafalan', nilai:'Nilai & Rapor', spp:'SPP & Pembayaran', keuangan:'Keuangan & Kantin', pelanggaran:'Sikap & Prestasi', surat:'Surat dari Pondok', akun:'Akun Saya'};
       var activeTab = 'ringkasan';
+      JUDUL.mutabaah = "Mutaba'ah Liburan";
       var _pw = pw;
 
       // Menu ikon beranda (penanda .waliTabBtn[data-tab] tetap dipakai)
@@ -19148,6 +19358,7 @@
         else if (tab === 'pelanggaran') renderTabPelanggaran(activeNisn, body);
         else if (tab === 'surat') renderTabSuratWali(body);
         else if (tab === 'akun') renderAkunWali(body);
+        else if (tab === 'mutabaah') renderMutabaahWali(activeNisn, body);
         else if (tab === 'ringkasan') renderTabRingkasan(activeNisn, body, _pw);
       }
 
@@ -19168,6 +19379,7 @@
       }
 
       document.querySelectorAll('#dw-nav .waliTabBtn').forEach(function(btn){ btn.onclick = function(){ buka(btn.dataset.tab); }; });
+      muatBannerMutabaah(activeNisn, function(){ buka('mutabaah'); });
       document.getElementById('dwKembali').onclick = function(){ buka('ringkasan'); };
       gambarBawah();
 
@@ -19615,9 +19827,10 @@
       {key:'raporwu', label:'Rapor Semester (K13 / Kurmer)', icon:'&#128216;'},
       {key:'ujiantahfidz', label:'Ujian Tahfidz', icon:'&#128214;'},
       {key:'rekaptahfidz', label:'Rekap Nilai Tahfidz', icon:'&#128202;'},
-      {key:'cbt', label:'CBT Ujian Online', icon:'&#128187;'}
+      {key:'cbt', label:'CBT Ujian Online', icon:'&#128187;'},
+      {key:'mutabaah', label:"Mutaba'ah Liburan", icon:'&#127769;'}
     ];
-    var map = {ringkasan:adminRingkasan, tahun:adminTahunAjaran, rombel:adminRombel, halaqoh:adminHalaqoh, santri:adminDataSantri, mutasi:adminMutasiSantri, pengaturankasir:adminPengaturanKasir,
+    var map = {ringkasan:adminRingkasan, mutabaah:halMutabaah, tahun:adminTahunAjaran, rombel:adminRombel, halaqoh:adminHalaqoh, santri:adminDataSantri, mutasi:adminMutasiSantri, pengaturankasir:adminPengaturanKasir,
       data:adminDataMaster, pengganti:adminPenggantian, cetakjadwal:halCetakJadwal, rekapguru:adminRekapGuru, rekapsantri:adminRekapSantri, rekaphafalanbulan:halamanRekapHafalanBulanan, rapor:adminRaporSantri,
       catatpelanggaran:function(){ renderFormCatatPelanggaran('da-content'); }, pelanggaran:adminKelolaPelanggaran,
       slide:adminSlide, websitebuilder:adminWebsiteBuilder, persuratan:halamanPersuratan, notifpush:adminNotifikasiPush,
