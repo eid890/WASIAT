@@ -328,7 +328,7 @@
   // MEMASTIKAN versi mana yang sedang berjalan di HP -- bukan menebak. Kalau angka
   // ini tidak berubah setelah upload, berarti berkasnya belum sampai atau browser
   // masih memakai salinan lama.
-  var VERSI_APP = '2026.12.19-d';
+  var VERSI_APP = '2026.12.19-e';
   var root = document.getElementById('absensi-app');
   var STATE = { user: null, pengaturan: {NamaPesantren:'Pondok Pesantren', LogoURL:'', WarnaTema:'#0d9488'} };
 
@@ -6124,7 +6124,7 @@
           '<td style="white-space:nowrap"><button class="small rwuIsi" data-i="'+i+'">Isi / periksa</button>'+(ctx.hafalan ? ' <button class="small secondary rhfEdit" data-i="'+i+'" title="Edit capaian hafalan &amp; surah yang dihafal (dicetak di rapor)">&#128214; Hafalan</button>' : '')+' <button class="small secondary rwuCetak1" data-i="'+i+'">&#128424;&#65039;</button></td></tr>';
       }).join('');
       isi.innerHTML = '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px"><button class="small" id="rwuCetakSemua">&#128424;&#65039; Cetak rapor semua santri ('+ctx.santri.length+')</button>' +
-        (ctx.hafalan ? '<label style="display:flex;gap:5px;align-items:center;font-size:13px;margin:0"><input type="checkbox" id="rwuHf" style="width:auto"'+(ctx.tanpaHafalan ? '' : ' checked')+'> Sertakan lembar Capaian Hafalan</label>' : '') +
+        (ctx.hafalan ? '<label style="display:flex;gap:5px;align-items:center;font-size:13px;margin:0"><input type="checkbox" id="rwuHf" style="width:auto"'+(rapTanpaHf(ctx) ? '' : ' checked')+'> Sertakan lembar Capaian Hafalan</label>' : '') +
         '<button class="small secondary" id="rwuTtd">&#9997;&#65039; Tanda tangan</button><button class="small secondary" id="rwuImpor">&#128229; Impor identitas dari file rapor Excel lama</button><input type="file" id="rwuFile" accept=".xlsx,.xls" multiple hidden></div>' +
         '<p class="muted" style="font-size:12px;margin:0 0 6px">Wali kelas: <b>'+esc(ctx.wali || '(belum diatur di Data Guru)')+'</b> &middot; Kelas di rapor: <b>'+esc(cfg.periode.kelas)+'</b> &middot; Kolom "Mapel" = jumlah baris nilai yang sudah terisi.</p>' +
         ('tglKelas' in ctx ? '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:0 0 8px;padding:8px 10px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px"><b style="font-size:13px">&#128197; Tanggal cetak rapor</b>' +
@@ -6145,7 +6145,7 @@
           ctx.tglKelas = v; gambarDaftar();
         });
       };
-      var cbHf = document.getElementById('rwuHf'); if (cbHf) cbHf.onchange = function(){ ctx.tanpaHafalan = !cbHf.checked; };
+      var cbHf = document.getElementById('rwuHf'); if (cbHf) cbHf.onchange = function(){ rapSetTanpaHf(ctx, !cbHf.checked); };
       var f = document.getElementById('rwuFile');
       document.getElementById('rwuImpor').onclick = function(){ f.click(); };
       f.onchange = function(){ imporIndukRaporWU(ctx, f.files, gambarDaftar); f.value = ''; };
@@ -6213,6 +6213,16 @@
     ttdMuat(ctx).then(gambar);
   }
   // Pilihan sebelum cetak: dengan / tanpa tanda tangan, dan tanda tangan siapa saja
+  // Tampil / tidaknya lembar Rekap Capaian Hafalan saat cetak rapor (diingat di perangkat ini)
+  function rapTanpaHf(ctx){
+    if (ctx.tanpaHafalan == null) { try { ctx.tanpaHafalan = localStorage.getItem('wasiat-rapor-tanpahf') === '1'; } catch(e){ ctx.tanpaHafalan = false; } }
+    return !!ctx.tanpaHafalan;
+  }
+  function rapSetTanpaHf(ctx, v){
+    ctx.tanpaHafalan = !!v;
+    try { localStorage.setItem('wasiat-rapor-tanpahf', v ? '1' : '0'); } catch(e){}
+    ['rwuHf', 'rkmHf'].forEach(function(id){ var c = document.getElementById(id); if (c) c.checked = !v; });
+  }
   function rapPilihCetak(ctx, lanjut){
     var p = ttdPilihan();
     var m = keuModal('<div style="display:flex;justify-content:space-between;align-items:center"><b>&#128424;&#65039; Cetak rapor</b><button class="small secondary" data-tutup>Batal</button></div><div id="rpcIsi"><p class="muted">Memeriksa tanda tangan...</p></div>', 480);
@@ -6220,11 +6230,16 @@
     ttdMuat(ctx).then(function(org){
       var punya = {kepala: [], wali: [], pengampu: []};
       org.forEach(function(o){ if (ctx.ttd[o.k]) punya[o.peran].push(o.nama); });
-      isi.innerHTML = '<p style="margin:8px 0 4px;font-weight:700">Tanda tangan yang dicetak:</p>' +
+      isi.innerHTML = (ctx.hafalan ? '<p style="margin:8px 0 4px;font-weight:700">Lembar Rekap Capaian Hafalan:</p>' +
+          '<div style="display:flex;gap:6px;flex-wrap:wrap"><button class="small rpcHf" data-v="1">&#128065;&#65039; Tampilkan</button><button class="small secondary rpcHf" data-v="0">&#128683; Tidak ditampilkan</button></div>' : '') +
+        '<p style="margin:12px 0 4px;font-weight:700">Tanda tangan yang dicetak:</p>' +
         ['kepala', 'wali', 'pengampu'].map(function(pr){ var n = punya[pr].length;
           return '<label style="display:flex;gap:8px;align-items:center;margin:6px 0"><input type="checkbox" class="rpcC" data-p="'+pr+'" style="width:auto"'+(p[pr] && n ? ' checked' : '')+(n ? '' : ' disabled')+'> '+TTD_PERAN[pr]+' <span class="muted" style="font-size:11.5px">'+(n ? '('+esc(punya[pr].join(', '))+')' : '(belum ada gambar)')+'</span></label>';
         }).join('') +
         '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px"><button class="small" id="rpcCetak">&#128424;&#65039; Cetak</button><button class="small secondary" id="rpcTanpa">Cetak tanpa tanda tangan</button><button class="small secondary" id="rpcKelola">&#9997;&#65039; Unggah tanda tangan</button></div>';
+      var tandaiHf = function(){ isi.querySelectorAll('.rpcHf').forEach(function(b){ var on = (b.dataset.v === '1') === !rapTanpaHf(ctx); b.classList.toggle('secondary', !on); b.style.outline = on ? '2px solid #0d9488' : ''; }); };
+      isi.querySelectorAll('.rpcHf').forEach(function(b){ b.onclick = function(){ rapSetTanpaHf(ctx, b.dataset.v !== '1'); tandaiHf(); }; });
+      tandaiHf();
       var ambil = function(semua){ var o = {}; isi.querySelectorAll('.rpcC').forEach(function(c){ o[c.dataset.p] = !semua && c.checked; }); return o; };
       isi.querySelector('#rpcCetak').onclick = function(){ var o = ambil(false); try { localStorage.setItem('wasiat-ttd-pilih', JSON.stringify(o)); } catch(e){} m.tutup(); lanjut(o); };
       isi.querySelector('#rpcTanpa').onclick = function(){ m.tutup(); lanjut({}); };
@@ -6246,7 +6261,7 @@
   function cetakRaporWU(ctx, daftar, pilihTtd){
     var w = window.open('', '_blank');
     if (w) { try { w.document.write('<p style="font-family:Arial;padding:20px">Menyiapkan rapor...</p>'); } catch(e){} }
-    var pakaiHf = !!ctx.hafalan && !ctx.tanpaHafalan;
+    var pakaiHf = !!ctx.hafalan && !rapTanpaHf(ctx);
     Promise.all([muatMesinRaporWU(), pakaiHf ? muatMesinRaporKM() : null, pakaiHf ? rapLogoCetak() : null]).then(function(m){
       var R = m[0], K = m[1];
       var cfg = rwuKonfig(R, ctx), judul = 'Rapor ' + (daftar.length === 1 ? daftar[0].nama : ctx.kelas);
@@ -6887,7 +6902,8 @@
         (ctx.hafalanGalat ? warnBox('Lembar Capaian Hafalan belum bisa dibuat: ' + ctx.hafalanGalat) : '') +
         '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px"><button class="small" id="rkmMateri">&#128221; Materi capaian kelas ini</button>' +
         '<button class="small secondary" id="rkmTtd">&#9997;&#65039; Tanda tangan</button><button class="small" id="rkmCetakSemua">&#128424;&#65039; Cetak rapor semua santri ('+ctx.santri.length+')</button>' +
-        '<select id="rkmLembar" style="width:auto;padding:4px 8px"><option value="">Semua halaman</option>'+window.RaporKM.LEMBAR.map(function(l){ return '<option value="'+l[0]+'">Hanya: '+esc(l[1])+'</option>'; }).join('')+'</select></div>' +
+        '<select id="rkmLembar" style="width:auto;padding:4px 8px"><option value="">Semua halaman</option>'+window.RaporKM.LEMBAR.map(function(l){ return '<option value="'+l[0]+'">Hanya: '+esc(l[1])+'</option>'; }).join('')+'</select>' +
+          '<label style="display:flex;gap:5px;align-items:center;font-size:13px;margin:0"><input type="checkbox" id="rkmHf" style="width:auto"'+(rapTanpaHf(ctx) ? '' : ' checked')+'> Sertakan lembar Capaian Hafalan</label></div>' +
         (tanpaMateri.length ? warnBox('Materi capaian belum diisi untuk ' + tanpaMateri.length + ' mapel (' + tanpaMateri.map(function(r){ return r.nama; }).join(', ') + '). Deskripsi di rapor akan berhenti di "Menunjukkan penguasaan yang ...". Minta guru mapel mengisinya di menu Materi Capaian Rapor, atau isi sendiri lewat tombol "Materi capaian kelas ini".') : '') +
         '<p class="muted" style="font-size:12px;margin:0 0 6px">Wali kelas: <b>'+esc(ctx.wali || '(belum diatur di Data Guru)')+'</b> &middot; Kelas di rapor: <b>'+esc(cfg.periode.kelas)+'</b> &middot; Fase <b>'+esc(cfg.periode.fase)+'</b> &middot; Tanggal rapor: <b>'+esc(window.RaporKM.tglIndo(cfg.tglRapor))+'</b> &middot; Mapel dicetak: '+tampil.length+'</p>' +
         rapInfoPeringkat(totalKm, 'jumlah nilai akhir semua mapel di rapor') +
@@ -6898,6 +6914,7 @@
       isi.querySelectorAll('.rkmCetak1').forEach(function(b){ b.onclick = function(){ var s = ctx.santri[Number(b.dataset.i)], lb = lembar(); rapPilihCetak(ctx, function(p){ rkmCetak(ctx, [s], lb, p); }); }; });
       document.getElementById('rkmCetakSemua').onclick = function(){ var lb = lembar(); rapPilihCetak(ctx, function(p){ rkmCetak(ctx, ctx.santri, lb, p); }); };
       document.getElementById('rkmTtd').onclick = function(){ ttdKelola(ctx); };
+      var cbKmHf = document.getElementById('rkmHf'); if (cbKmHf) cbKmHf.onchange = function(){ rapSetTanpaHf(ctx, !cbKmHf.checked); };
       document.getElementById('rkmMateri').onclick = function(){ rkmMateriKelas(ctx, gambar); };
     }
   }
@@ -6922,6 +6939,11 @@
   }
   function rapPakaiLogo(cfg, lg){ return lg ? Object.assign({}, cfg, {logo: lg, logoKanan: cfg.logoKanan ? lg : ''}) : cfg; }
   function rkmCetak(ctx, daftar, lembar, pilihTtd){
+    // lembar Capaian Hafalan disembunyikan bila dimatikan (kecuali dipilih "Hanya: Capaian hafalan")
+    if (rapTanpaHf(ctx) && !(lembar && lembar.length === 1 && lembar[0] === 'hafalan')) {
+      lembar = ((window.RaporKM && window.RaporKM.LEMBAR) || [['sampul'], ['identitas'], ['capaian'], ['lanjutan']]).map(function(l){ return l[0]; })
+        .filter(function(k){ return k !== 'hafalan' && (!lembar || !lembar.length || lembar.indexOf(k) >= 0); });
+    }
     var w = window.open('', '_blank');
     if (w) { try { w.document.write('<p style="font-family:Arial;padding:20px">Menyiapkan rapor...</p>'); } catch(e){} }
     Promise.all([muatMesinRaporKM(), rapLogoCetak()]).then(function(mm){
