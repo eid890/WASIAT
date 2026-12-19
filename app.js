@@ -328,7 +328,7 @@
   // MEMASTIKAN versi mana yang sedang berjalan di HP -- bukan menebak. Kalau angka
   // ini tidak berubah setelah upload, berarti berkasnya belum sampai atau browser
   // masih memakai salinan lama.
-  var VERSI_APP = '2026.12.19-c';
+  var VERSI_APP = '2026.12.19-d';
   var root = document.getElementById('absensi-app');
   var STATE = { user: null, pengaturan: {NamaPesantren:'Pondok Pesantren', LogoURL:'', WarnaTema:'#0d9488'} };
 
@@ -6247,7 +6247,7 @@
     var w = window.open('', '_blank');
     if (w) { try { w.document.write('<p style="font-family:Arial;padding:20px">Menyiapkan rapor...</p>'); } catch(e){} }
     var pakaiHf = !!ctx.hafalan && !ctx.tanpaHafalan;
-    Promise.all([muatMesinRaporWU(), pakaiHf ? muatMesinRaporKM() : null]).then(function(m){
+    Promise.all([muatMesinRaporWU(), pakaiHf ? muatMesinRaporKM() : null, pakaiHf ? rapLogoCetak() : null]).then(function(m){
       var R = m[0], K = m[1];
       var cfg = rwuKonfig(R, ctx), judul = 'Rapor ' + (daftar.length === 1 ? daftar[0].nama : ctx.kelas);
       var data = daftar.map(function(s){ return rwuSantriCetak(R, ctx, s); });
@@ -6255,7 +6255,7 @@
       if (!pakaiHf) html = R.dokumen(judul, cfg, data);
       else {
         // lembar Capaian Hafalan diletakkan di akhir rapor masing-masing santri
-        var cfgH = rhfKonfigK13(ctx, ctx.info);
+        var cfgH = rapPakaiLogo(rhfKonfigK13(ctx, ctx.info), m[2]);
         var isi = daftar.map(function(s, i){
           var o = Object.assign({}, rkmIdentitas(s), {kelasLabel: cfgH.periode.kelas, hafalan: rhfSantri(ctx.hafalan, s)});
           return R.halaman(cfg, [data[i]]) + K.halHafalanK13(cfgH, o);
@@ -6571,6 +6571,7 @@
   // Satu santri -> objek siap cetak. peringkat: {nisn: [urutan, jumlahSantri]}
   function rkmSantriCetak(ctx, s, cfg, peringkat){
     var R = window.RaporKM, A = ctx.aturanKm || {}, isi = (s.isian || {}).km || {}, ex = ((ctx.km || {}).santri || {})[rkmKunciNisn(s.nisn)] || {};
+    ex = rkmHafalanDenganJuli(ctx, s, ex);
     var idn = rkmIdentitas(s);
     var o = Object.assign({}, idn, {kelasLabel: cfg.periode.kelas});
     var semua = ctx._baris || rkmBaris(ctx);
@@ -6672,7 +6673,36 @@
   }
   function rhfSantri(hf, s){
     var man = s && s.isian && s.isian.hafalanManual;
-    return rhfTerapkanManual(rhfSantriOtomatis(hf, s), man);
+    var x = rhfTerapkanManual(rhfSantriOtomatis(hf, s), man);
+    // Kelas 7 putra: hafalan Juli (otomatis / isian manual) ikut dihitung sebagai hafalan baru semester ini
+    if (x && rhfKelas7Putra(hf, s) && !(man && man.semester)) x = rhfTotalDenganJuli(x);
+    return x;
+  }
+  function rhfHalDariTeks(t){
+    var s = String(t || ''), l = s.match(/(\d+)\s*Lembar/i), h = s.match(/(\d+)\s*Halaman/i), j = s.match(/(\d+)\s*Juz/i);
+    if (!l && !h && !j) return 0;
+    return (j && !l && !h ? Number(j[1]) * 20 : 0) + (l ? Number(l[1]) * 2 : 0) + (h ? Number(h[1]) : 0);
+  }
+  function rhfTotalDenganJuli(x){
+    var tot = 0;
+    (x.bulan || []).forEach(function(b){
+      var h = (b.status === 'manual' || b.halaman == null) ? rhfHalDariTeks(b.teks) : Number(b.halaman) || 0;
+      if (h > 0) tot += h;
+    });
+    if (!tot) return x;
+    return Object.assign({}, x, {totalSemester: tot, totalSemesterTeks: rhfTeksLembar(tot)});
+  }
+  // Deskripsi Tahfizh rapor Kurmer kelas 7 putra: rentang hafalan dimulai dari hafalan Juli (QS. An-Nas)
+  function rkmHafalanDenganJuli(ctx, s, ex){
+    var hf = ctx.hafalan; if (!hf || !rhfKelas7Putra(hf, s)) return ex;
+    var x = rhfSantri(hf, s);
+    var jul = ((x && x.bulan) || []).filter(function(b){ return /-07$/.test(String(b.kunci || '')) && b.rincian && b.status !== 'kosong'; })[0];
+    if (!jul) return ex;
+    var sr = String(jul.rincian).match(/QS\.?\s*[^:,+]+?\s*(?=:)/g); if (!sr) return ex;
+    var bersih = function(v){ return v.replace(/^QS\.?\s*/i, '').trim(); };
+    var h = Object.assign({juz: [], n: 0, awal: '', akhir: ''}, ex.hafalan || {});
+    var juz = (h.juz || []).map(Number); if (juz.indexOf(30) < 0) juz.push(30);
+    return Object.assign({}, ex, {hafalan: Object.assign({}, h, {juz: juz, n: (h.n || 0) + 1, awal: bersih(sr[0]), akhir: h.akhir || bersih(sr[sr.length - 1])})});
   }
   // ===== Juli otomatis untuk santri baru kelas 7 putra =====
   // Bulan Juli (belum ada setoran di aplikasi) diisi: QS. An-Nas mundur sampai surah sebelum
@@ -6872,12 +6902,32 @@
     }
   }
 
+  // Logo untuk jendela cetak rapor: dijadikan data URI supaya pasti tampil (alamat gambar luar,
+  // mis. Google Drive, sering gagal dimuat di jendela cetak). Urutan: LogoURL -> logo bawaan pondok -> ikon situs.
+  var _logoCetak = null;
+  function rapLogoCetak(){
+    if (_logoCetak) return Promise.resolve(_logoCetak);
+    var pg = STATE.pengaturan || {}, u = pg.LogoURL || '';
+    var keData = function(url){
+      var tunggu = new Promise(function(res){ setTimeout(function(){ res(null); }, 6000); });
+      var ambil = fetch(url).then(function(x){ return x.ok ? x.blob() : null; }).then(function(b){
+        if (!b || !/^image\//.test(b.type)) return null;
+        return new Promise(function(res){ var fr = new FileReader(); fr.onload = function(){ res(fr.result); }; fr.onerror = function(){ res(null); }; fr.readAsDataURL(b); });
+      }).catch(function(){ return null; });
+      return Promise.race([ambil, tunggu]);
+    };
+    var awal = /^data:image\//.test(u) ? Promise.resolve(u) : (u && !_logoUrlGagal ? keData(u) : Promise.resolve(null));
+    return awal.then(function(d){ return d || pg.LogoDataUriDefault || keData('/icon-512.png'); })
+      .then(function(d){ if (d) _logoCetak = d; return d || logoSrc(); }).catch(function(){ return logoSrc(); });
+  }
+  function rapPakaiLogo(cfg, lg){ return lg ? Object.assign({}, cfg, {logo: lg, logoKanan: cfg.logoKanan ? lg : ''}) : cfg; }
   function rkmCetak(ctx, daftar, lembar, pilihTtd){
     var w = window.open('', '_blank');
     if (w) { try { w.document.write('<p style="font-family:Arial;padding:20px">Menyiapkan rapor...</p>'); } catch(e){} }
-    muatMesinRaporKM().then(function(R){
+    Promise.all([muatMesinRaporKM(), rapLogoCetak()]).then(function(mm){
+      var R = mm[0];
       rkmSiapkan(ctx);
-      var cfg = ctx.cfgKm;
+      var cfg = rapPakaiLogo(ctx.cfgKm, mm[1]);
       var html = rapSisipTtd(R.dokumen('Rapor ' + (daftar.length === 1 ? daftar[0].nama : ctx.kelas), cfg, daftar.map(function(s){ return rkmSantriCetak(ctx, s, cfg, ctx._peringkat); }), lembar), ctx, pilihTtd);
       if (w && !w.closed) { w.document.open(); w.document.write(html); w.document.close(); return; }
       var blob = new Blob([html], {type:'text/html'}); var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'Rapor Kurmer ' + ctx.kelas + '.html'; a.click();
@@ -7235,7 +7285,9 @@
         apiPrm('ujianTahfidzHafalanSantri', {nisn: s.nisn}).then(function(r){
           resetBtn(b, t0);
           if (!r.ok) { alert(r.error || 'Gagal memuat data hafalan.'); return; }
-          rhfFormManual(s.nama, r.data.hafalan, r.data.manual, function(baru){
+          var hfz = r.data.hafalan;
+          if (hfz && rhfKelas7Putra({_kelas: r.data.kelas || s.kelas}, s.jk ? s : null)) hfz = rhfTotalDenganJuli(rhfPastikanJuli(rhfJuliOtomatis(hfz)));
+          rhfFormManual(s.nama, hfz, r.data.manual, function(baru){
             return apiPrm('ujianTahfidzRekapSimpan', {data: [{nisn: s.nisn, nama: s.nama, hafalanManual: baru}]});
           }, function(baru){ s.hafalanManual = baru; gambar(); });
         });
