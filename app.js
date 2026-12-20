@@ -328,7 +328,7 @@
   // MEMASTIKAN versi mana yang sedang berjalan di HP -- bukan menebak. Kalau angka
   // ini tidak berubah setelah upload, berarti berkasnya belum sampai atau browser
   // masih memakai salinan lama.
-  var VERSI_APP = '2026.12.19-f';
+  var VERSI_APP = '2026.12.20-a';
   var root = document.getElementById('absensi-app');
   var STATE = { user: null, pengaturan: {NamaPesantren:'Pondok Pesantren', LogoURL:'', WarnaTema:'#0d9488'} };
 
@@ -2426,6 +2426,85 @@
   // tanpa suara dan ada tombol "Nyalakan Suara". Iframe baru dimuat saat bagian video
   // terlihat di layar (hemat kuota & tidak memperlambat halaman), dijeda saat digulir
   // menjauh, dan diputar lagi saat kembali terlihat. Video PPDB tidak ikut diubah.
+  // Pemutar video halaman depan bergaya "siaran": video YouTube / .mp4 tanpa tombol bawaan
+  // YouTube (judul, logo "Tonton di YouTube", video lain) -- semuanya tertutup lapisan
+  // transparan sehingga pengunjung tidak bisa berpindah ke YouTube. Kendali sendiri di bawah
+  // video: Jeda/Putar dan Aktifkan/Matikan suara. Video mulai tanpa suara (aturan browser)
+  // saat terlihat di layar, dijeda saat digulir menjauh.
+  function wytIdYoutube(url){ var m = String(url || '').match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{6,})/); return m ? m[1] : ''; }
+  function wytGaya(){
+    if (document.getElementById('wytGaya')) return;
+    var st = document.createElement('style'); st.id = 'wytGaya';
+    st.textContent = '.wyt{background:#0f1a1a;border-radius:22px;padding:14px;box-shadow:0 10px 30px rgba(0,0,0,.18);max-width:860px;margin:0 auto}' +
+      '.wyt-bingkai{position:relative;width:100%;aspect-ratio:16/9;background:#000;border-radius:12px;overflow:hidden}' +
+      '.wyt-bingkai iframe,.wyt-bingkai video{position:absolute;inset:0;width:100%;height:100%;border:0;pointer-events:none}' +
+      '.wyt-tutup{position:absolute;inset:0;z-index:2;cursor:pointer;background:transparent}' +
+      '.wyt-tutup.jeda{background:rgba(0,0,0,.55) center/64px no-repeat url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27%3E%3Ccircle cx=%2712%27 cy=%2712%27 r=%2712%27 fill=%27%230f766e%27/%3E%3Cpath d=%27M9.5 7.5v9l7-4.5z%27 fill=%27%23fff%27/%3E%3C/svg%3E")}' +
+      '.wyt-kendali{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:14px}' +
+      '.wyt-kendali button{display:inline-flex;align-items:center;gap:10px;border-radius:14px;padding:11px 22px;font-size:15px;font-weight:600;cursor:pointer;min-width:150px;justify-content:center}' +
+      '.wyt-putar{background:#0f766e;color:#fff;border:1px solid #14b8a6}' +
+      '.wyt-suara{background:#1e2b2b;color:#fff;border:1px solid #3b4b4b}' +
+      '.wyt-ket{color:#cbd5e1;font-size:13px;text-align:center;margin:10px 0 0}';
+    document.head.appendChild(st);
+  }
+  function wytHtml(url, judul){
+    var u = String(url || '').trim(), id = wytIdYoutube(u), media = '';
+    if (id) {
+      var src = 'https://www.youtube-nocookie.com/embed/' + id + '?autoplay=1&mute=1&playsinline=1&loop=1&playlist=' + id +
+        '&controls=0&disablekb=1&fs=0&rel=0&modestbranding=1&iv_load_policy=3&cc_load_policy=0&enablejsapi=1&origin=' + encodeURIComponent(location.origin);
+      // referrerpolicy wajib ada: tanpa ini sebagian HP menampilkan "Error 153" dari YouTube
+      media = '<iframe data-src="' + esc(src) + '" title="' + esc(judul || 'Video') + '" allow="autoplay;encrypted-media" referrerpolicy="strict-origin-when-cross-origin" tabindex="-1" data-yt="1"></iframe>';
+    } else if (/\.(mp4|webm|ogg)(\?|$)/i.test(u)) {
+      media = '<video data-src="' + esc(u) + '" muted loop playsinline preload="none" disablepictureinpicture controlslist="nodownload noplaybackrate"></video>';
+    } else return '';
+    return '<div class="wyt"><div class="wyt-bingkai">' + media + '<div class="wyt-tutup" title="Jeda / putar"></div></div>' +
+      '<div class="wyt-kendali"><button type="button" class="wyt-putar">&#9208;&#65039; Jeda video</button><button type="button" class="wyt-suara">&#128264; Aktifkan suara</button></div>' +
+      '<p class="wyt-ket">Video diputar tanpa suara. Ketuk &ldquo;Aktifkan suara&rdquo; untuk mendengarkan.</p></div>';
+  }
+  function pasangWyt(kotak){
+    if (!kotak) return;
+    wytGaya();
+    var iframe = kotak.querySelector('iframe[data-src]'), video = kotak.querySelector('video[data-src]');
+    if (!iframe && !video) return;
+    var tPutar = kotak.querySelector('.wyt-putar'), tSuara = kotak.querySelector('.wyt-suara'), tutup = kotak.querySelector('.wyt-tutup'), ket = kotak.querySelector('.wyt-ket');
+    var dimuat = false, mauPutar = true, bersuara = false, terlihat = false;
+    function yt(fungsi, args){ try { iframe.contentWindow.postMessage(JSON.stringify({event: 'command', func: fungsi, args: args || []}), '*'); } catch(e){} }
+    function tampil(){
+      var main = mauPutar && terlihat;
+      tPutar.innerHTML = mauPutar ? '&#9208;&#65039; Jeda video' : '&#9654;&#65039; Putar video';
+      tSuara.innerHTML = bersuara ? '&#128263; Matikan suara' : '&#128264; Aktifkan suara';
+      tutup.classList.toggle('jeda', !mauPutar);
+      ket.innerHTML = !mauPutar ? 'Video dijeda.' : (bersuara ? 'Video sedang diputar dengan suara.' : 'Video diputar tanpa suara. Ketuk &ldquo;Aktifkan suara&rdquo; untuk mendengarkan.');
+      return main;
+    }
+    function terapkan(){
+      var main = tampil();
+      if (!dimuat) return;
+      if (iframe) { yt(bersuara ? 'unMute' : 'mute'); if (bersuara) yt('setVolume', [100]); yt(main ? 'playVideo' : 'pauseVideo'); }
+      if (video) { video.muted = !bersuara; if (bersuara) video.volume = 1; if (main) { var pr = video.play(); if (pr && pr.catch) pr.catch(function(){}); } else video.pause(); }
+    }
+    function muat(){
+      if (dimuat) return; dimuat = true;
+      if (iframe) { iframe.src = iframe.getAttribute('data-src'); iframe.addEventListener('load', function(){ setTimeout(terapkan, 800); }); }
+      if (video) video.src = video.getAttribute('data-src');
+      terapkan();
+    }
+    tPutar.onclick = function(){ mauPutar = !mauPutar; terapkan(); };
+    tutup.onclick = tPutar.onclick;
+    tSuara.onclick = function(){ bersuara = !bersuara; if (bersuara) mauPutar = true; terapkan(); };
+    if (video) video.addEventListener('contextmenu', function(e){ e.preventDefault(); });
+    if (!('IntersectionObserver' in window)) { terlihat = true; muat(); return; }
+    var pengamat = new IntersectionObserver(function(entri){
+      entri.forEach(function(e){
+        if (!document.body.contains(kotak)) { pengamat.disconnect(); return; }
+        terlihat = e.isIntersecting;
+        if (terlihat && !dimuat) muat(); else terapkan();
+      });
+    }, {threshold: 0.35});
+    pengamat.observe(kotak);
+    tampil();
+  }
+
   function htmlPemutarVideoOtomatis(url){
     var u = String(url||'').trim();
     if (!u) return '';
@@ -2756,8 +2835,9 @@
     var wa = waLinkPesantren();
     var nm = pecahNamaPesantren(p.NamaPesantren);
     var heroStyle = p.HeroImageURL ? (' style="background-image:url(\''+esc(p.HeroImageURL).replace(/'/g,"\\'")+'\')"') : '';
-    var videoHtml = htmlPemutarVideoOtomatis(p.VideoProfilURL);
-    var videoPpdb = htmlPemutarVideo(p.VideoPPDBURL);
+    var videoKhusus = wytHtml(p.VideoProfilURL, 'Video Profil'), ppdbKhusus = wytHtml(p.VideoPPDBURL, 'Video PPDB');
+    var videoHtml = videoKhusus || htmlPemutarVideo(p.VideoProfilURL);
+    var videoPpdb = ppdbKhusus || htmlPemutarVideo(p.VideoPPDBURL);
     // Statistik diisi Admin dengan format "Angka|Keterangan" satu per baris.
     var statistik = String(p.StatistikBeranda||'').split('\n').map(function(b){
       var bagian = b.split('|');
@@ -2839,7 +2919,7 @@
       // Video Profil tepat di bawah bagian Informasi (Berita)
       (videoHtml ? ('<section class="bv-sec alt" id="sec-video"><div class="bv-isi">' +
         '<div class="bv-head reveal"><span class="bv-label">Video Profil</span><h2>'+esc(p.JudulVideo || 'Mengenal Lebih Dekat')+'</h2></div>' +
-        '<div class="bv-video reveal"><div class="layar" id="bvLayarVideoProfil">'+videoHtml+'</div></div>' +
+        (videoKhusus ? '<div class="reveal" id="bvWytProfil">'+videoKhusus+'</div>' : '<div class="bv-video reveal"><div class="layar" id="bvLayarVideoProfil">'+videoHtml+'</div></div>') +
       '</div></section>') : '') +
 
       '<section class="bv-sec bv-gelap" id="sec-tentang"><div class="bv-isi">' +
@@ -2880,7 +2960,7 @@
               '<p class="bv-brosur-ket">Ketuk brosur untuk melihat ukuran penuh</p></div>'
             : '') +
         '</div>' +
-        (videoPpdb ? '<div class="bv-video reveal" style="margin:34px auto 0"><div class="layar">'+videoPpdb+'</div></div>' : '') +
+        (ppdbKhusus ? '<div class="reveal" id="bvWytPpdb" style="margin:34px auto 0">'+ppdbKhusus+'</div>' : (videoPpdb ? '<div class="bv-video reveal" style="margin:34px auto 0"><div class="layar">'+videoPpdb+'</div></div>' : '')) +
       '</div></section>' +
 
       '<section class="bv-sec" id="sec-kontak"><div class="bv-isi">' +
@@ -3004,6 +3084,8 @@
     }
     aktifkanAnimasiScroll();
     pasangVideoOtomatis(document.getElementById('bvLayarVideoProfil'));
+    pasangWyt(document.getElementById('bvWytProfil'));
+    pasangWyt(document.getElementById('bvWytPpdb'));
 
     api('getArtikelList', {hanyaPublished:true}).then(function(res){
       var wrap = document.getElementById('berandaArtikelWrap');
