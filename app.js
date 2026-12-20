@@ -328,7 +328,7 @@
   // MEMASTIKAN versi mana yang sedang berjalan di HP -- bukan menebak. Kalau angka
   // ini tidak berubah setelah upload, berarti berkasnya belum sampai atau browser
   // masih memakai salinan lama.
-  var VERSI_APP = '2026.12.20-a';
+  var VERSI_APP = '2026.12.20-b';
   var root = document.getElementById('absensi-app');
   var STATE = { user: null, pengaturan: {NamaPesantren:'Pondok Pesantren', LogoURL:'', WarnaTema:'#0d9488'} };
 
@@ -3259,6 +3259,8 @@
       {key:'cbt',             label:'CBT Ujian Online',     icon:'&#128187;'},
       {key:'rekapsantriguru', label:'Rekap Per Santri',    icon:'&#128209;'},
       {key:'mutabaah',        label:"Mutaba'ah Liburan",   icon:'&#127769;'},
+      {key:'kontakwa', label:'Kontak WA Santri', icon:'&#128222;'},
+      {key:'blastwa', label:'Pesan Blast WA', icon:'&#128226;'},
       {key:'pelanggaran',     label:'Catat Pelanggaran',   icon:'&#9888;&#65039;'},
       {key:'modulajar',       label:'Modul Ajar & RPP',    icon:'&#128218;'},
       {key:'riwayatjurnal',   label:'Riwayat Jurnal',      icon:'&#128221;'},
@@ -3276,7 +3278,9 @@
       {key:'wk_raporwu',      label:'Rapor Semester (K13 / Kurmer)', icon:'&#128216;'},
       {key:'wk_kas',          label:'Kas Kelas',           icon:'&#128176;'},
       {key:'wk_laporan',      label:'Laporan Bulanan Santri', icon:'&#128202;'},
-      {key:'wk_peringatan',   label:'Peringatan Dini',     icon:'&#9888;&#65039;'}
+      {key:'wk_peringatan',   label:'Peringatan Dini',     icon:'&#9888;&#65039;'},
+      {key:'kontakwa', label:'Kontak WA Santri', icon:'&#128222;'},
+      {key:'blastwa', label:'Pesan Blast WA', icon:'&#128226;'}
     ],
     'Bendahara': [
       {key:'dasbor',          label:'Dasbor Keuangan',      icon:'&#128200;'},
@@ -3303,7 +3307,9 @@
       {key:'persetujuan',     label:'Persetujuan Saldo',    icon:'&#9989;'},
       {key:'pengaturan',      label:'Pengaturan Kantin',    icon:'&#9881;&#65039;'},
       {key:'tarif',           label:'Kelola Tarif',         icon:'&#128204;'},
-      {key:'kategori',        label:'Kelola Kategori',      icon:'&#127991;'}
+      {key:'kategori',        label:'Kelola Kategori',      icon:'&#127991;'},
+      {key:'kontakwa', label:'Kontak WA Santri', icon:'&#128222;'},
+      {key:'blastwa', label:'Pesan Blast WA', icon:'&#128226;'}
     ],
     'PemilikBarang': [
       {key:'kasir',           label:'Kasir (Jual)',         icon:'&#128717;'},
@@ -3352,6 +3358,8 @@
       {key:'adminpenuh',      label:'Dashboard Admin',     icon:'&#9881;&#65039;'},
       {key:'kondisipondok',   label:'Kondisi Pondok Hari Ini', icon:'&#127979;'},
       {key:'mutabaah', label:"Mutaba'ah Liburan", icon:'&#127769;'},
+      {key:'kontakwa', label:'Kontak WA Santri', icon:'&#128222;'},
+      {key:'blastwa', label:'Pesan Blast WA', icon:'&#128226;'},
       {key:'raporwu',         label:'Rapor Semester (K13 / Kurmer)', icon:'&#128216;'},
       {key:'ujiantahfidz',    label:'Ujian Tahfidz', icon:'&#128214;'},
       {key:'rekaptahfidz',    label:'Rekap Nilai Tahfidz', icon:'&#128202;'},
@@ -3367,6 +3375,8 @@
       {key:'adminpenuh',      label:'Dashboard Mudir',     icon:'&#9881;&#65039;'},
       {key:'kondisipondok',   label:'Kondisi Pondok Hari Ini', icon:'&#127979;'},
       {key:'mutabaah', label:"Mutaba'ah Liburan", icon:'&#127769;'},
+      {key:'kontakwa', label:'Kontak WA Santri', icon:'&#128222;'},
+      {key:'blastwa', label:'Pesan Blast WA', icon:'&#128226;'},
       {key:'raporwu',         label:'Rapor Semester (K13 / Kurmer)', icon:'&#128216;'},
       {key:'ujiantahfidz',    label:'Ujian Tahfidz', icon:'&#128214;'},
       {key:'rekaptahfidz',    label:'Rekap Nilai Tahfidz', icon:'&#128202;'},
@@ -3379,7 +3389,9 @@
     'Sekretaris': [
       {key:'persuratan',      label:'Persuratan',          icon:'&#9993;&#65039;'},
       {key:'pengajuandana',   label:'Pengajuan Dana',      icon:'&#128228;'},
-      {key:'ppdb',            label:'PPDB Online',         icon:'&#128221;'}
+      {key:'ppdb',            label:'PPDB Online',         icon:'&#128221;'},
+      {key:'kontakwa', label:'Kontak WA Santri', icon:'&#128222;'},
+      {key:'blastwa', label:'Pesan Blast WA', icon:'&#128226;'}
     ]
   };
 
@@ -3391,7 +3403,7 @@
       hafalan:guruIsiHafalan, alquran:function(){ halAlQuran(); }, riwayathafalan:guruRiwayatHafalan, progresshafalan:function(){ renderRekapProgressHafalan({pengampu:STATE.user.nama}); }, rekaphafalanbulan:halamanRekapHafalanBulanan, kotaksurat:halamanPersuratan, persuratan:halamanPersuratan,
       inputnilai:guruInputNilai, riwayatnilai:guruRiwayatNilai, rekapnilai:guruRekapNilaiRapor, materirapor:halMateriRaporGuru, ujiantahfidz:halUjianTahfidz, rekaptahfidz:halRekapNilaiTahfidz, cbt:halCbt, rekapsantriguru:guruRekapPerSantri,
       raporkelassaya:guruRaporKelas,
-      pelanggaran:guruCatatPelanggaran, santrisaya:guruSantriSaya, profilsaya:guruProfilSaya, kartubelanja:halKartuBelanjaSaya, kartupegawai:bendKartuPegawai, mutabaah:halMutabaah,
+      pelanggaran:guruCatatPelanggaran, santrisaya:guruSantriSaya, profilsaya:guruProfilSaya, kartubelanja:halKartuBelanjaSaya, kartupegawai:bendKartuPegawai, mutabaah:halMutabaah, kontakwa:halKontakWa, blastwa:halBlastWa,
       modulajar:guruModulAjar, riwayatjurnal:guruRiwayatJurnal, sop:guruSOP,
       flyertasmi:halamanFlyerTasmi, riwayattasmi:halamanRiwayatTasmi,
       // Wali Kelas
@@ -7300,6 +7312,164 @@
   // REKAP NILAI TAHFIDZ (pengampu halaqoh): tabel semua santri yang diampu, nilai Manzil, Sabaq,
   // dan perbaikan bisa langsung diisi/dikoreksi. Nilai akhir memakai rumus yang sama dengan rapor.
   // =====================================================================
+  // ===== KONTAK WA SANTRI & PESAN BLAST =====
+  var _kontakWa = null;
+  function muatKontakWa(paksa){
+    if (_kontakWa && !paksa) return Promise.resolve(_kontakWa);
+    return apiPrm('kontakSantri', {}).then(function(r){
+      if (!r || !r.ok) throw new Error(/tidak dikenal|unknown/i.test((r && r.error) || '') ? 'Fitur ini belum aktif di server. Admin perlu memperbarui Code.gs ke versi 2026.12.20-b.' : ((r && r.error) || 'Gagal memuat data santri.'));
+      var d = r.data; d.santri.sort(function(a, b){ return String(a.kelas).localeCompare(String(b.kelas), 'id', {numeric: true}) || String(a.nama).localeCompare(String(b.nama)); });
+      _kontakWa = d; return d;
+    });
+  }
+  function kwaKelasList(santri){ var k = []; santri.forEach(function(s){ if (k.indexOf(s.kelas) < 0) k.push(s.kelas); }); return k; }
+  function kwaTeks(pesan, nama, kelas){ return String(pesan || '').replace(/\{nama\}/gi, nama || '').replace(/\{kelas\}/gi, kelas || ''); }
+  function kwaLink(no, teks){ return 'https://wa.me/' + no + (teks ? '?text=' + encodeURIComponent(teks) : ''); }
+  var KWA_GAYA = '<style>.kwaBtn{display:inline-flex;align-items:center;gap:6px;background:#16a34a;color:#fff!important;border-radius:999px;padding:6px 12px;font-size:12.5px;font-weight:700;text-decoration:none;margin:2px 4px 2px 0;white-space:nowrap}' +
+    '.kwaBaris{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 4px;border-bottom:1px solid #eef2f7;flex-wrap:wrap}.kwaChip{display:inline-flex;gap:6px;align-items:center;border:1px solid #cbd5e1;border-radius:999px;padding:5px 11px;margin:3px;font-size:13px;cursor:pointer;background:#fff}' +
+    '.kwaChip.on{background:#0f766e;color:#fff;border-color:#0f766e}.kwaTab{border-radius:10px 10px 0 0}</style>';
+
+  // Menu 1: daftar santri + tombol WA langsung ke aplikasi WhatsApp
+  function halKontakWa(){
+    var c = getContentEl(), judul = '<h3 style="margin:0 0 4px">&#128222; Kontak WA Santri</h3>';
+    c.innerHTML = KWA_GAYA + '<div class="card">' + judul + '<p class="muted">Memuat...</p></div>';
+    var kelas = '', cari = '';
+    try { kelas = localStorage.getItem('kwa-kelas') || ''; } catch(e){}
+    muatKontakWa().then(function(D){
+      function gambar(){
+        var kl = kwaKelasList(D.santri); if (kelas && kl.indexOf(kelas) < 0) kelas = '';
+        var q = cari.toLowerCase();
+        var daftar = D.santri.filter(function(s){ return (!kelas || s.kelas === kelas) && (!q || String(s.nama).toLowerCase().indexOf(q) >= 0); });
+        var tanpa = daftar.filter(function(s){ return !s.nomor.length; }).length;
+        c.innerHTML = KWA_GAYA + '<div class="card">' + judul +
+          '<p class="muted" style="font-size:12.5px;margin:0 0 10px">Ketuk tombol hijau untuk langsung membuka WhatsApp ke orang tua/wali santri, pesan salam sudah terisi dan bisa diubah sebelum dikirim.</p>' +
+          '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px"><input id="kwaCari" placeholder="&#128269; Cari nama santri" value="' + esc(cari) + '" style="flex:1;min-width:180px">' +
+          '<select id="kwaKelas" style="width:auto"><option value="">Semua kelas</option>' + kl.map(function(k){ return '<option' + (k === kelas ? ' selected' : '') + '>' + esc(k) + '</option>'; }).join('') + '</select></div>' +
+          '<p class="muted" style="font-size:12px;margin:0 0 4px">' + daftar.length + ' santri' + (tanpa ? ' &middot; <span style="color:#b45309">' + tanpa + ' belum ada nomor WA</span>' : '') + '</p>' +
+          daftar.map(function(s){
+            var salam = "Assalamu'alaikum warahmatullah, Bapak/Ibu wali " + s.nama + '. ';
+            return '<div class="kwaBaris"><div><b>' + esc(s.nama) + '</b><div class="muted" style="font-size:11.5px">' + esc(s.kelas) + '</div></div><div>' +
+              (s.nomor.length ? s.nomor.map(function(x){ return '<a class="kwaBtn" href="' + esc(kwaLink(x.no, salam)) + '" target="_blank" rel="noopener" title="' + esc(x.ket) + '">&#128172; WA ' + esc('+' + x.no) + '</a>'; }).join('') : '<span class="muted" style="font-size:12px">belum ada nomor</span>') +
+              '</div></div>';
+          }).join('') + '</div>';
+        var ic = document.getElementById('kwaCari');
+        ic.oninput = function(){ cari = ic.value; var pos = ic.selectionStart; gambar(); var i2 = document.getElementById('kwaCari'); i2.focus(); try { i2.setSelectionRange(pos, pos); } catch(e){} };
+        document.getElementById('kwaKelas').onchange = function(){ kelas = this.value; try { localStorage.setItem('kwa-kelas', kelas); } catch(e){} gambar(); };
+      }
+      gambar();
+    }).catch(function(e){ c.innerHTML = '<div class="card">' + judul + errBox(e.message) + '</div>'; });
+  }
+
+  // Menu 2: pesan blast ke santri pilihan (per kelas / per nama), lewat Fonnte atau WA pribadi
+  function halBlastWa(){
+    var c = getContentEl(), judul = '<h3 style="margin:0 0 4px">&#128226; Pesan Blast WA</h3>';
+    c.innerHTML = KWA_GAYA + '<div class="card">' + judul + '<p class="muted">Memuat...</p></div>';
+    var pilih = {}, pesan = '', cari = '', kelasLihat = '', antre = null;
+    muatKontakWa().then(function(D){
+      var kl = kwaKelasList(D.santri), byNisn = {};
+      D.santri.forEach(function(s){ byNisn[s.nisn] = s; });
+      // penerima unik per nomor (kakak-adik digabung dalam satu pesan)
+      function penerima(){
+        var per = {}, urut = [], tanpa = [];
+        D.santri.forEach(function(s){
+          if (!pilih[s.nisn]) return;
+          if (!s.nomor.length) { tanpa.push(s); return; }
+          s.nomor.forEach(function(x){ if (!per[x.no]) { per[x.no] = {no: x.no, nama: [], kelas: []}; urut.push(per[x.no]); } per[x.no].nama.push(s.nama); if (per[x.no].kelas.indexOf(s.kelas) < 0) per[x.no].kelas.push(s.kelas); });
+        });
+        return {daftar: urut.map(function(p){ return {no: p.no, nama: p.nama.join(' & '), kelas: p.kelas.join(', ')}; }), tanpa: tanpa};
+      }
+      function gambar(){
+        var nPilih = Object.keys(pilih).filter(function(k){ return pilih[k]; }).length, P = penerima();
+        var q = cari.toLowerCase();
+        var daftar = D.santri.filter(function(s){ return (!kelasLihat || s.kelas === kelasLihat) && (!q || String(s.nama).toLowerCase().indexOf(q) >= 0); });
+        var contoh = P.daftar[0];
+        var h = KWA_GAYA + '<div class="card">' + judul +
+          '<label style="font-weight:700;margin-top:8px">1. Tulis pesan</label>' +
+          '<textarea id="blPesan" rows="6" maxlength="3000" placeholder="Assalamu\'alaikum Bapak/Ibu wali {nama}, ...">' + esc(pesan) + '</textarea>' +
+          '<p class="muted" style="font-size:12px;margin:4px 0 0">Tulis <b>{nama}</b> untuk nama santri dan <b>{kelas}</b> untuk kelasnya &mdash; otomatis diganti untuk tiap penerima. <span id="blHitung">' + pesan.length + '</span>/3000</p>' +
+          '<label style="font-weight:700;margin-top:14px">2. Pilih penerima <span class="muted" style="font-weight:400">(boleh digabung: beberapa kelas + nama tambahan)</span></label>' +
+          '<div style="margin:6px 0"><span class="muted" style="font-size:12.5px">Per kelas:</span> ' + kl.map(function(k){
+            var anggota = D.santri.filter(function(s){ return s.kelas === k; }), semua = anggota.every(function(s){ return pilih[s.nisn]; });
+            return '<span class="kwaChip blKelas' + (semua ? ' on' : '') + '" data-k="' + esc(k) + '">' + (semua ? '&#10003; ' : '+ ') + esc(k) + ' <small>(' + anggota.length + ')</small></span>'; }).join('') +
+          '<span class="kwaChip" id="blSemua">Semua santri</span><span class="kwaChip" id="blKosongkan">Kosongkan</span></div>' +
+          '<details' + (cari || kelasLihat ? ' open' : '') + ' style="margin:6px 0"><summary style="cursor:pointer;font-size:13px">Per nama santri (cari &amp; centang satu per satu)</summary>' +
+          '<div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0"><input id="blCari" placeholder="&#128269; Cari nama" value="' + esc(cari) + '" style="flex:1;min-width:160px"><select id="blKelasLihat" style="width:auto"><option value="">Semua kelas</option>' + kl.map(function(k){ return '<option' + (k === kelasLihat ? ' selected' : '') + '>' + esc(k) + '</option>'; }).join('') + '</select></div>' +
+          '<div style="max-height:260px;overflow:auto;border:1px solid #e2e8f0;border-radius:10px;padding:4px 8px">' + daftar.map(function(s){
+            return '<label style="display:flex;gap:8px;align-items:center;margin:0;padding:5px 0;border-bottom:1px solid #f1f5f9;font-size:13px"><input type="checkbox" class="blS" data-n="' + esc(s.nisn) + '" style="width:auto"' + (pilih[s.nisn] ? ' checked' : '') + '> ' + esc(s.nama) + ' <span class="muted" style="font-size:11.5px">' + esc(s.kelas) + (s.nomor.length ? '' : ' &middot; tanpa nomor') + '</span></label>'; }).join('') + '</div></details>' +
+          '<div style="background:#f0fdfa;border-radius:10px;padding:10px 12px;margin:10px 0;font-size:13px"><b>' + nPilih + '</b> santri dipilih &rarr; <b>' + P.daftar.length + '</b> nomor WA' +
+            (P.tanpa.length ? ' &middot; <span style="color:#b45309">' + P.tanpa.length + ' santri belum ada nomor (' + P.tanpa.slice(0, 5).map(function(s){ return esc(s.nama); }).join(', ') + (P.tanpa.length > 5 ? ', ...' : '') + ')</span>' : '') + '</div>' +
+          (contoh && pesan ? '<div style="font-size:12.5px;margin-bottom:10px"><span class="muted">Contoh pesan untuk ' + esc(contoh.nama) + ':</span><div style="white-space:pre-wrap;background:#dcf8c6;border-radius:10px;padding:10px;margin-top:4px">' + esc(kwaTeks(pesan, contoh.nama, contoh.kelas)) + '</div></div>' : '') +
+          '<label style="font-weight:700">3. Kirim</label>' +
+          '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px"><button id="blFonnte">&#128640; Kirim otomatis lewat ' + esc(D.lewat || 'Fonnte') + '</button><button class="secondary" id="blPribadi">&#128241; Kirim lewat WA saya sendiri</button></div>' +
+          '<p class="muted" style="font-size:12px;margin:6px 0 0">Otomatis: terkirim dari nomor WA pondok, bertahap (&plusmn;1 detik per nomor), layar ini jangan ditutup sampai selesai. WA sendiri: WhatsApp di perangkat ini terbuka satu per satu dengan pesan siap kirim, tinggal tekan kirim lalu kembali ke sini.</p>' +
+          '<div id="blHasil"></div></div>';
+        c.innerHTML = h;
+        var tp = document.getElementById('blPesan');
+        tp.oninput = function(){ pesan = tp.value; document.getElementById('blHitung').textContent = pesan.length; };
+        tp.onchange = function(){ pesan = tp.value; gambar(); };
+        c.querySelectorAll('.blKelas').forEach(function(ch){ ch.onclick = function(){
+          var k = ch.dataset.k, anggota = D.santri.filter(function(s){ return s.kelas === k; }), semua = anggota.every(function(s){ return pilih[s.nisn]; });
+          anggota.forEach(function(s){ pilih[s.nisn] = !semua; }); gambar(); }; });
+        document.getElementById('blSemua').onclick = function(){ D.santri.forEach(function(s){ pilih[s.nisn] = true; }); gambar(); };
+        document.getElementById('blKosongkan').onclick = function(){ pilih = {}; gambar(); };
+        c.querySelectorAll('.blS').forEach(function(cb){ cb.onchange = function(){ pilih[cb.dataset.n] = cb.checked; gambar(); }; });
+        var bc = document.getElementById('blCari');
+        bc.oninput = function(){ cari = bc.value; var pos = bc.selectionStart; gambar(); var i2 = document.getElementById('blCari'); i2.focus(); try { i2.setSelectionRange(pos, pos); } catch(e){} };
+        document.getElementById('blKelasLihat').onchange = function(){ kelasLihat = this.value; gambar(); };
+        document.getElementById('blFonnte').onclick = function(){ kirimOtomatis(penerima().daftar); };
+        document.getElementById('blPribadi').onclick = function(){ kirimPribadi(penerima().daftar); };
+        if (antre) tampilAntre();
+      }
+      function cekSiap(daftar){
+        var hs = document.getElementById('blHasil');
+        if (String(pesan).trim().length < 3) { hs.innerHTML = warnBox('Tulis pesannya dulu.'); return false; }
+        if (!daftar.length) { hs.innerHTML = warnBox('Pilih penerima dulu (per kelas atau per nama).'); return false; }
+        return true;
+      }
+      function kirimOtomatis(daftar){
+        if (!cekSiap(daftar)) return;
+        if (!confirm('Kirim pesan ini ke ' + daftar.length + ' nomor WA orang tua santri lewat ' + (D.lewat || 'Fonnte') + '?')) return;
+        var hs = document.getElementById('blHasil'), btn = document.getElementById('blFonnte'), i = 0, ok = 0, gagal = [], teks = pesan;
+        btn.disabled = true; document.getElementById('blPribadi').disabled = true;
+        function lanjut(){
+          if (i >= daftar.length) {
+            btn.disabled = false; document.getElementById('blPribadi').disabled = false;
+            hs.innerHTML = '<div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:10px;padding:10px;margin-top:10px;font-size:13px"><b>Selesai.</b> Terkirim ' + ok + ' dari ' + daftar.length + ' nomor.' +
+              (gagal.length ? '<div style="color:#b91c1c;margin-top:6px">Gagal ' + gagal.length + ':<br>' + gagal.map(function(g){ return esc(g.nama + ' (+' + g.no + ')') + ' &ndash; ' + esc(g.error || 'gagal'); }).join('<br>') + '</div>' : '') + '</div>';
+            return;
+          }
+          var paket = daftar.slice(i, i + 20);
+          hs.innerHTML = '<div style="margin-top:10px;font-size:13px">Mengirim ' + Math.min(i + paket.length, daftar.length) + ' / ' + daftar.length + '...<div style="height:8px;background:#e2e8f0;border-radius:6px;margin-top:6px"><div style="height:8px;border-radius:6px;background:#0f766e;width:' + Math.round(i / daftar.length * 100) + '%"></div></div></div>';
+          apiPrm('blastKirim', {pesan: teks, tujuan: paket}).then(function(r){
+            if (!r || !r.ok) { paket.forEach(function(p){ gagal.push({no: p.no, nama: p.nama, error: (r && r.error) || 'gagal'}); }); }
+            else (r.data.hasil || []).forEach(function(h, j){ if (h.ok) ok++; else gagal.push({no: paket[j].no, nama: paket[j].nama, error: h.error}); });
+            i += paket.length; lanjut();
+          }).catch(function(e){ paket.forEach(function(p){ gagal.push({no: p.no, nama: p.nama, error: e.message}); }); i += paket.length; lanjut(); });
+        }
+        lanjut();
+      }
+      function kirimPribadi(daftar){
+        if (!cekSiap(daftar)) return;
+        antre = {daftar: daftar, teks: pesan, sudah: {}};
+        tampilAntre();
+      }
+      function tampilAntre(){
+        var hs = document.getElementById('blHasil'); if (!hs || !antre) return;
+        var sisa = antre.daftar.filter(function(p){ return !antre.sudah[p.no]; }), brk = sisa[0];
+        hs.innerHTML = '<div style="border:1px solid #bbf7d0;border-radius:12px;padding:12px;margin-top:12px"><b>Kirim lewat WA sendiri</b> &middot; ' + (antre.daftar.length - sisa.length) + ' / ' + antre.daftar.length + ' dibuka' +
+          (brk ? '<div style="margin:10px 0"><a class="kwaBtn" id="blBerikut" style="padding:10px 18px;font-size:14px" href="' + esc(kwaLink(brk.no, kwaTeks(antre.teks, brk.nama, brk.kelas))) + '" target="_blank" rel="noopener">&#128172; Buka WA berikutnya: ' + esc(brk.nama) + '</a></div>' : '<p style="color:#166534;margin:8px 0">Semua penerima sudah dibuka. Alhamdulillah.</p>') +
+          '<div style="max-height:220px;overflow:auto;font-size:12.5px">' + antre.daftar.map(function(p){
+            return '<div class="kwaBaris" style="padding:5px 2px"><span>' + (antre.sudah[p.no] ? '&#9989; ' : '') + esc(p.nama) + ' <span class="muted">+' + esc(p.no) + '</span></span><a class="kwaBtn blSatu" data-no="' + esc(p.no) + '" href="' + esc(kwaLink(p.no, kwaTeks(antre.teks, p.nama, p.kelas))) + '" target="_blank" rel="noopener">WA</a></div>'; }).join('') + '</div>' +
+          '<button class="small secondary" id="blTutupAntre" style="margin-top:8px">Selesai / tutup daftar</button></div>';
+        var tandai = function(no){ setTimeout(function(){ antre.sudah[no] = true; tampilAntre(); }, 300); };
+        var b = document.getElementById('blBerikut'); if (b) b.onclick = function(){ tandai(brk.no); };
+        hs.querySelectorAll('.blSatu').forEach(function(a){ a.onclick = function(){ tandai(a.dataset.no); }; });
+        document.getElementById('blTutupAntre').onclick = function(){ antre = null; hs.innerHTML = ''; };
+      }
+      gambar();
+    }).catch(function(e){ c.innerHTML = '<div class="card">' + judul + errBox(e.message) + '</div>'; });
+  }
+
   // ===== MUTABA'AH LIBURAN =====
   // Orang tua mengisi laporan ibadah harian ananda selama libur; ustadz melihat rekap per kelas.
   var MTB_SHALAT = [['subuh','Subuh'],['dzuhur','Dzuhur'],['ashar','Ashar'],['maghrib','Maghrib'],['isya',"Isya'"]];
@@ -10610,7 +10780,7 @@
       santri:   'mutabaah santrisaya wk_santri catatpelanggaran pelanggaran wk_pelanggaran perizinan laporansantri wk_laporan tugasharian kelolatugas rekaptugas rekapsantri kartusantri',
       keuangan: 'terimabayar konfirmasitf kwitansi kwitansijasa transaksi bku laporan laporanresmi pendapatan anggaran pengajuandana persetujuankeu spp tarif kategori wk_kas',
       kantin:   'barangkantin persetujuansaldo persetujuan tambahsaldo tarikkasir tarikpemilik riwayatmutasi kartupegawai pengaturankasir kasir barang riwayat omzet saldo riwsaldo pengaturan',
-      surat:    'persuratan kotaksurat notifpush slide websitebuilder ppdb',
+      surat:    'kontakwa blastwa persuratan kotaksurat notifpush slide websitebuilder ppdb',
       master:   'tahun rombel halaqoh santri mutasi data gantinisn spreadsheet',
       sistem:   'tampilan pengaturanwali pengaturanwa otomatis logaktivitas diagnostikdata',
       akun:     'profilsaya kartubelanja'
@@ -10813,6 +10983,7 @@
       {key:'cbt', label:'CBT Ujian Online', icon:'&#128187;'},
       {key:'rekapsantriguru', label:'Rekap Per Santri', icon:'&#128209;'},
       {key:'mutabaah', label:"Mutaba'ah Liburan", icon:'&#127769;'},
+      {key:'kontakwa', label:'Kontak WA Santri', icon:'&#128222;'}, {key:'blastwa', label:'Pesan Blast WA', icon:'&#128226;'},
       {key:'pelanggaran', label:'Catat Pelanggaran', icon:'&#9888;&#65039;'},
       {key:'modulajar', label:'Modul Ajar & RPP', icon:'&#128218;'},
       {key:'riwayatjurnal', label:'Riwayat Jurnal', icon:'&#128221;'},
@@ -10825,7 +10996,7 @@
       jadwal:guruJadwal, jammengajar:guruJamMengajar, izinsaya:guruIzinSaya, riwayatabsen:guruRiwayat, rekapabsen:guruRekapAbsensi,
       hafalan:guruIsiHafalan, alquran:function(){ halAlQuran(); }, riwayathafalan:guruRiwayatHafalan, progresshafalan:function(){ renderRekapProgressHafalan({pengampu:STATE.user.nama}); }, rekaphafalanbulan:halamanRekapHafalanBulanan, kotaksurat:halamanPersuratan, persuratan:halamanPersuratan,
       inputnilai:guruInputNilai, riwayatnilai:guruRiwayatNilai, rekapnilai:guruRekapNilaiRapor, materirapor:halMateriRaporGuru, ujiantahfidz:halUjianTahfidz, rekaptahfidz:halRekapNilaiTahfidz, cbt:halCbt, rekapsantriguru:guruRekapPerSantri,
-      pelanggaran:guruCatatPelanggaran, santrisaya:guruSantriSaya, profilsaya:guruProfilSaya, kartubelanja:halKartuBelanjaSaya, mutabaah:halMutabaah,
+      pelanggaran:guruCatatPelanggaran, santrisaya:guruSantriSaya, profilsaya:guruProfilSaya, kartubelanja:halKartuBelanjaSaya, mutabaah:halMutabaah, kontakwa:halKontakWa, blastwa:halBlastWa,
       modulajar:guruModulAjar, riwayatjurnal:guruRiwayatJurnal, sop:guruSOP
     };
     activeKey = activeKey && map[activeKey] ? activeKey : 'jadwal';
@@ -15890,10 +16061,11 @@
       {key:'persetujuan',  label:'Persetujuan Saldo',     icon:'&#9989;'},
       {key:'pengaturan',   label:'Pengaturan Kantin',     icon:'&#9881;&#65039;'},
       {key:'tarif',        label:'Kelola Tarif',          icon:'&#128204;'},
-      {key:'kategori',     label:'Kelola Kategori',       icon:'&#127991;'}
+      {key:'kategori',     label:'Kelola Kategori',       icon:'&#127991;'},
+      {key:'kontakwa', label:'Kontak WA Santri', icon:'&#128222;'}, {key:'blastwa', label:'Pesan Blast WA', icon:'&#128226;'}
     ];
     var map = {
-      dasbor:bendDasbor, transaksi:bendTransaksi,
+      dasbor:bendDasbor, transaksi:bendTransaksi, kontakwa:halKontakWa, blastwa:halBlastWa,
       tambahsaldo:bendTambahSaldoSantri,
       tarikkasir:bendTarikSaldoSantri, tarikpemilik:tarikSaldoPemilikManual, kartupegawai:bendKartuPegawai, kartubelanja:halKartuBelanjaSaya,
       riwayatmutasi:bendRiwayatMutasiSaldo,
@@ -19910,9 +20082,10 @@
       {key:'ujiantahfidz', label:'Ujian Tahfidz', icon:'&#128214;'},
       {key:'rekaptahfidz', label:'Rekap Nilai Tahfidz', icon:'&#128202;'},
       {key:'cbt', label:'CBT Ujian Online', icon:'&#128187;'},
-      {key:'mutabaah', label:"Mutaba'ah Liburan", icon:'&#127769;'}
+      {key:'mutabaah', label:"Mutaba'ah Liburan", icon:'&#127769;'},
+      {key:'kontakwa', label:'Kontak WA Santri', icon:'&#128222;'}, {key:'blastwa', label:'Pesan Blast WA', icon:'&#128226;'}
     ];
-    var map = {ringkasan:adminRingkasan, mutabaah:halMutabaah, tahun:adminTahunAjaran, rombel:adminRombel, halaqoh:adminHalaqoh, santri:adminDataSantri, mutasi:adminMutasiSantri, pengaturankasir:adminPengaturanKasir,
+    var map = {ringkasan:adminRingkasan, mutabaah:halMutabaah, kontakwa:halKontakWa, blastwa:halBlastWa, tahun:adminTahunAjaran, rombel:adminRombel, halaqoh:adminHalaqoh, santri:adminDataSantri, mutasi:adminMutasiSantri, pengaturankasir:adminPengaturanKasir,
       data:adminDataMaster, pengganti:adminPenggantian, cetakjadwal:halCetakJadwal, rekapguru:adminRekapGuru, rekapsantri:adminRekapSantri, rekaphafalanbulan:halamanRekapHafalanBulanan, rapor:adminRaporSantri,
       catatpelanggaran:function(){ renderFormCatatPelanggaran('da-content'); }, pelanggaran:adminKelolaPelanggaran,
       slide:adminSlide, websitebuilder:adminWebsiteBuilder, persuratan:halamanPersuratan, notifpush:adminNotifikasiPush,
