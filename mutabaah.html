@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f766e">
+<title>Mutaba'ah Liburan Santri</title>
+<link rel="icon" href="/favicon-32.png">
+<style>
+  :root{--hijau:#0f766e;--hijau2:#115e59;--muda:#ecfdf5;--garis:#e2e8f0;--teks:#0f172a;--abu:#64748b;--merah:#b91c1c}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:#f1f5f9;color:var(--teks);-webkit-tap-highlight-color:transparent}
+  .kepala{background:linear-gradient(135deg,var(--hijau),var(--hijau2));color:#fff;padding:18px 16px 54px}
+  .kepala h1{margin:0;font-size:19px}.kepala p{margin:4px 0 0;font-size:13px;opacity:.85}
+  .isi{max-width:640px;margin:-40px auto 0;padding:0 12px 110px}
+  .kartu{background:#fff;border-radius:16px;box-shadow:0 4px 16px rgba(15,23,42,.06);padding:14px;margin-bottom:12px}
+  label.j{display:block;font-weight:700;font-size:14px;margin-bottom:6px}
+  input[type=text],input[type=number],textarea{width:100%;font:inherit;font-size:16px;padding:11px 12px;border:1px solid #cbd5e1;border-radius:12px;background:#fff;color:var(--teks)}
+  input:focus,textarea:focus{outline:2px solid #99f6e4;border-color:var(--hijau)}
+  .saran{border:1px solid var(--garis);border-radius:12px;margin-top:6px;overflow:hidden;max-height:320px;overflow-y:auto}
+  .saran button{display:flex;justify-content:space-between;gap:10px;width:100%;text-align:left;border:0;border-bottom:1px solid #f1f5f9;background:#fff;padding:11px 12px;font:inherit;font-size:15px;cursor:pointer;color:var(--teks)}
+  .saran button:active,.saran button:hover{background:var(--muda)}
+  .saran small{color:var(--abu);white-space:nowrap}
+  .terpilih{display:flex;justify-content:space-between;align-items:center;gap:8px}
+  .terpilih b{font-size:16px}.ganti{border:1px solid #cbd5e1;background:#fff;border-radius:999px;padding:6px 12px;font:inherit;font-size:13px;cursor:pointer}
+  .skor{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .skor div{background:var(--muda);border-radius:14px;padding:12px;text-align:center}
+  .skor b{display:block;font-size:28px;color:#065f46;line-height:1.1}.skor span{font-size:12px;color:#065f46}
+  .info{font-size:12.5px;color:var(--abu);margin:8px 0 0;text-align:center}
+  .tgl{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}
+  .tgl button{flex:0 0 auto;border-radius:12px;padding:7px 11px;font:inherit;font-size:12.5px;border:2px solid var(--garis);background:#fff;cursor:pointer;color:var(--teks)}
+  .tgl button.ada{background:#d1fae5}.tgl button.on{border-color:var(--hijau);font-weight:700}
+  .grup h3{margin:0 0 8px;font-size:14.5px}
+  .item{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 0;border-top:1px solid #f1f5f9;flex-wrap:wrap}
+  .item:first-of-type{border-top:0}
+  .nm{font-size:14px;flex:1;min-width:120px}.nm em{color:var(--merah);font-style:normal}
+  .pt{font-size:12px;font-weight:700;color:var(--hijau);min-width:48px;text-align:right}
+  .ops{display:flex;gap:5px;flex-wrap:wrap}
+  .op{border-radius:999px;padding:7px 12px;font:inherit;font-size:13px;border:1px solid #cbd5e1;background:#fff;cursor:pointer;color:#334155}
+  .op.on{background:var(--hijau);color:#fff;border-color:var(--hijau)}.op.on.nol{background:#fee2e2;color:#991b1b;border-color:#fca5a5}
+  .cek{display:flex;align-items:center;gap:10px;cursor:pointer;font-size:14px;flex:1}
+  .cek input{width:22px;height:22px;accent-color:var(--hijau)}
+  .angka{display:flex;align-items:center;gap:6px}.angka input{width:84px;text-align:center}
+  .angka span{font-size:12.5px;color:var(--abu)}
+  .bawah{position:fixed;left:0;right:0;bottom:0;background:#fff;box-shadow:0 -4px 16px rgba(15,23,42,.08);padding:10px 12px calc(10px + env(safe-area-inset-bottom))}
+  .bawah button{display:block;width:100%;max-width:640px;margin:0 auto;border:0;border-radius:14px;background:var(--hijau);color:#fff;font:inherit;font-size:16px;font-weight:700;padding:14px;cursor:pointer}
+  .bawah button:disabled{opacity:.6}
+  .pesan{border-radius:12px;padding:10px 12px;font-size:13.5px;margin-bottom:12px}
+  .pesan.ok{background:#f0fdf4;border:1px solid #bbf7d0;color:#166534}.pesan.err{background:#fef2f2;border:1px solid #fecaca;color:var(--merah)}
+  .pesan.warn{background:#fffbeb;border:1px solid #fde68a;color:#92400e}
+  .tutup{opacity:.55;pointer-events:none}
+  .muat{text-align:center;color:var(--abu);padding:20px}
+</style>
+</head>
+<body>
+<div class="kepala"><h1 id="judul">&#127769; Mutaba'ah Liburan</h1><p id="masa">Memuat...</p></div>
+<div class="isi" id="isi"><div class="kartu muat">Memuat data...</div></div>
+<div class="bawah" id="bawah" style="display:none"><button id="simpan">Simpan</button></div>
+<script src="/config.js"></script>
+<script>
+(function(){
+  var URL_SERVER = (window.WASIAT_CONFIG || {}).webAppUrl || '';
+  var BLN = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'], HR = ['Ahad','Senin','Selasa','Rabu','Kamis',"Jum'at",'Sabtu'];
+  var D = null, S = null, pilihTgl = '', nilai = {}, el = document.getElementById('isi');
+  function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+  function tgl(ymd, panjang){ var p = String(ymd).split('-').map(Number), d = new Date(p[0], p[1]-1, p[2]); return panjang ? HR[d.getDay()] + ', ' + p[2] + ' ' + BLN[p[1]-1] + ' ' + p[0] : ['Ahd','Sen','Sel','Rab','Kam','Jum','Sab'][d.getDay()] + ' ' + p[2] + ' ' + BLN[p[1]-1]; }
+  function geser(ymd, n){ var p = String(ymd).split('-').map(Number), d = new Date(p[0], p[1]-1, p[2]+n); return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); }
+  function bulat(x){ return Math.round(x * 10) / 10; }
+  function api(action, payload){
+    return fetch(URL_SERVER, {method:'POST', body: JSON.stringify({modul:'premium', action: action, payload: payload || {}})})
+      .then(function(r){ return r.json(); })
+      .then(function(j){ if (!j || !j.ok) throw new Error((j && j.error) || 'Gagal terhubung ke server.'); return j.data; });
+  }
+  function itemSaya(){ return (D.atur.item || []).filter(function(it){ return it.aktif !== false && (it.untuk === 'semua' || !it.untuk || it.untuk === S.jk); }); }
+  function poinItem(it, v){
+    if (v == null || v === '' || v === false) return 0;
+    if (it.jenis === 'centang') return it.poin || 0;
+    if (it.jenis === 'pilihan') { var o = (it.opsi || []).filter(function(x){ return x.k === v; })[0]; return o ? o.poin : 0; }
+    if (it.jenis === 'angka') { var p = (Number(v) || 0) * (it.poin || 0); return it.maks ? Math.min(it.maks, p) : p; }
+    return 0;
+  }
+  function poinHari(){ var t = 0; itemSaya().forEach(function(it){ t += poinItem(it, nilai[it.id]); }); return bulat(t); }
+  function pesan(jenis, teks){ return '<div class="pesan ' + jenis + '">' + teks + '</div>'; }
+
+  // ---------- 1. pilih nama santri (pencarian otomatis) ----------
+  function layarCari(info){
+    document.getElementById('bawah').style.display = 'none';
+    el.innerHTML = (info || '') + '<div class="kartu"><label class="j" for="cari">Nama santri</label>' +
+      '<input type="text" id="cari" placeholder="Ketik beberapa huruf nama ananda..." autocomplete="off" autocapitalize="words">' +
+      '<div class="saran" id="saran" style="display:none"></div>' +
+      '<p class="info" style="text-align:left">Ketik minimal 2 huruf, lalu ketuk nama ananda.</p></div>';
+    var c = document.getElementById('cari'), sr = document.getElementById('saran');
+    c.oninput = function(){
+      var q = c.value.trim().toLowerCase();
+      if (q.length < 2) { sr.style.display = 'none'; return; }
+      var kata = q.split(/\s+/);
+      var hasil = D.santri.filter(function(s){ var n = s.nama.toLowerCase(); return kata.every(function(k){ return n.indexOf(k) >= 0; }); })
+        .sort(function(a, b){ return (a.nama.toLowerCase().indexOf(q) === 0 ? 0 : 1) - (b.nama.toLowerCase().indexOf(q) === 0 ? 0 : 1); }).slice(0, 12);
+      sr.style.display = 'block';
+      sr.innerHTML = hasil.length ? hasil.map(function(s){ return '<button type="button" data-id="' + esc(s.id) + '"><span>' + esc(s.nama) + '</span><small>' + esc(s.kelas) + '</small></button>'; }).join('')
+        : '<div style="padding:12px;color:#64748b;font-size:14px">Nama tidak ditemukan. Coba ketik dengan ejaan lain.</div>';
+      sr.querySelectorAll('button').forEach(function(b){ b.onclick = function(){ pilihSantri(b.dataset.id); }; });
+    };
+    c.focus();
+  }
+  function pilihSantri(id){
+    el.innerHTML = '<div class="kartu muat">Memuat data ananda...</div>';
+    api('mutabaahPublikAmbil', {id: id}).then(function(x){
+      S = x; try { localStorage.setItem('mtb-santri', id); } catch(e){}
+      var boleh = D.tanggal.filter(function(t){ return t <= x.hariIni && t >= geser(x.hariIni, -3); });
+      pilihTgl = boleh.indexOf(x.hariIni) >= 0 ? x.hariIni : (boleh[boleh.length - 1] || '');
+      muatNilai(); layarForm();
+    }).catch(function(e){ try { localStorage.removeItem('mtb-santri'); } catch(er){} layarCari(pesan('err', esc(e.message))); });
+  }
+  function muatNilai(){ nilai = JSON.parse(JSON.stringify((S.isian || {})[pilihTgl] || {})); }
+
+  // ---------- 2. formulir ibadah ----------
+  function layarForm(info){
+    var hari = S.hariIni, kunci = !pilihTgl;
+    var tampil = D.tanggal.filter(function(t){ return t <= hari; });
+    var h = (info || '') + '<div class="kartu"><div class="terpilih"><div><b>' + esc(S.nama) + '</b><div style="font-size:12.5px;color:#64748b">' + esc(S.kelas) + '</div></div><button class="ganti" id="ganti">Ganti nama</button></div></div>' +
+      '<div class="kartu"><div class="skor"><div><b id="skHari">0</b><span>poin ' + (pilihTgl === hari ? 'hari ini' : esc(tgl(pilihTgl || hari))) + '</span></div><div><b id="skTotal">0</b><span>total perolehan poin</span></div></div>' +
+      '<p class="info" id="skInfo"></p></div>';
+    if (!tampil.length) { el.innerHTML = h + pesan('warn', 'Pengisian dimulai ' + esc(tgl(D.atur.mulai, true)) + ', in syaa Allah.'); hitung(); return; }
+    h += '<div class="kartu"><label class="j">Tanggal</label><div class="tgl">' + tampil.map(function(t){
+      var ada = S.isian && S.isian[t], bisa = t >= geser(hari, -3);
+      return '<button type="button" data-t="' + t + '" class="' + (ada ? 'ada ' : '') + (t === pilihTgl ? 'on' : '') + '"' + (bisa ? '' : ' disabled title="Sudah ditutup"') + '>' + esc(tgl(t)) + (ada ? ' &#10003;' : '') + '</button>'; }).join('') + '</div>' +
+      '<p class="info" style="text-align:left">Isian bisa diubah sampai 3 hari ke belakang.</p></div>';
+    var grup = [], per = {};
+    itemSaya().forEach(function(it){ var g = it.grup || 'Lainnya'; if (!per[g]) { per[g] = []; grup.push(g); } per[g].push(it); });
+    h += '<div id="form"' + (kunci ? ' class="tutup"' : '') + '>' + grup.map(function(g){
+      return '<div class="kartu grup"><h3>' + esc(g) + '</h3>' + per[g].map(barisItem).join('') + '</div>'; }).join('') + '</div>';
+    el.innerHTML = h;
+    var bw = document.getElementById('bawah'); bw.style.display = kunci ? 'none' : 'block';
+    document.getElementById('ganti').onclick = function(){ S = null; try { localStorage.removeItem('mtb-santri'); } catch(e){} layarCari(); };
+    el.querySelectorAll('.tgl button').forEach(function(b){ b.onclick = function(){ if (b.disabled) return; pilihTgl = b.dataset.t; muatNilai(); layarForm(); }; });
+    el.querySelectorAll('.op').forEach(function(b){ b.onclick = function(){
+      var id = b.dataset.i; nilai[id] = nilai[id] === b.dataset.k ? null : b.dataset.k;
+      el.querySelectorAll('.op[data-i="' + id + '"]').forEach(function(x){ x.classList.toggle('on', x.dataset.k === nilai[id]); });
+      hitung(); }; });
+    el.querySelectorAll('.cek input').forEach(function(c){ c.onchange = function(){ nilai[c.dataset.i] = c.checked || null; hitung(); }; });
+    el.querySelectorAll('input[data-angka],textarea[data-teks],input[data-teks]').forEach(function(c){ c.oninput = function(){ nilai[c.dataset.i] = c.value; hitung(); }; });
+    hitung();
+  }
+  function barisItem(it){
+    var v = nilai[it.id], wajib = it.wajib ? ' <em>*</em>' : '';
+    var pt = '<span class="pt" data-pt="' + esc(it.id) + '"></span>';
+    if (it.jenis === 'centang') return '<div class="item"><label class="cek"><input type="checkbox" data-i="' + esc(it.id) + '"' + (v ? ' checked' : '') + '> ' + esc(it.nama) + wajib + '</label>' + pt + '</div>';
+    if (it.jenis === 'pilihan') return '<div class="item"><span class="nm">' + esc(it.nama) + wajib + '</span>' + pt + '<div class="ops" style="width:100%">' + (it.opsi || []).map(function(o){
+      return '<button type="button" class="op' + (v === o.k ? ' on' : '') + (o.poin ? '' : ' nol') + '" data-i="' + esc(it.id) + '" data-k="' + esc(o.k) + '">' + esc(o.label) + '</button>'; }).join('') + '</div></div>';
+    if (it.jenis === 'angka') return '<div class="item"><span class="nm">' + esc(it.nama) + wajib + '<br><small style="color:#64748b">' + (it.poin || 0) + ' poin / ' + esc(it.satuan || 'kali') + (it.maks ? ', maks ' + it.maks : '') + '</small></span>' +
+      '<div class="angka"><input type="number" min="0" inputmode="numeric" data-angka="1" data-i="' + esc(it.id) + '" value="' + esc(v || '') + '"><span>' + esc(it.satuan || '') + '</span></div>' + pt + '</div>';
+    return '<div class="item" style="display:block"><span class="nm">' + esc(it.nama) + wajib + '</span><textarea rows="2" maxlength="300" data-teks="1" data-i="' + esc(it.id) + '" style="margin-top:6px">' + esc(v || '') + '</textarea></div>';
+  }
+  function hitung(){
+    itemSaya().forEach(function(it){ var e = el.querySelector('[data-pt="' + it.id + '"]'); if (e) { var p = poinItem(it, nilai[it.id]); e.textContent = it.jenis === 'teks' ? '' : '+' + bulat(p); e.style.color = p ? '' : '#cbd5e1'; } });
+    var ph = poinHari(), lama = (S.perHari || {})[pilihTgl] || 0, tot = bulat((S.total || 0) - lama + (pilihTgl ? ph : 0));
+    var a = document.getElementById('skHari'), b = document.getElementById('skTotal'), i = document.getElementById('skInfo');
+    if (a) a.textContent = ph; if (b) b.textContent = tot;
+    if (i) i.innerHTML = 'Maksimal ' + (S.maksHari || 0) + ' poin per hari &middot; terisi ' + Object.keys(S.isian || {}).length + ' dari ' + D.tanggal.length + ' hari';
+    var bs = document.getElementById('simpan'); if (bs && !bs.disabled) bs.innerHTML = '&#128190; Simpan &bull; ' + ph + ' poin';
+  }
+  document.getElementById('simpan').onclick = function(){
+    var bs = this, kurang = itemSaya().filter(function(it){ return it.wajib && (nilai[it.id] == null || nilai[it.id] === ''); });
+    if (kurang.length) { window.scrollTo(0, 0); layarForm(pesan('warn', 'Mohon lengkapi: ' + kurang.map(function(it){ return esc(it.nama); }).join(', ') + '.')); return; }
+    bs.disabled = true; bs.textContent = 'Menyimpan...';
+    var v = {}; Object.keys(nilai).forEach(function(k){ if (nilai[k] != null && nilai[k] !== '' && nilai[k] !== false) v[k] = nilai[k]; });
+    api('mutabaahPublikSimpan', {id: S.id, tanggal: pilihTgl, v: v}).then(function(x){
+      bs.disabled = false;
+      var simpanTgl = pilihTgl; S = Object.assign(S, x); muatNilai(); window.scrollTo(0, 0);
+      layarForm(pesan('ok', 'Jazaakumullahu khairan &#127807; Laporan ' + esc(tgl(simpanTgl, true)) + ' tersimpan: <b>' + x.poinHari + ' poin</b>. Total perolehan ananda: <b>' + x.total + ' poin</b>.'));
+    }).catch(function(e){ bs.disabled = false; hitung(); window.scrollTo(0, 0); layarForm(pesan('err', esc(e.message))); });
+  };
+
+  // ---------- mulai ----------
+  if (!URL_SERVER) { el.innerHTML = pesan('err', 'Alamat server belum diatur.'); return; }
+  api('mutabaahPublikDaftar').then(function(d){
+    D = d; var A = d.atur;
+    document.getElementById('judul').innerHTML = '&#127769; ' + esc(A.judul);
+    if (!A.aktif || !d.tanggal.length) { document.getElementById('masa').textContent = ''; el.innerHTML = '<div class="kartu">' + pesan('warn', "Saat ini belum ada program Mutaba'ah Liburan.") + '</div>'; return; }
+    document.getElementById('masa').textContent = tgl(A.mulai, true) + ' \u2013 ' + tgl(A.selesai, true);
+    var q = new URLSearchParams(location.search), id = q.get('s');
+    if (!id) { try { id = localStorage.getItem('mtb-santri'); } catch(e){} }
+    if (id && d.santri.some(function(s){ return s.id === id; })) pilihSantri(id); else layarCari();
+  }).catch(function(e){ el.innerHTML = '<div class="kartu">' + pesan('err', esc(e.message)) + '</div>'; });
+})();
+</script>
+</body>
+</html>
