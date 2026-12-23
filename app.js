@@ -328,7 +328,7 @@
   // MEMASTIKAN versi mana yang sedang berjalan di HP -- bukan menebak. Kalau angka
   // ini tidak berubah setelah upload, berarti berkasnya belum sampai atau browser
   // masih memakai salinan lama.
-  var VERSI_APP = '2026.12.22-a';
+  var VERSI_APP = '2026.12.23-a';
   var root = document.getElementById('absensi-app');
   var STATE = { user: null, pengaturan: {NamaPesantren:'Pondok Pesantren', LogoURL:'', WarnaTema:'#0d9488'} };
 
@@ -7551,23 +7551,18 @@
         '<div class="grid2"><div><label>Mulai libur</label><input type="date" id="mtbMulai" value="' + esc(A.mulai) + '"></div><div><label>Selesai libur</label><input type="date" id="mtbSelesai" value="' + esc(A.selesai) + '"></div>' +
         '<div><label>Judul</label><input id="mtbJudul" value="' + esc(A.judul) + '"></div><div><label>Link formulir orang tua</label><div style="display:flex;gap:6px"><input id="mtbLink" readonly value="' + esc(A.urlForm || '') + '"><button class="small secondary" id="mtbSalin" type="button">Salin</button></div></div></div>' +
         '<h4 style="margin:14px 0 6px">&#128226; Pesan ke grup WA (lewat Fonnte)</h4>' +
-        '<p class="muted" style="font-size:12px;margin:0 0 6px">Berisi ajakan mengisi + link formulir, peringkat sementara putra/putri, dan daftar santri yang belum mengisi. Nomor WA pondok (Fonnte) harus sudah menjadi anggota grup.</p>' +
-        '<div class="grid2"><div><label>Jam kirim ke grup (pisahkan koma)</label><input id="mtbJamGrup" value="' + esc((A.jamPengingat || []).join(', ')) + '" placeholder="6, 12, 20"></div>' +
-        '<div><label>Jumlah peringkat ditampilkan di pesan</label><input type="number" id="mtbTopN" min="0" max="50" value="' + esc(A.topN) + '"></div></div>' +
+        '<p class="muted" style="font-size:12px;margin:0 0 6px">Berisi ajakan mengisi + link formulir, nama santri yang sudah mengisi (per putra/putri &amp; kelas), dan ucapan terima kasih. Nilai dan peringkat tidak ditampilkan di grup. Nomor WA pondok (Fonnte) harus sudah menjadi anggota grup.</p>' +
+        '<div class="grid2"><div><label>Jam kirim ke grup (pisahkan koma)</label><input id="mtbJamGrup" value="' + esc((A.jamPengingat || []).join(', ')) + '" placeholder="6, 12, 20"></div><div></div></div>' +
         '<div id="mtbTujuan" style="margin:8px 0"></div>' +
         '<div style="display:flex;gap:6px;flex-wrap:wrap"><button class="small secondary" type="button" id="mtbAmbilGrup">&#128101; Pilih grup dari Fonnte</button><button class="small secondary" type="button" id="mtbTambahManual">+ Tujuan manual (ID grup / nomor)</button></div>' +
         '<div id="mtbGrupList"></div>' +
-        '<h4 style="margin:14px 0 6px">&#128241; Pengingat pribadi ke orang tua</h4>' +
-        '<div class="grid2"><div><label style="display:flex;gap:8px;align-items:center;margin-top:22px"><input type="checkbox" id="mtbWa" style="width:auto"' + (A.pengingat ? ' checked' : '') + '> Kirim ke orang tua yang belum mengisi</label></div>' +
-        '<div><label>Mulai pukul</label><input type="number" id="mtbJam" min="5" max="22" value="' + esc(A.jam) + '"></div></div>' +
-        '<label>Pesan tambahan (opsional, ikut di semua pesan)</label><textarea id="mtbTambah" rows="2" maxlength="300">' + esc(A.pesanTambahan || '') + '</textarea>' +
+        '<label style="margin-top:10px">Pesan tambahan (opsional, ikut di pesan grup)</label><textarea id="mtbTambah" rows="2" maxlength="300">' + esc(A.pesanTambahan || '') + '</textarea>' +
         '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px"><button class="small" id="mtbSimpanAtur" type="button">&#128190; Simpan pengaturan</button>' +
         '<button class="small secondary" id="mtbContoh" type="button">&#128065;&#65039; Lihat contoh pesan grup</button>' +
-        '<button class="small secondary" id="mtbKirimGrup" type="button">&#128226; Kirim ke grup sekarang</button>' +
-        '<button class="small secondary" id="mtbKirim" type="button">&#128232; Pengingat pribadi sekarang</button></div>' +
+        '<button class="small secondary" id="mtbKirimGrup" type="button">&#128226; Kirim ke grup sekarang</button></div>' +
         '<p class="muted" style="font-size:12px;margin:6px 0 0">Berjalan otomatis lewat pemicu Otomatisasi &amp; Pengingat (tiap 5 menit).' +
         (hasilSlot ? '<br>Grup hari ini &ndash; ' + hasilSlot : '') +
-        (st.tgl ? '<br>Pengingat pribadi ' + esc(mtbTgl(st.tgl, true)) + ': terkirim ' + (st.terkirim || 0) + ', gagal ' + (st.gagal || 0) + (st.sisa ? ', sisa ' + st.sisa : '') + (st.dilewati ? ' (jenis pesan ini dimatikan di Pengaturan WhatsApp)' : '') + '.' : '') + '</p>' +
+        '</p>' +
         '<div id="mtbAturPesan"></div></details>' +
         '<details style="margin:10px 0" id="mtbDetItem"' + (ubahItem ? ' open' : '') + '><summary style="cursor:pointer;font-weight:700">&#9989; Item ibadah &amp; poin (' + item.filter(function(it){ return it.aktif !== false; }).length + ' aktif)</summary><div id="mtbItem"></div></details>';
     }
@@ -7651,7 +7646,7 @@
     function kumpulAtur(){
       var g = function(id){ return document.getElementById(id); };
       return {aktif: g('mtbAktif').checked, mulai: g('mtbMulai').value, selesai: g('mtbSelesai').value, judul: g('mtbJudul').value,
-        jamPengingat: g('mtbJamGrup').value, topN: g('mtbTopN').value, tujuan: tujuan, jam: g('mtbJam').value, pengingat: g('mtbWa').checked,
+        jamPengingat: g('mtbJamGrup').value, topN: D.atur.topN, tujuan: tujuan, jam: D.atur.jam, pengingat: false,
         pesanTambahan: g('mtbTambah').value, item: item};
     }
     function simpanAtur(ps){
@@ -7705,15 +7700,6 @@
         var k = this; k.disabled = true; ps.innerHTML = '<p class="muted">Mengirim...</p>';
         apiPrm('mutabaahKirimGrupSekarang', {}).then(function(r){ k.disabled = false;
           ps.innerHTML = (!r || !r.ok) ? errBox((r && r.error) || 'Gagal.') : warnBox(r.data.map(function(h){ return (h.ok ? '\u2713 ' : '\u2717 ') + h.target + (h.error ? ' (' + h.error + ')' : ''); }).join(' \u2022 ')); });
-      };
-      document.getElementById('mtbKirim').onclick = function(){
-        if (!confirm('Kirim pengingat WA sekarang ke orang tua yang belum mengisi laporan hari ini? (maksimal 40 nomor per tekan)')) return;
-        var k = this; k.disabled = true; ps.innerHTML = '<p class="muted">Mengirim...</p>';
-        apiPrm('mutabaahKirimSekarang', {}).then(function(r){
-          k.disabled = false;
-          if (!r || !r.ok) { ps.innerHTML = errBox((r && r.error) || 'Gagal mengirim.'); return; }
-          var x = r.data; ps.innerHTML = warnBox(x.dilewati ? 'Jenis pesan ini dimatikan di Pengaturan WhatsApp.' : 'Terkirim ' + x.terkirim + ', gagal ' + x.gagal + (x.sisa ? ', sisa ' + x.sisa + ' nomor (tekan lagi untuk melanjutkan)' : '') + (x.galat ? '. Galat: ' + x.galat : '') + '.');
-        });
       };
     }
     function warna(p, mx){ if (!mx) return '#bbf7d0'; var r = p / mx; return r >= 0.8 ? '#86efac' : (r >= 0.6 ? '#bbf7d0' : (r >= 0.4 ? '#fde68a' : '#fecaca')); }
