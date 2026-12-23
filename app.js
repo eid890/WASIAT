@@ -328,7 +328,7 @@
   // MEMASTIKAN versi mana yang sedang berjalan di HP -- bukan menebak. Kalau angka
   // ini tidak berubah setelah upload, berarti berkasnya belum sampai atau browser
   // masih memakai salinan lama.
-  var VERSI_APP = '2026.12.23-a';
+  var VERSI_APP = '2026.12.23-c';
   var root = document.getElementById('absensi-app');
   var STATE = { user: null, pengaturan: {NamaPesantren:'Pondok Pesantren', LogoURL:'', WarnaTema:'#0d9488'} };
 
@@ -2788,7 +2788,7 @@
         '<span class="bv-slide-hitung"></span>' +
         (galeri.length > 1 ? '<button class="bv-slide-panah kiri" type="button" aria-label="Sebelumnya">&#8249;</button><button class="bv-slide-panah kanan" type="button" aria-label="Berikutnya">&#8250;</button>' : '') +
       '</div>' +
-      '<div class="bv-galeri-aksi reveal"><button class="bv-cta" type="button" id="bvBukaAlbum">&#128193; Lihat Semua Album</button>' +
+      '<div class="bv-galeri-aksi reveal"><button class="bv-cta" type="button" id="bvBukaAlbum">Lihat semua album</button>' +
         '<small>'+albumList.length+' album · '+galeri.length+' foto</small></div>';
     var slide = wrap.querySelector('#bvSlide');
     var imgs = slide.querySelectorAll('.bv-slide-layar img');
@@ -2826,6 +2826,28 @@
     wrap.querySelector('#bvBukaAlbum').onclick = function(){ bukaHalamanAlbum(albumList); };
   }
 
+  // Ikon garis seragam untuk halaman depan (gaya Lucide, 24x24, garis 1.8)
+  var BV_IKON = {
+    surel: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>',
+    lokasi: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>',
+    jam: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+    buku: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5V5a2 2 0 0 1 2-2h14v16H6a2 2 0 0 0-2 2z"/><path d="M4 21a2 2 0 0 0 2 2h14v-4"/></svg>',
+    tasbih: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="4.5" r="1.6"/><circle cx="17.3" cy="6.7" r="1.6"/><circle cx="19.5" cy="12" r="1.6"/><circle cx="17.3" cy="17.3" r="1.6"/><circle cx="6.7" cy="6.7" r="1.6"/><circle cx="4.5" cy="12" r="1.6"/><circle cx="6.7" cy="17.3" r="1.6"/><path d="M12 18v4"/></svg>',
+    galeri: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></svg>'
+  };
+  // Nomor telepon untuk ditampilkan: 6285166665597 -> +62 851-6666-5597
+  function bvFormatTelp(no){
+    var d = String(no || '').replace(/\D/g, ''); if (!d) return String(no || '');
+    if (d.charAt(0) === '0') d = '62' + d.slice(1);
+    if (d.indexOf('62') !== 0 || d.length < 10) return String(no);
+    var s = d.slice(2); return '+62 ' + s.slice(0, 3) + '-' + s.slice(3, 7) + (s.length > 7 ? '-' + s.slice(7) : '');
+  }
+  // Misi diketik per baris (kadang diawali simbol/nomor) -> daftar bernomor yang rapi
+  function bvDaftarMisi(teks){
+    var baris = String(teks || '').split(/\n+/).map(function(b){ return b.replace(/^[\s\u2261-\u2263\u2630\u2022\u25CF\u25AA\-\*\u00B7\d.)]+/, '').trim(); }).filter(Boolean);
+    if (baris.length < 2) return '<p>' + esc(teks || '-') + '</p>';
+    return '<ol class="bv-misi">' + baris.map(function(b){ return '<li>' + esc(b) + '</li>'; }).join('') + '</ol>';
+  }
   function showBeranda(bukaLoginOtomatis, errMsg){
     // pastikan sisa lapisan galeri/detail sebelumnya tidak mengunci gulir halaman
     _lapisanBeranda = []; try { document.body.style.overflow = ''; document.body.classList.remove('bv-lapis-buka'); } catch(e){}
@@ -2847,21 +2869,21 @@
     var pitaNama = esc(String(p.NamaPesantren||'').toUpperCase());
     var pita = Array(12).fill(pitaNama).join('<i>&#9679;</i>');
     var jamLayanan = String(p.JamLayananInfo||'').trim();
+    // Satu tombol utama (daftar) + satu tombol sekunder (gulir ke profil pondok)
     var aksiHero = '<div class="bv-aksi">' +
-      '<button class="bv-cta" id="btnHeroCta" type="button">Jelajahi Lebih Lanjut &#8595;</button>' +
       // Formulir SPMB bawaan (halaman /spmb.html, tersambung ke menu PPDB Online)
-      '<a class="bv-cta garis" href="/spmb.html">Daftar Santri Baru</a>' +
-      (DI_APK ? '' : '<a class="bv-cta garis" href="/unduh">&#128241; Aplikasi Android</a>') +
+      '<a class="bv-cta emas" href="/spmb.html">Daftar Santri Baru</a>' +
+      '<button class="bv-cta garis" id="btnHeroCta" type="button">Kenali Pondok</button>' +
       '</div>';
     // Menu ibadah (tautan & ikon sama seperti sebelumnya)
     var menuIbadah = [
-      {judul:'Jadwal Sholat', url:'#jadwal-sholat', jadwal:true, ikon:p.IkonJadwalSholat, cadangan:'&#128332;'}, // dihitung di perangkat (metode Wahdah Islamiyah), lihat jadwal-sholat.js
-      {judul:'Al-Quran', url:'https://quran.ksu.edu.sa/index.php?ui=1&l=en#aya=1_1&m=hafs&qaree=husary&trans=id_indonesian', ikon:p.IkonAlQuran, cadangan:'&#128214;'},
-      {judul:'Dzikir', url:'https://salat.markazsunnah.com/dzikir', ikon:p.IkonDzikir, cadangan:'&#128255;'}
+      {judul:'Jadwal Sholat', url:'#jadwal-sholat', jadwal:true, svg:BV_IKON.jam}, // dihitung di perangkat (metode Wahdah Islamiyah), lihat jadwal-sholat.js
+      {judul:'Al-Quran', url:'https://quran.ksu.edu.sa/index.php?ui=1&l=en#aya=1_1&m=hafs&qaree=husary&trans=id_indonesian', svg:BV_IKON.buku},
+      {judul:'Dzikir', url:'https://salat.markazsunnah.com/dzikir', svg:BV_IKON.tasbih}
     ];
     var tautanIbadah = function(kelas){
       return menuIbadah.map(function(m){
-        return '<a'+(kelas?' class="'+kelas+'"':'')+' href="'+esc(m.url)+'"'+(m.jadwal?' data-buka-jadwal-sholat':' target="_blank" rel="noopener"')+'><span class="ik">'+(m.ikon?('<img src="'+esc(m.ikon)+'" alt="">'):m.cadangan)+'</span>'+esc(m.judul)+'</a>';
+        return '<a'+(kelas?' class="'+kelas+'"':'')+' href="'+esc(m.url)+'"'+(m.jadwal?' data-buka-jadwal-sholat':' target="_blank" rel="noopener"')+'><span class="ik">'+m.svg+'</span>'+esc(m.judul)+'</a>';
       }).join('');
     };
     var pesanWA = function(topik){
@@ -2878,9 +2900,10 @@
         '<div class="bv-links">' +
           '<a class="bv-tautan" id="navTentang">Tentang</a><a class="bv-tautan" id="navProgram">Program</a><a class="bv-tautan" id="navPPDB">PPDB</a><a class="bv-tautan" id="navBerita">Berita</a><a class="bv-tautan" id="navKontak">Kontak</a>' +
           '<div class="bv-tombol-baris">' +
-            '<a class="bv-btn garis" href="jam-sholat/" target="_blank" rel="noopener">&#128992; Jam Sholat</a>' +
-            '<button class="bv-btn emas" id="btnBukaKantin" type="button">&#128717; Kantin</button>' +
-            '<a class="bv-btn garis" href="https://khutbah-wahdahposo.netlify.app/" target="_blank" rel="noopener">&#128332; Jadwal Khutbah</a>' +
+            '<a class="bv-btn garis" href="jam-sholat/" target="_blank" rel="noopener">Jam Sholat</a>' +
+            '<button class="bv-btn garis" id="btnBukaKantin" type="button">Kantin</button>' +
+            '<a class="bv-btn garis" href="https://khutbah-wahdahposo.netlify.app/" target="_blank" rel="noopener">Jadwal Khutbah</a>' +
+            (DI_APK ? '' : '<button class="bv-btn garis" id="bvNavAplikasi" type="button">Aplikasi</button>') +
             '<button class="bv-btn" id="btnBukaLogin" type="button">Masuk</button>' +
           '</div>' +
         '</div>' +
@@ -2890,13 +2913,18 @@
         (p.TaglineHero ? '<div class="bv-tagline">'+esc(p.TaglineHero)+'</div>' : '') +
         // Ada foto sampul: nama pesantren tidak ditulis di atas foto (sudah ada di menu atas);
         // judul tetap ada untuk mesin pencari/pembaca layar tetapi tidak terlihat.
-        '<h1'+(p.HeroImageURL?' class="bv-sr"':'')+'>'+(nm.atas ? esc(nm.atas)+' <em>'+esc(nm.inti)+'</em>' : '<em>'+esc(nm.inti)+'</em>')+'</h1>' +
+        (p.HeroImageURL ? '' : '<h1>'+(nm.atas ? esc(nm.atas)+' <em>'+esc(nm.inti)+'</em>' : '<em>'+esc(nm.inti)+'</em>')+'</h1>') +
         (p.HeroImageURL ? '' : '<div class="bv-garis-emas"></div>') +
         (p.DeskripsiSingkat ? '<p>'+esc(p.DeskripsiSingkat)+'</p>' : '') +
         (p.HeroImageURL ? '' : aksiHero) +
       '</div></header>' +
       // Ada foto sampul: tombol diletakkan di pita putih di bawah foto supaya foto tidak tertutup.
-      (p.HeroImageURL ? '<div class="bv-aksi-bar"><div class="bv-isi">'+aksiHero+'</div></div>' : '') +
+      // Ada foto sampul: nama pondok, satu kalimat, dan tombol di pita "kop" putih di bawah foto
+      (p.HeroImageURL ? '<div class="bv-kop"><div class="bv-isi"><div class="bv-kop-teks">' +
+        (p.TaglineHero ? '<p class="bv-kop-tagline">'+esc(p.TaglineHero)+'</p>' : '') +
+        '<h1>'+esc(p.NamaPesantren || nm.inti)+'</h1>' +
+        (p.DeskripsiSingkat ? '<p class="desk">'+esc(p.DeskripsiSingkat)+'</p>' : '') +
+        '</div>'+aksiHero+'</div></div>' : '') +
 
       (statistik.length ? ('<div class="bv-stat"><div class="bv-isi bv-stat-grid">' +
         statistik.map(function(s){ return '<div class="bv-stat-item reveal"><div class="angka">'+esc(s.angka)+'</div><div class="ket">'+esc(s.ket)+'</div></div>'; }).join('') +
@@ -2927,7 +2955,7 @@
         '<div class="bv-program-grid" id="berandaProgramWrap"><p class="bv-kosong" style="padding:20px;background:var(--navy-tua)">Memuat...</p></div>' +
         '<div class="bv-visimisi reveal">' +
           '<div><h4>Visi</h4><p>'+esc(p.Visi||'-')+'</p></div>' +
-          '<div><h4>Misi</h4><p>'+esc(p.Misi||'-')+'</p></div>' +
+          '<div><h4>Misi</h4>'+bvDaftarMisi(p.Misi)+'</div>' +
         '</div>' +
       '</div></section>' +
 
@@ -2941,7 +2969,6 @@
         '<div id="berandaGaleriWrap"></div>' +
       '</div></section>' +
 
-      '<div class="bv-pita"><div class="bv-pita-track">' + pita + '<i>&#9679;</i>' + pita + '<i>&#9679;</i></div></div>' +
 
       '<section class="bv-sec bv-gelap" id="sec-ppdb"><div class="bv-isi">' +
         '<div class="bv-ppdb'+(p.BrosurPPDBURL?'':' tanpa-brosur')+'">' +
@@ -2966,9 +2993,9 @@
       '<section class="bv-sec" id="sec-kontak"><div class="bv-isi">' +
         '<div class="bv-head reveal"><span class="bv-label">Kontak</span><h2>Hubungi Kami</h2></div>' +
         '<div class="bv-kontak-grid reveal">' +
-          '<div class="bv-kontak"><div class="bv-ikon wa">'+ikonWA()+'</div><p class="judul">WhatsApp</p>' + (wa? '<a href="'+esc(wa)+'" target="_blank" rel="noopener">'+esc(p.NoTeleponPesantren)+'</a>' : '<span class="isi muted">Belum diatur</span>') + '</div>' +
-          '<div class="bv-kontak"><div class="bv-ikon">&#9993;</div><p class="judul">Email</p>' + (p.EmailPesantren? '<a href="mailto:'+esc(p.EmailPesantren)+'">'+esc(p.EmailPesantren)+'</a>' : '<span class="isi muted">Belum diatur</span>') + '</div>' +
-          '<div class="bv-kontak"><div class="bv-ikon">&#128205;</div><p class="judul">Alamat</p><span class="isi">'+esc(p.AlamatPesantren||'Belum diatur')+'</span></div>' +
+          '<div class="bv-kontak"><div class="bv-ikon wa">'+ikonWA()+'</div><p class="judul">WhatsApp</p>' + (wa? '<a href="'+esc(wa)+'" target="_blank" rel="noopener">'+esc(bvFormatTelp(p.NoTeleponPesantren))+'</a>' : '<span class="isi muted">Belum diatur</span>') + '</div>' +
+          '<div class="bv-kontak"><div class="bv-ikon">'+BV_IKON.surel+'</div><p class="judul">Email</p>' + (p.EmailPesantren? '<a href="mailto:'+esc(p.EmailPesantren)+'">'+esc(p.EmailPesantren)+'</a>' : '<span class="isi muted">Belum diatur</span>') + '</div>' +
+          '<div class="bv-kontak"><div class="bv-ikon">'+BV_IKON.lokasi+'</div><p class="judul">Alamat</p><span class="isi">'+esc(p.AlamatPesantren||'Belum diatur')+'</span></div>' +
         '</div>' +
         (p.LinkPetaLokasi ? '<div class="bv-peta reveal"><iframe src="'+esc(p.LinkPetaLokasi)+'" loading="lazy" title="Peta Lokasi"></iframe></div>' : '') +
       '</div></section>' +
@@ -2977,7 +3004,7 @@
         logoHtml +
         '<b>'+esc(p.NamaPesantren)+'</b>' +
         (p.AlamatPesantren ? esc(p.AlamatPesantren)+'<br>' : '') +
-        (p.NoTeleponPesantren?('Telp: '+esc(p.NoTeleponPesantren)+' &nbsp; '):'') + (p.EmailPesantren?('Email: '+esc(p.EmailPesantren)):'') +
+        (p.NoTeleponPesantren?('Telp. '+esc(bvFormatTelp(p.NoTeleponPesantren))+' &nbsp;&middot;&nbsp; '):'') + (p.EmailPesantren?('Email: '+esc(p.EmailPesantren)):'') +
         '<div class="bv-ibadah-baris">'+tautanIbadah('')+'</div>' +
       '</div></footer>' +
 
@@ -3001,14 +3028,14 @@
           '</div>' +
           '<div class="badan">' +
             '<div class="gelembung">Assalamu\'alaikum.<br>Selamat datang di layanan informasi <b>'+esc(p.NamaPesantren)+'</b>. Ada yang bisa kami bantu?</div>' +
-            '<div class="label-topik">Topik Populer:</div>' +
+            '<div class="label-topik">Topik yang sering ditanyakan</div>' +
             '<div class="topik">' +
               '<a href="'+esc(pesanWA('Info Pendaftaran'))+'" target="_blank" rel="noopener">Info Pendaftaran</a>' +
               '<a href="'+esc(pesanWA('Program Unggulan'))+'" target="_blank" rel="noopener">Program Unggulan</a>' +
               '<a href="'+esc(pesanWA('Lokasi & Kunjungan'))+'" target="_blank" rel="noopener">Lokasi &amp; Kunjungan</a>' +
             '</div>' +
-            (jamLayanan ? '<div class="jam">&#128339; '+esc(jamLayanan)+'</div>' : '') +
-            '<a class="hubungi" id="bvHubungiAdmin" href="'+esc(wa)+'" target="_blank" rel="noopener">'+ikonWA()+'HUBUNGI ADMIN</a>' +
+            (jamLayanan ? '<div class="jam">Jam layanan: '+esc(jamLayanan)+'</div>' : '') +
+            '<a class="hubungi" id="bvHubungiAdmin" href="'+esc(wa)+'" target="_blank" rel="noopener">'+ikonWA()+'Hubungi Admin</a>' +
             '<label class="jangan"><input type="checkbox" id="bvJanganLagi"> Jangan tampilkan lagi</label>' +
           '</div>' +
         '</div>'
@@ -3019,6 +3046,12 @@
       '</div>'
     );
 
+    // Tombol "Aplikasi" di menu atas menggantikan tombol Instal yang melayang
+    var btnApl = document.getElementById('bvNavAplikasi');
+    if (btnApl) btnApl.onclick = function(){
+      var b = document.getElementById('btnInstallPWA');
+      if (b && b.style.display === 'block') b.click(); else location.href = '/unduh';
+    };
     // --- Menu garis tiga (HP) ---
     var nav = document.getElementById('bvNav'), menuBtn = document.getElementById('bvMenuBtn');
     var tutupMenu = function(){ nav.classList.remove('buka'); menuBtn.setAttribute('aria-expanded','false'); };
@@ -3074,12 +3107,7 @@
       // dalam 7 hari terakhir). Tidak muncul kalau halaman dibuka untuk langsung login.
       var modePratinjau = /[?&]preview=beranda(&|$)/.test(location.search);
       if (!bukaLoginOtomatis && sambutanBolehOtomatis(modePratinjau)) {
-        if (titik) titik.hidden = false;
-        setTimeout(function(){
-          var drawer = document.getElementById('loginDrawer');
-          if (!document.body.contains(pop) || (drawer && drawer.classList.contains('show'))) return;
-          if (pop.hidden) bukaInfoPop();
-        }, 2000);
+        if (titik) titik.hidden = false;   // tidak lagi dibuka otomatis; cukup titik penanda di tombol WA
       }
     }
     aktifkanAnimasiScroll();
@@ -3090,7 +3118,13 @@
     api('getArtikelList', {hanyaPublished:true}).then(function(res){
       var wrap = document.getElementById('berandaArtikelWrap');
       if (!wrap) return;
-      if(!res.ok || !res.data.length){ wrap.innerHTML = '<p class="bv-kosong">Belum ada berita.</p>'; return; }
+      if(!res.ok || !res.data.length){
+        wrap.innerHTML = '<p class="bv-kosong">Belum ada berita.</p>';
+        // Belum ada berita: bagian Berita & tautannya di menu disembunyikan
+        var sb = document.getElementById('sec-berita'), nb = document.getElementById('navBerita');
+        if (sb) sb.style.display = 'none'; if (nb) nb.style.display = 'none';
+        return;
+      }
       wrap.innerHTML = res.data.map(function(a,i){
         var gambarHtml = a.gambar ? '<img class="foto" src="'+esc(a.gambar)+'" alt="" loading="lazy">' : '<div class="foto"></div>';
         var excerpt = (a.konten||'').replace(/\s+/g,' ').trim();
@@ -3121,8 +3155,8 @@
       var galeri = res.data.filter(function(f){ return f.kategori === 'Galeri' && f.gambar; });
       // Ketuk gambar/judul kartu -> tampil gambar besar dengan judul & deskripsi di bawahnya
       if (wrapProgram) wrapProgram.innerHTML = program.length ? program.map(function(f, i){
-        return '<div class="bv-program bv-bisa-klik reveal" data-i="'+i+'" role="button" tabindex="0"><div class="bv-ikon">'+(f.gambar ? '<img src="'+esc(f.gambar)+'" alt="" loading="lazy">' : '&#128214;')+'</div>' +
-          '<div><h4>'+esc(f.judul)+'</h4>'+(f.deskripsi ? '<p>'+esc(f.deskripsi)+'</p>' : '')+'<span class="lihat">Lihat &#8594;</span></div></div>';
+        return '<div class="bv-program bv-bisa-klik reveal" data-i="'+i+'" role="button" tabindex="0"><div class="bv-ikon">'+(f.gambar ? '<img src="'+esc(f.gambar)+'" alt="" loading="lazy">' : BV_IKON.buku)+'</div>' +
+          '<div><h4>'+esc(f.judul)+'</h4>'+(f.deskripsi ? '<p>'+esc(f.deskripsi)+'</p>' : '')+'<span class="lihat">Selengkapnya</span></div></div>';
       }).join('') : kosongGelap('Belum ada.');
       if (wrapProgram) wrapProgram.querySelectorAll('.bv-program').forEach(function(el){
         el.onclick = function(){ bukaDetailFiturBeranda(program[Number(el.dataset.i)]); };
@@ -3130,7 +3164,7 @@
       });
       if (wrapFasilitas) wrapFasilitas.innerHTML = fasilitas.length ? fasilitas.map(function(f, i){
         return '<div class="bv-fasilitas bv-bisa-klik reveal" data-i="'+i+'" role="button" tabindex="0">' +
-          (f.gambar ? '<img class="foto" src="'+esc(f.gambar)+'" alt="" loading="lazy">' : '<div class="foto-kosong">&#127968;</div>') +
+          (f.gambar ? '<img class="foto" src="'+esc(f.gambar)+'" alt="" loading="lazy">' : '<div class="foto-kosong">'+BV_IKON.galeri+'</div>') +
           '<div class="badan"><h4>'+esc(f.judul)+'</h4>'+(f.deskripsi ? '<p>'+esc(f.deskripsi)+'</p>' : '')+'</div></div>';
       }).join('') : '<p class="bv-kosong">Belum ada.</p>';
       if (wrapFasilitas) wrapFasilitas.querySelectorAll('.bv-fasilitas').forEach(function(el){
@@ -7531,6 +7565,19 @@
   }
 
   // Halaman ustadz/ustadzah: ranking putra & putri, tabel harian; Admin/Mudir: pengaturan, item & poin, grup WA
+  // Status pengiriman pesan grup: membantu mencari tahu kenapa pesan belum terkirim
+  function mtbDiag(D, tujuan){
+    var g = D.diag || {}, A = D.atur, sl = D.slot || {}, hari = D.hariIni, ok = '&#9989; ', no = '&#10060; ', baris = [];
+    baris.push((A.aktif ? ok : no) + 'Mutaba\'ah ' + (A.aktif ? 'aktif' : 'belum diaktifkan'));
+    baris.push((hari >= A.mulai && hari <= A.selesai ? ok : no) + 'Hari ini ' + (hari >= A.mulai && hari <= A.selesai ? 'termasuk' : 'di luar') + ' masa libur (' + esc(mtbTgl(A.mulai)) + ' &ndash; ' + esc(mtbTgl(A.selesai)) + ')');
+    baris.push(((A.tujuan || []).length ? ok : no) + 'Grup tujuan tersimpan: ' + (A.tujuan || []).length + ((tujuan || []).length !== (A.tujuan || []).length ? ' <b style="color:#b45309">(ada perubahan yang belum disimpan)</b>' : ''));
+    if (g.fonnte != null) baris.push((g.fonnte ? ok : no) + 'Token Fonnte ' + (g.fonnte ? 'terisi' : 'belum diisi di Pengaturan WhatsApp'));
+    if (g.pemicu5Menit != null) baris.push((g.pemicu5Menit ? ok : no) + 'Pemicu otomatis 5 menit ' + (g.pemicu5Menit ? 'terpasang' : 'BELUM terpasang (pasang di Pengaturan &rarr; Otomatisasi &amp; Pengingat)') + (g.pemicuTerakhir ? ' &middot; terakhir berjalan ' + esc(g.pemicuTerakhir) : ''));
+    if (g.sekarang) baris.push('&#128339; Jam server: ' + esc(g.sekarang) + ' (' + esc(g.zona) + ') &middot; jadwal kirim pukul ' + esc((A.jamPengingat || []).join(', ')) + ', paling lambat 2 jam setelahnya');
+    var hs = sl.tgl === hari ? Object.keys(sl.hasil || {}) : [];
+    baris.push(hs.length ? '&#128228; Terkirim hari ini:<br>' + hs.map(function(j){ return '&nbsp;&nbsp;pukul ' + j + '.00 &rarr; ' + esc(sl.hasil[j]); }).join('<br>') : '&#128228; Belum ada pesan grup terkirim hari ini.');
+    return '<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:10px;margin-top:8px;font-size:12.5px;line-height:1.7"><b>Status pengiriman</b><br>' + baris.join('<br>') + '</div>';
+  }
   function halMutabaah(){
     var c = getContentEl(), judul = '<h3 style="margin:0">&#127769; Mutaba\'ah Liburan</h3>';
     c.innerHTML = '<div class="card">' + judul + '<p class="muted">Memuat...</p></div>';
@@ -7560,9 +7607,7 @@
         '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px"><button class="small" id="mtbSimpanAtur" type="button">&#128190; Simpan pengaturan</button>' +
         '<button class="small secondary" id="mtbContoh" type="button">&#128065;&#65039; Lihat contoh pesan grup</button>' +
         '<button class="small secondary" id="mtbKirimGrup" type="button">&#128226; Kirim ke grup sekarang</button></div>' +
-        '<p class="muted" style="font-size:12px;margin:6px 0 0">Berjalan otomatis lewat pemicu Otomatisasi &amp; Pengingat (tiap 5 menit).' +
-        (hasilSlot ? '<br>Grup hari ini &ndash; ' + hasilSlot : '') +
-        '</p>' +
+        mtbDiag(D, tujuan) +
         '<div id="mtbAturPesan"></div></details>' +
         '<details style="margin:10px 0" id="mtbDetItem"' + (ubahItem ? ' open' : '') + '><summary style="cursor:pointer;font-weight:700">&#9989; Item ibadah &amp; poin (' + item.filter(function(it){ return it.aktif !== false; }).length + ' aktif)</summary><div id="mtbItem"></div></details>';
     }

@@ -726,6 +726,75 @@
 /* Kolom PIN kantin: disamarkan dengan titik TANPA type=password, supaya browser/HP
    tidak menawarkan menyimpan NISN+PIN sebagai "akun" lalu mengisikannya ke santri lain. */
 .pin-aman{-webkit-text-security:disc;text-security:disc;letter-spacing:2px}
+
+  /* ===== Penyegaran tampilan halaman depan (Des 2026) =====
+     Arah: tenang, terpercaya, hangat; rujukan kop surat resmi pondok.
+     Palet: navy #0B2C5F (utama), putih tulang #F8F6F1 (latar), emas #C99A06 (aksen kecil).
+     Ciri khas: garis ganda tipis ala kop surat (navy tebal + emas tipis). */
+  #absensi-app .bv2{--latar-alt:#f8f6f1;--emas:#c99a06;--emas-teks:#7a5c00;--garis:#e3e1da;background:#fff}
+  #absensi-app .bv2 .bv-label{display:block;font-size:14px;font-weight:600;letter-spacing:0;text-transform:none;color:var(--emas-teks);margin-bottom:8px}
+  #absensi-app .bv2 .bv-label::before{content:none}
+  #absensi-app .bv2 .bv-gelap .bv-label{color:#e8c766}
+  #absensi-app .bv2 .bv-head h2::after{width:64px;height:6px;margin-top:16px;box-shadow:none;
+    background:linear-gradient(var(--navy),var(--navy)) top/100% 3px no-repeat,linear-gradient(var(--emas),var(--emas)) bottom/100% 1px no-repeat}
+  #absensi-app .bv2 .bv-gelap .bv-head h2::after{background:linear-gradient(#fff,#fff) top/100% 3px no-repeat,linear-gradient(var(--emas),var(--emas)) bottom/100% 1px no-repeat}
+  #absensi-app .bv2 .bv-head p{font-size:16px;line-height:1.6;max-width:60ch}
+  #absensi-app .bv2 .bv-cta,#absensi-app .bv2 .bv-btn{text-transform:none;letter-spacing:0;font-size:14px;font-weight:600;border-radius:4px;min-height:44px;padding:10px 18px;gap:8px}
+  #absensi-app .bv2 .bv-btn{min-height:40px;padding:8px 14px;font-size:13px}
+  #absensi-app .bv2 .bv-cta.garis::before{content:none}
+  #absensi-app .bv2 .bv-btn.emas{background:#fff;color:var(--navy);border-color:var(--garis)}
+  #absensi-app .bv2 .bv-cta,#absensi-app .bv2 .bv-btn,#absensi-app .bv2 .bv-artikel,#absensi-app .bv2 .bv-program,#absensi-app .bv2 .bv-fasilitas{transition:background-color .15s,border-color .15s,color .15s}
+  #absensi-app .bv2 .bv-cta:focus-visible,#absensi-app .bv2 .bv-btn:focus-visible,#absensi-app .bv2 a:focus-visible,#absensi-app .bv2 [role=button]:focus-visible{outline:2px solid var(--emas);outline-offset:2px}
+  /* Hero: foto saja; nama pondok, kalimat, dan tombol di pita "kop" putih di bawahnya */
+  #absensi-app .bv2 .bv-hero.ada-gambar::before{background:none}
+  #absensi-app .bv2 .bv-hero.ada-gambar>.bv-isi{display:none}
+  #absensi-app .bv2 .bv-kop{background:#fff;border-bottom:1px solid var(--garis);position:relative}
+  #absensi-app .bv2 .bv-kop::before{content:"";position:absolute;left:0;right:0;top:0;height:5px;
+    background:linear-gradient(var(--navy),var(--navy)) top/100% 3px no-repeat,linear-gradient(var(--emas),var(--emas)) bottom/100% 1px no-repeat}
+  #absensi-app .bv2 .bv-kop .bv-isi{display:flex;align-items:center;justify-content:space-between;gap:24px;padding-top:32px;padding-bottom:32px;flex-wrap:wrap}
+  #absensi-app .bv2 .bv-kop-teks{min-width:0;flex:1 1 420px}
+  #absensi-app .bv2 .bv-kop-tagline{margin:0 0 4px;font-size:14px;font-weight:600;color:var(--emas-teks)}
+  #absensi-app .bv2 .bv-kop h1{margin:0;font-size:clamp(24px,3.6vw,36px);font-weight:800;line-height:1.2;letter-spacing:-.01em;color:var(--tinta);max-width:none}
+  #absensi-app .bv2 .bv-kop h1 em{font-style:normal}
+  #absensi-app .bv2 .bv-kop p.desk{margin:8px 0 0;font-size:16px;line-height:1.6;color:var(--redup);max-width:60ch}
+  #absensi-app .bv2 .bv-kop .bv-aksi{flex:0 0 auto;padding:0}
+  #absensi-app .bv2 .bv-hero:not(.ada-gambar) .bv-tagline{letter-spacing:0;text-transform:none;font-size:14px;font-weight:600;padding:6px 12px}
+  #absensi-app .bv2 .bv-hero .bv-tagline::before{content:none}
+  /* Pita teks berjalan & menu ibadah melayang dihapus (menu ibadah tetap ada di kaki halaman) */
+  #absensi-app .bv2 .bv-pita,#absensi-app .bv2 .bv-ibadah{display:none!important}
+  body:has(#absensi-app .bv2) #btnInstallPWA{display:none!important}
+  /* Label kecil di kartu: huruf biasa */
+  #absensi-app .bv2 .bv-visimisi h4,#absensi-app .bv2 .bv-kontak .judul,#absensi-app .bv2 .bv-program .lihat,#absensi-app .bv2 .bv-fasilitas .lihat,#absensi-app .bv2 .bv-info .label-topik{letter-spacing:0;text-transform:none;font-size:14px;font-weight:600}
+  #absensi-app .bv2 .bv-visimisi h4{font-size:18px;color:#e8c766}
+  #absensi-app .bv2 .bv-program .lihat{color:#e8c766}
+  #absensi-app .bv2 .bv-kontak .judul{font-size:13px}
+  #absensi-app .bv2 .bv-misi{margin:0;padding-left:20px;color:#dfe6f1;line-height:1.6}
+  #absensi-app .bv2 .bv-misi li{margin:0 0 8px}
+  #absensi-app .bv2 .bv-ikon svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  #absensi-app .bv2 .bv-info .hubungi{letter-spacing:0;font-weight:700;font-size:15px}
+  /* Kaki halaman: nama tanpa huruf besar berspasi, ikon menu ibadah seragam */
+  #absensi-app .bv2 .bv-footer{border-top:0;box-shadow:inset 0 3px 0 var(--navy),inset 0 4px 0 var(--emas)}
+  #absensi-app .bv2 .bv-footer b{letter-spacing:0;text-transform:none;font-size:16px}
+  #absensi-app .bv2 .bv-ibadah-baris a{height:44px;padding:0 16px 0 0;font-size:14px;font-weight:600;border-radius:4px}
+  #absensi-app .bv2 .bv-ibadah-baris .ik{width:42px;height:42px;background:transparent;color:#e8c766}
+  #absensi-app .bv2 .bv-ibadah-baris .ik svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  /* Gerak: tanpa efek terbang masuk */
+  #absensi-app .bv2 .reveal{opacity:1!important;transform:none!important;transition:none!important}
+  /* Nama di menu atas & angka statistik: tanpa huruf besar berspasi */
+  #absensi-app .bv2 .bv-brand b{letter-spacing:0;text-transform:none;font-size:16px}
+  #absensi-app .bv2 .bv-brand small{letter-spacing:0;text-transform:none;font-size:13px}
+  #absensi-app .bv2 .bv-hero::after{content:none}
+  #absensi-app .bv2 .bv-stat-item .angka::after{content:none}
+  #absensi-app .bv2 .bv-stat-item .ket{letter-spacing:0;text-transform:none;font-size:15px;margin-top:8px}
+  #absensi-app .bv2 .bv-fasilitas .foto-kosong{color:var(--redup)}
+  #absensi-app .bv2 .bv-fasilitas .foto-kosong svg{width:36px;height:36px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+  #absensi-app .bv2 .bv-footer{padding-bottom:96px}
+  @media (prefers-reduced-motion:reduce){#absensi-app .bv2 *{transition:none!important;animation:none!important}}
+  @media (max-width:640px){
+    #absensi-app .bv2 .bv-kop .bv-isi{padding-top:24px;padding-bottom:24px;gap:16px}
+    #absensi-app .bv2 .bv-kop .bv-aksi{width:100%;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+    #absensi-app .bv2 .bv-kop .bv-cta{white-space:normal;text-align:center}
+  }
 </style>
 
 <script src="/jadwal-sholat.js?v=2026.12.07d" defer></script>
