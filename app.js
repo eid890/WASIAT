@@ -5085,27 +5085,105 @@
   function tambahKonfirmasiWali(nisn, body){
     if(!STATE.user || !STATE.user.tokenSurat) return;
     var wadah=document.createElement('div'); wadah.style.padding='0 16px 16px';
-    wadah.innerHTML='<div class="card"><h3>&#128179; Bayar lewat Transfer</h3><div id="ktWali"><p class="muted">Memuat...</p></div></div>';
+    wadah.innerHTML='<div class="card"><h3>&#128179; Bayar SPP</h3><div id="ktWali"><p class="muted">Memuat...</p></div></div>';
     body.appendChild(wadah);
     var box=wadah.querySelector('#ktWali');
+    var KOTAK='border:1px solid #e2e8f0;border-radius:12px;padding:12px;margin-bottom:10px';
+    function langkah(n, judul){ return '<div style="display:flex;gap:8px;align-items:center;margin:2px 0 8px"><span style="width:24px;height:24px;border-radius:50%;background:var(--primary,#0d9488);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:12.5px;font-weight:700;flex:none">'+n+'</span><b style="font-size:14px">'+judul+'</b></div>'; }
+    function salin(teks, tombol){
+      var ok=function(){ var t=tombol.innerHTML; tombol.innerHTML='&#9989; Tersalin'; setTimeout(function(){ tombol.innerHTML=t; },1500); };
+      if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(teks).then(ok, function(){ prompt('Salin teks ini:', teks); });
+      else prompt('Salin teks ini:', teks);
+    }
+    function rekeningHtml(rek){
+      // Tiap baris rekening; deretan angka panjang diberi tombol Salin
+      return String(rek||'').split(/\n+/).filter(function(x){ return x.trim(); }).map(function(baris){
+        var no=(baris.match(/\d[\d\s.-]{5,}\d/)||[''])[0].replace(/[\s.-]/g,'');
+        return '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-top:1px dashed #cbd5e1"><span style="font-size:13.5px">'+esc(baris)+'</span>'+(no?'<button type="button" class="small secondary ktSalin" data-t="'+esc(no)+'" style="flex:none">Salin</button>':'')+'</div>';
+      }).join('');
+    }
+    function statusHtml(k){
+      var tunggu=k.status==='Menunggu'||k.status==='Diproses';
+      var warna=tunggu?'#b45309':(WARNA_KT[k.status]||'#334155');
+      return '<div style="'+KOTAK+';border-left:5px solid '+warna+';background:'+(tunggu?'#fffbeb':'#fff')+'">' +
+        '<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b>'+esc(k.keterangan)+'</b><b>'+rupiah(k.nominal)+'</b></div>' +
+        (tunggu ? '<div style="font-size:13px;margin-top:4px;color:#92400e">&#9203; <b>Menunggu ditinjau bendahara.</b> '+(k.adaBukti?'Bukti transfer sudah diterima.':'Bukti transfer belum dilampirkan.')+' Anda akan menerima WA dan kuitansi setelah disetujui.</div>'
+          : '<div style="font-size:12.5px;margin-top:3px"><span style="color:'+warna+';font-weight:700">'+esc(k.status)+'</span> · transfer '+esc(tglIndoKeu(k.tanggalTransfer))+(k.noKwitansi?' · Kuitansi '+esc(k.noKwitansi):'')+'</div>') +
+        (k.alasan?'<div style="font-size:12px;color:'+(k.status==='Ditolak'?'#dc2626':'#b45309')+';margin-top:3px">'+esc(k.alasan)+'</div>':'') +
+        (k.status==='Menunggu' ? '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">'+(k.adaBukti?'':'<button class="small ktSusul" data-id="'+esc(k.id)+'">&#128228; Unggah bukti sekarang</button>')+'<button class="small secondary ktBatal" data-id="'+esc(k.id)+'">Batalkan</button></div>' : '') +
+        '</div>';
+    }
+    function pilihFile(cb){
+      var inp=document.createElement('input'); inp.type='file'; inp.accept='image/*,application/pdf';
+      inp.onchange=function(){ if(inp.files[0]) siapkanBuktiKeu(inp.files[0]).then(cb, function(e){ alert(e.message); }); };
+      inp.click();
+    }
     function muat(){
       apiKeu('infoKonfirmasi',{nisn:nisn}).then(function(r){
         if(!r.ok){ box.innerHTML='<p class="muted">'+esc(r.error)+'</p>'; return; }
-        var d=r.data;
-        box.innerHTML=(d.rekening ? '<div style="background:#f0fdfa;border:1px solid #99f6e4;border-radius:10px;padding:10px 12px;margin-bottom:10px;font-size:13px"><div class="muted" style="font-size:11.5px">Transfer ke rekening pondok:</div><div style="white-space:pre-line;font-weight:700">'+esc(d.rekening)+'</div></div>' : '') +
-          '<p class="muted" style="font-size:12.5px;margin:0 0 10px">Sudah transfer? Kirim fotonya di sini. Bendahara akan memeriksa, lalu kwitansi resmi muncul otomatis di bawah. Membayar tunai di kantor atau mengirim bukti lewat WhatsApp juga tetap bisa seperti biasa.</p>' +
-          '<button id="ktBuka">&#128228; Kirim Bukti Transfer</button>' +
-          (d.riwayat.length ? '<div style="margin-top:12px"><b style="font-size:13px">Riwayat konfirmasi</b>'+d.riwayat.map(function(k){
-            return '<div style="padding:9px 0;border-bottom:1px solid #eef2f6"><div style="display:flex;justify-content:space-between;gap:8px"><span>'+esc(k.keterangan)+'</span><b>'+rupiah(k.nominal)+'</b></div>' +
-              '<div style="font-size:12px"><span style="color:'+(WARNA_KT[k.status]||'#334155')+';font-weight:700">'+esc(k.status==='Diproses'?'Sedang diproses':k.status)+'</span> · transfer '+esc(tglIndoKeu(k.tanggalTransfer))+(k.noKwitansi?' · Kwitansi '+esc(k.noKwitansi):'')+'</div>' +
-              (k.alasan?'<div style="font-size:12px;color:'+(k.status==='Ditolak'?'#dc2626':'#b45309')+'">'+esc(k.alasan)+'</div>':'') +
-              (k.status==='Menunggu'?'<button class="small secondary ktBatal" data-id="'+esc(k.id)+'" style="margin-top:5px">Batalkan</button>':'')+'</div>';
-          }).join('')+'</div>' : '');
-        box.querySelector('#ktBuka').onclick=function(){ formKonfirmasiWali(nisn, d, muat); };
+        var d=r.data, tunggu=d.riwayat.filter(function(k){ return k.status==='Menunggu'||k.status==='Diproses'; }), lalu=d.riwayat.filter(function(k){ return tunggu.indexOf(k)<0; });
+        var bisaSpp=d.biaya>0 && !d.bebas, bulanBisa=d.bulan.filter(function(b){ return !b.menunggu; });
+        var h=tunggu.map(statusHtml).join('');
+        if(!bisaSpp) h+='<p class="muted" style="font-size:13px">'+(d.bebas?'Santri ini dibebaskan dari SPP.':'Tagihan SPP santri ini belum diatur oleh bendahara.')+'</p>';
+        else if(!bulanBisa.length) h+='<p style="font-size:13.5px">'+(d.bulan.length?'&#9203; Semua bulan yang belum lunas sedang ditinjau bendahara.':'&#127881; Alhamdulillah, SPP sudah lunas semua.')+'</p>';
+        else {
+          h+='<div style="'+KOTAK+'">'+langkah(1,'Pilih bulan yang mau dibayar')+'<div class="muted" style="font-size:12px;margin-bottom:6px">'+rupiah(d.biaya)+' per bulan</div>' +
+            '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:6px">'+d.bulan.map(function(b,i){
+              return '<label style="display:flex;gap:8px;align-items:center;padding:9px 10px;border:1px solid #e2e8f0;border-radius:10px;font-size:13px;cursor:pointer;'+(b.menunggu?'color:#94a3b8;background:#f8fafc;cursor:default':'')+'"><input type="checkbox" class="byBln" value="'+b.idx+'" style="width:auto;margin:0" '+(b.menunggu?'disabled':(i===d.bulan.indexOf(bulanBisa[0])?'checked':''))+'><span>'+esc(b.label)+(b.menunggu?'<br><small>ditinjau</small>':'')+'</span></label>';
+            }).join('')+'</div>' +
+            '<div style="margin-top:10px;padding:12px;border-radius:10px;background:#f0fdfa;border:1px solid #99f6e4;text-align:center"><div class="muted" style="font-size:12px">Jumlah yang harus ditransfer</div><div id="byTotal" style="font-size:26px;font-weight:800;letter-spacing:.3px"></div><button type="button" class="small secondary" id="bySalinNom" style="margin-top:4px">Salin nominal</button></div></div>' +
+            '<div style="'+KOTAK+'">'+langkah(2,'Transfer ke rekening pondok')+(d.rekening?rekeningHtml(d.rekening):'<p class="muted" style="font-size:13px">Nomor rekening belum diisi bendahara. Hubungi bendahara pondok.</p>')+
+              '<div class="muted" style="font-size:12px;margin-top:6px">Transfer <b>tepat</b> sejumlah di atas agar mudah dicocokkan.</div></div>' +
+            '<div style="'+KOTAK+'">'+langkah(3,'Unggah bukti transfer')+
+              '<label id="byPilih" style="display:block;border:2px dashed #cbd5e1;border-radius:12px;padding:16px;text-align:center;cursor:pointer"><input id="byFile" type="file" accept="image/*,application/pdf" style="display:none"><div id="byPrev"><div style="font-size:28px">&#128247;</div><b>Pilih foto bukti transfer</b><div class="muted" style="font-size:12px">Tangkapan layar m-banking atau foto struk ATM</div></div></label>' +
+              '<details style="margin-top:8px"><summary style="cursor:pointer;font-size:12.5px" class="muted">Detail tambahan (opsional)</summary><div class="grid2"><div><label>Tanggal transfer</label><input id="byTgl" type="date" value="'+todayStr()+'" max="'+todayStr()+'"></div><div><label>Dari rekening</label><input id="byRek" placeholder="contoh: BRI a.n. Hasan"></div></div><label>Catatan</label><input id="byCat" placeholder="contoh: transfer dari rekening paman"></details>' +
+              '<div id="byPesan"></div><button id="byKirim" style="width:100%;margin-top:10px">&#128228; Kirim Bukti ke Bendahara</button>' +
+              '<button id="byMenyusul" class="secondary" style="width:100%;margin-top:6px">Sudah transfer, bukti menyusul</button></div>';
+        }
+        if(d.kategori.length) h+='<p style="margin:4px 0 0;font-size:12.5px"><a href="#" id="ktLain">Bayar selain SPP (daftar ulang, seragam, dll.)</a></p>';
+        if(lalu.length) h+='<details style="margin-top:10px"><summary style="cursor:pointer;font-weight:600;font-size:13px">Riwayat pembayaran transfer</summary>'+lalu.map(statusHtml).join('')+'</details>';
+        h+='<p class="muted" style="font-size:12px;margin:8px 0 0">Membayar tunai di kantor juga tetap bisa seperti biasa.</p>';
+        box.innerHTML=h;
+        box.querySelectorAll('.ktSalin').forEach(function(b){ b.onclick=function(){ salin(b.dataset.t, b); }; });
+        var lain=box.querySelector('#ktLain'); if(lain) lain.onclick=function(e){ e.preventDefault(); formKonfirmasiWali(nisn, d, muat); };
         box.querySelectorAll('.ktBatal').forEach(function(b){ b.onclick=function(){
           if(!confirm('Batalkan konfirmasi ini?')) return;
           apiKeu('batalKonfirmasi',{id:b.dataset.id}).then(function(x){ if(!x.ok) alert(x.error); muat(); });
         }; });
+        box.querySelectorAll('.ktSusul').forEach(function(b){ b.onclick=function(){
+          pilihFile(function(bukti){ loadingBtn(b,'Mengirim...');
+            apiKeu('unggahBuktiKonfirmasi',{id:b.dataset.id, bukti:bukti, asal:location.origin}).then(function(x){ if(!x.ok){ resetBtn(b,'&#128228; Unggah bukti sekarang'); alert(x.error); return; } muat(); });
+          });
+        }; });
+        if(!box.querySelector('#byKirim')) return;
+        function bulan(){ return Array.prototype.slice.call(box.querySelectorAll('.byBln:checked')).map(function(x){ return Number(x.value); }); }
+        function total(){ return d.biaya*bulan().length; }
+        function hitung(){ box.querySelector('#byTotal').textContent=rupiah(total()); }
+        box.querySelectorAll('.byBln').forEach(function(x){ x.onchange=hitung; }); hitung();
+        box.querySelector('#bySalinNom').onclick=function(){ salin(String(total()), this); };
+        var bukti=null;
+        box.querySelector('#byFile').onchange=function(){
+          var f=this.files[0], prev=box.querySelector('#byPrev'); bukti=null; if(!f) return;
+          prev.innerHTML='<p class="muted" style="font-size:12px">Menyiapkan foto...</p>';
+          siapkanBuktiKeu(f).then(function(b){ bukti=b;
+            prev.innerHTML=(b.mime==='application/pdf'?'<p style="font-size:13px">&#128196; '+esc(b.name)+'</p>':'<img src="data:image/jpeg;base64,'+b.base64+'" style="max-width:100%;max-height:240px;border-radius:8px">')+'<div class="muted" style="font-size:12px;margin-top:4px">Ketuk untuk ganti foto</div>';
+          }, function(e){ prev.innerHTML=errBox(e.message); });
+        };
+        function kirim(tanpaBukti, btn, label){
+          var pesan=box.querySelector('#byPesan');
+          if(!bulan().length){ pesan.innerHTML=errBox('Centang bulan yang mau dibayar.'); return; }
+          if(!tanpaBukti && !bukti){ pesan.innerHTML=errBox('Pilih foto bukti transfer dulu, atau tekan "Sudah transfer, bukti menyusul".'); return; }
+          if(tanpaBukti && !confirm('Kirim tanpa bukti? Bendahara akan mencocokkan dengan mutasi rekening. Bukti tetap bisa diunggah nanti.')) return;
+          loadingBtn(btn,'Mengirim...'); pesan.innerHTML='';
+          apiKeu('kirimKonfirmasi',{nisn:nisn, jenis:'SPP', sppBulan:bulan(), nominal:total(), tanggalTransfer:box.querySelector('#byTgl').value, rekening:box.querySelector('#byRek').value.trim(),
+            catatan:box.querySelector('#byCat').value.trim(), bukti:tanpaBukti?null:bukti, tanpaBukti:tanpaBukti, asal:location.origin}).then(function(x){
+            resetBtn(btn,label);
+            if(!x.ok){ pesan.innerHTML=errBox(x.error); return; }
+            muat(); try{ wadah.scrollIntoView({behavior:'smooth'}); }catch(e){}
+          });
+        }
+        box.querySelector('#byKirim').onclick=function(){ kirim(false, this, '&#128228; Kirim Bukti ke Bendahara'); };
+        box.querySelector('#byMenyusul').onclick=function(){ kirim(true, this, 'Sudah transfer, bukti menyusul'); };
       });
     }
     muat();
@@ -5160,7 +5238,7 @@
       if(!bukti){ pesan.innerHTML=errBox('Lampirkan foto bukti transfer.'); return; }
       var btn=this; loadingBtn(btn,'Mengirim...'); pesan.innerHTML='';
       apiKeu('kirimKonfirmasi',{nisn:nisn, jenis:j, sppBulan:j==='SPP'?bulan():[], kategori:el.querySelector('#kfKat').value, keterangan:el.querySelector('#kfKet').value.trim(),
-        nominal:nominal(), tanggalTransfer:el.querySelector('#kfTgl').value, rekening:el.querySelector('#kfRek').value.trim(), catatan:el.querySelector('#kfCat').value.trim(), bukti:bukti}).then(function(r){
+        nominal:nominal(), tanggalTransfer:el.querySelector('#kfTgl').value, rekening:el.querySelector('#kfRek').value.trim(), catatan:el.querySelector('#kfCat').value.trim(), bukti:bukti, asal:location.origin}).then(function(r){
         resetBtn(btn,'&#128228; Kirim ke Bendahara');
         if(!r.ok){ pesan.innerHTML=errBox(r.error); return; }
         m.el.querySelector('.keu-modal').innerHTML='<div style="text-align:center"><div style="font-size:42px">&#9989;</div><h3 style="margin:6px 0">Bukti terkirim</h3><p>'+esc(r.data.keterangan)+' · <b>'+rupiah(r.data.nominal)+'</b></p><p class="muted" style="font-size:12.5px">Bendahara akan memeriksa. Kwitansi resmi akan muncul di menu SPP dan dikirim lewat pemberitahuan.</p><button data-tutup>Tutup</button></div>';
@@ -5201,7 +5279,8 @@
             '<div class="muted" style="font-size:12px;margin-top:3px">Transfer '+esc(tglIndoKeu(k.tanggalTransfer))+(k.rekening?' · dari '+esc(k.rekening):'')+' · dikirim '+esc(k.pengirim)+' '+esc(String(k.dibuat).slice(0,16))+'</div>' +
             (k.catatan?'<div style="font-size:12.5px;margin-top:3px">&#128172; '+esc(k.catatan)+'</div>':'') +
             (!menunggu?'<div style="font-size:12px;margin-top:4px"><span style="color:'+(WARNA_KT[k.status]||'#334155')+';font-weight:700">'+esc(k.status)+'</span>'+(k.diprosesOleh?' oleh '+esc(k.diprosesOleh):'')+(k.noKwitansi?' · '+esc(k.noKwitansi):'')+(k.alasan?' · '+esc(k.alasan):'')+'</div>':'') +
-            '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><button class="small secondary ktBukti" data-id="'+esc(k.id)+'">&#128247; Lihat Bukti</button>' +
+            (!k.adaBukti&&menunggu?'<div style="font-size:12.5px;margin-top:5px;padding:6px 8px;border-radius:8px;background:#fffbeb;color:#92400e">&#128338; Bukti menyusul: wali menyatakan sudah transfer. Cocokkan dengan mutasi rekening.</div>':'') +
+            '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">'+(k.adaBukti?'<button class="small secondary ktBukti" data-id="'+esc(k.id)+'">&#128247; Lihat Bukti</button>':'') +
             (menunggu?'<button class="small ktTerima" data-id="'+esc(k.id)+'">&#9989; Terima</button><button class="small danger ktTolak" data-id="'+esc(k.id)+'">Tolak</button>':'')+'</div></div>';
         }).join('');
         box.querySelectorAll('.ktBukti').forEach(function(b){ b.onclick=function(){ lihatBerkasKeu(apiKeu('buktiKonfirmasi',{id:b.dataset.id}), 'Bukti transfer'); }; });
@@ -5216,6 +5295,63 @@
     }
     muat();
   }
+  /** Tinjau satu konfirmasi: foto bukti, rincian, lalu Setujui / Tolak. Dipakai link WA dan kartu dasbor. */
+  function tinjauKonfirmasi(id, selesai){
+    var m=keuModal('<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><b>Tinjau transfer wali</b><button class="secondary small" data-tutup>Tutup</button></div><div id="tjIsi"><p class="muted">Memuat...</p></div>', 560);
+    var isi=m.el.querySelector('#tjIsi');
+    apiKeu('listKonfirmasi',{status:'Semua'}).then(function(r){
+      if(!r.ok){ isi.innerHTML=errBox(r.error); return; }
+      var k=(r.data.data||[]).find(function(x){ return x.id===id; });
+      if(!k){ isi.innerHTML=errBox('Konfirmasi tidak ditemukan.'); return; }
+      var tunggu=k.status==='Menunggu';
+      isi.innerHTML='<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><div><b>'+esc(k.nama)+'</b> <span class="muted" style="font-size:12px">NISN '+esc(k.nisn)+'</span></div><b style="font-size:20px">'+rupiah(k.nominal)+'</b></div>' +
+        '<div style="font-size:13.5px;margin-top:3px">'+esc(k.keterangan)+'</div>' +
+        '<div class="muted" style="font-size:12px;margin-top:3px">Transfer '+esc(tglIndoKeu(k.tanggalTransfer))+(k.rekening?' · dari '+esc(k.rekening):'')+' · dikirim '+esc(k.pengirim)+'</div>' +
+        (k.catatan?'<div style="font-size:12.5px;margin-top:3px">&#128172; '+esc(k.catatan)+'</div>':'') +
+        '<div id="tjBukti" style="margin:10px 0;text-align:center">'+(k.adaBukti?'<p class="muted">Memuat bukti...</p>':'<div style="padding:10px;border-radius:10px;background:#fffbeb;color:#92400e;font-size:13px">&#128338; Bukti menyusul. Cocokkan nominal dengan mutasi rekening pondok sebelum menyetujui.</div>')+'</div>' +
+        (tunggu ? '<div style="display:flex;gap:8px;flex-wrap:wrap"><button id="tjOk" style="flex:1">&#9989; Setujui</button><button id="tjTolak" class="danger" style="flex:none">Tolak</button></div>'
+          : '<div style="padding:10px;border-radius:10px;background:#f1f5f9;font-size:13px">Sudah <b>'+esc(String(k.status).toLowerCase())+'</b>'+(k.diprosesOleh?' oleh '+esc(k.diprosesOleh):'')+(k.noKwitansi?' · Kuitansi '+esc(k.noKwitansi):'')+'.</div>');
+      if(k.adaBukti) apiKeu('buktiKonfirmasi',{id:k.id}).then(function(b){
+        var w=isi.querySelector('#tjBukti'); if(!b.ok){ w.innerHTML=errBox(b.error); return; }
+        var f=b.data||{}; w.innerHTML=/pdf/.test(f.mime||'') ? '<button class="small secondary" id="tjPdf">&#128196; Buka bukti (PDF)</button>' : '<img src="data:'+(f.mime||'image/jpeg')+';base64,'+f.base64+'" style="max-width:100%;max-height:420px;border-radius:10px;border:1px solid #e2e8f0">';
+        var pdf=w.querySelector('#tjPdf'); if(pdf) pdf.onclick=function(){ lihatBerkasKeu(Promise.resolve(b), 'Bukti transfer'); };
+      });
+      if(!tunggu) return;
+      isi.querySelector('#tjOk').onclick=function(){ m.tutup(); terimaKonfirmasiDialog(k, selesai); };
+      isi.querySelector('#tjTolak').onclick=function(){
+        var alasan=prompt('Alasan penolakan (dikirim ke wali):', 'Dana belum masuk ke rekening pondok');
+        if(alasan===null) return; if(!alasan.trim()){ alert('Alasan wajib diisi.'); return; }
+        apiKeu('tolakKonfirmasi',{id:k.id, alasan:alasan.trim()}).then(function(x){ if(!x.ok){ alert(x.error); return; } m.tutup(); if(selesai) selesai(); });
+      };
+    });
+    m.el.querySelectorAll('[data-tutup]').forEach(function(b){ b.onclick=m.tutup; });
+  }
+  /** Kartu "Menunggu persetujuan" di dasbor Bendahara. */
+  function kartuKonfirmasiDasbor(c){
+    if(!c || !STATE.user || !STATE.user.tokenSurat) return;
+    apiKeu('listKonfirmasi',{status:'Menunggu'}).then(function(r){
+      if(!r.ok || !r.data.data.length || !c.isConnected) return;
+      var lama=c.querySelector('#ktDasbor'); if(lama) lama.remove();
+      var kartu=document.createElement('div'); kartu.className='card'; kartu.id='ktDasbor'; kartu.style.borderLeft='5px solid #f59e0b';
+      var data=r.data.data;
+      kartu.innerHTML='<h3 style="margin-top:0">&#9203; Transfer wali menunggu persetujuan <span style="background:#f59e0b;color:#fff;border-radius:99px;padding:1px 9px;font-size:13px">'+data.length+'</span></h3>' +
+        data.slice(0,6).map(function(k){ return '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-top:1px solid #eef2f6"><div><b>'+esc(k.nama)+'</b><div class="muted" style="font-size:12px">'+esc(k.keterangan)+(k.adaBukti?'':' · <span style="color:#b45309">bukti menyusul</span>')+'</div></div><div style="text-align:right"><b>'+rupiah(k.nominal)+'</b><br><button class="small ktTinjau" data-id="'+esc(k.id)+'" style="margin-top:3px">Tinjau &amp; setujui</button></div></div>'; }).join('') +
+        (data.length>6?'<p class="muted" style="font-size:12.5px;margin:6px 0 0">dan '+(data.length-6)+' lainnya di menu Konfirmasi Transfer.</p>':'');
+      c.insertBefore(kartu, c.firstChild);
+      kartu.querySelectorAll('.ktTinjau').forEach(function(b){ b.onclick=function(){ tinjauKonfirmasi(b.dataset.id, function(){ kartuKonfirmasiDasbor(c); }); }; });
+    });
+  }
+  // Link "Tinjau & setujui" dari WA: ?setujui=ID dibuka setelah Bendahara masuk
+  (function(){
+    try { var q=new URLSearchParams(location.search).get('setujui'); if(q){ sessionStorage.setItem('wasiatSetujuiKt', q); history.replaceState(null,'',location.pathname+location.hash); } } catch(e){}
+    var coba=0, t=setInterval(function(){
+      var id; try { id=sessionStorage.getItem('wasiatSetujuiKt'); } catch(e){}
+      if(!id || ++coba>600){ clearInterval(t); return; }
+      if(!STATE.user || !STATE.user.tokenSurat || !document.querySelector('.nav-item[data-key]')) return;
+      clearInterval(t); try { sessionStorage.removeItem('wasiatSetujuiKt'); } catch(e){}
+      tinjauKonfirmasi(id, function(){ var c=getContentEl(); if(c && c.querySelector('#ktDasbor')) kartuKonfirmasiDasbor(c); });
+    }, 1000);
+  })();
   function terimaKonfirmasiDialog(k, selesai){
     var spp=k.jenis==='SPP';
     var m=keuModal('<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><b>Terima pembayaran transfer</b><button class="secondary small" data-tutup>Batal</button></div>' +
@@ -16743,7 +16879,7 @@
               '<div style="background:#e2e8f0;border-radius:4px;height:8px;margin-top:4px"><div style="background:'+warna+';width:'+pct+'%;height:100%;border-radius:4px"></div></div></div>';
           }).join('')+'</div>':'');
 
-      c.innerHTML=html;
+      c.innerHTML=html; kartuKonfirmasiDasbor(c);
       document.getElementById('btnGantiPeriode').onclick=function(){
         var bulan=document.getElementById('bdBulan').value;
         var tahun=document.getElementById('bdTahun').value;
