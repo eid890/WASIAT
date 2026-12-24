@@ -66,11 +66,25 @@
   function tgl(ymd, panjang){ var p = String(ymd).split('-').map(Number), d = new Date(p[0], p[1]-1, p[2]); return panjang ? HR[d.getDay()] + ', ' + p[2] + ' ' + BLN[p[1]-1] + ' ' + p[0] : ['Ahd','Sen','Sel','Rab','Kam','Jum','Sab'][d.getDay()] + ' ' + p[2] + ' ' + BLN[p[1]-1]; }
   function geser(ymd, n){ var p = String(ymd).split('-').map(Number), d = new Date(p[0], p[1]-1, p[2]+n); return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); }
   function bulat(x){ return Math.round(x * 10) / 10; }
-  function api(action, payload){
+  // Sinyal HP sering putus-sambung: gangguan jaringan dicoba ulang otomatis (maks. 4 kali).
+  // Galat dari server (mis. "nama tidak ditemukan") tidak diulang.
+  function GalatServer(pesan){ var e = new Error(pesan); e.server = true; return e; }
+  function api(action, payload, ke){
+    ke = ke || 1;
     return fetch(URL_SERVER, {method:'POST', body: JSON.stringify({modul:'premium', action: action, payload: payload || {}})})
-      .then(function(r){ return r.json(); })
-      .then(function(j){ if (!j || !j.ok) throw new Error((j && j.error) || 'Gagal terhubung ke server.'); return j.data; });
+      .then(function(r){ return r.text(); })
+      .then(function(teks){
+        var j = null; try { j = JSON.parse(teks); } catch (e) { throw new Error('jawaban server tidak terbaca'); }
+        if (!j || !j.ok) throw GalatServer((j && j.error) || 'Gagal terhubung ke server.');
+        return j.data;
+      })
+      .catch(function(e){
+        if (e.server) throw e;
+        if (ke < 4) return new Promise(function(ok){ setTimeout(ok, 1500 * ke); }).then(function(){ return api(action, payload, ke + 1); });
+        var g = new Error('Koneksi ke server terputus. Periksa sinyal internet, lalu ketuk "Coba lagi".'); g.jaringan = true; throw g;
+      });
   }
+  function tombolUlang(){ return ' <button type="button" onclick="location.reload()" style="margin-left:6px;padding:4px 12px;border-radius:8px;border:1px solid currentColor;background:#fff;color:inherit;font:inherit;cursor:pointer">Coba lagi</button>'; }
   function itemSaya(){ return (D.atur.item || []).filter(function(it){ return it.aktif !== false && (it.untuk === 'semua' || !it.untuk || it.untuk === S.jk); }); }
   function poinItem(it, v){
     if (v == null || v === '' || v === false) return 0;
@@ -110,7 +124,11 @@
       var boleh = D.tanggal.filter(function(t){ return t <= x.hariIni && t >= geser(x.hariIni, -3); });
       pilihTgl = boleh.indexOf(x.hariIni) >= 0 ? x.hariIni : (boleh[boleh.length - 1] || '');
       muatNilai(); layarForm();
-    }).catch(function(e){ try { localStorage.removeItem('mtb-santri'); } catch(er){} layarCari(pesan('err', esc(e.message))); });
+    }).catch(function(e){
+      // Hanya lupakan nama tersimpan bila server memang tidak mengenalinya; gangguan sinyal tidak menghapusnya
+      if (!e.jaringan) { try { localStorage.removeItem('mtb-santri'); } catch(er){} }
+      layarCari(pesan('err', esc(e.message) + (e.jaringan ? tombolUlang() : '')));
+    });
   }
   function muatNilai(){ nilai = JSON.parse(JSON.stringify((S.isian || {})[pilihTgl] || {})); }
 
@@ -182,7 +200,7 @@
     var q = new URLSearchParams(location.search), id = q.get('s');
     if (!id) { try { id = localStorage.getItem('mtb-santri'); } catch(e){} }
     if (id && d.santri.some(function(s){ return s.id === id; })) pilihSantri(id); else layarCari();
-  }).catch(function(e){ el.innerHTML = '<div class="kartu">' + pesan('err', esc(e.message)) + '</div>'; });
+  }).catch(function(e){ el.innerHTML = '<div class="kartu">' + pesan('err', esc(e.message) + tombolUlang()) + '</div>'; });
 })();
 </script>
 </body>
